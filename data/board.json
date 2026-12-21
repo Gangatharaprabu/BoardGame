@@ -1,0 +1,20 @@
+{
+  "_note": "Placeholder layout. All values are examples to be tuned. See design/03-board.md.",
+  "corners": [
+    { "id": "start", "type": "start" },
+    { "id": "boonbane", "type": "boon_bane" },
+    { "id": "social", "type": "social" },
+    { "id": "magical", "type": "magical_scene" }
+  ],
+  "edges": [
+    { "from": "start", "to": "boonbane", "tiles": ["coin", "clue", "coin", "object", "story", "coin"] },
+    { "from": "boonbane", "to": "social", "tiles": ["coin", "clue", "object", "coin", "story", "coin"] },
+    { "from": "social", "to": "magical", "tiles": ["coin", "object", "clue", "coin", "story", "coin"] },
+    { "from": "magical", "to": "start", "tiles": ["coin", "clue", "coin", "object", "story", "coin"] }
+  ],
+  "tileValues": {
+    "coin": { "min": 10, "max": 30 },
+    "clue": { "amount": 1 },
+    "object": { "amount": 1 }
+  }
+}

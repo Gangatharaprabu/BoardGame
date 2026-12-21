@@ -1,0 +1,10 @@
+{
+  "_note": "Placeholder item definitions. See design/05-items-economy.md.",
+  "currencies": [
+    { "id": "coins", "name": "Coins" },
+    { "id": "clues", "name": "Clues" }
+  ],
+  "objects": [
+    { "id": "obj_placeholder_01", "name": "Placeholder Relic", "set": "set_01" }
+  ]
+}

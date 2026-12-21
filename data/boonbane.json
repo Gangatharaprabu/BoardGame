@@ -1,0 +1,11 @@
+{
+  "_note": "Placeholder pairs to test the structure. Real content to be designed. See design/04-corner-events.md.",
+  "pairs": [
+    {
+      "id": "bargain_01",
+      "prompt": "A hooded spirit offers you a bargain.",
+      "optionA": { "label": "Take the steady blessing", "gain": { "coins": 50 }, "lose": null },
+      "optionB": { "label": "Take the dangerous gift", "gain": { "coins": 150 }, "lose": { "clues": 1 } }
+    }
+  ]
+}
