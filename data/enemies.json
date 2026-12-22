@@ -1,15 +1,81 @@
 {
-  "_note": "Placeholder. See design/05-enemies.md.",
+  "_note": "Placeholder. Each roll, every living enemy places `tilesPerRoll` hazards on random step tiles. A hazard is triggered when the hero crosses or lands on it.",
   "levels": [
-    { "id": "level_01", "roundLimit": 12, "enemies": ["e_slime"] }
+    {
+      "id": "level_01",
+      "name": "The Water Demon",
+      "roundLimit": 14,
+      "enemies": [
+        "e_water"
+      ]
+    },
+    {
+      "id": "level_02",
+      "name": "Fire and Water",
+      "roundLimit": 18,
+      "enemies": [
+        "e_fire",
+        "e_water"
+      ]
+    },
+    {
+      "id": "level_03",
+      "name": "The Demon Trio",
+      "roundLimit": 22,
+      "enemies": [
+        "e_fire",
+        "e_water",
+        "e_storm"
+      ]
+    }
   ],
   "enemies": [
     {
-      "id": "e_slime",
-      "name": "Placeholder Slime",
+      "id": "e_fire",
+      "name": "Fire Demon",
+      "element": "fire",
+      "life": 60,
+      "attack": {
+        "tilesPerRoll": 1,
+        "kinds": [
+          "damage"
+        ],
+        "damage": 14,
+        "slow": 0,
+        "durationRolls": 3
+      }
+    },
+    {
+      "id": "e_water",
+      "name": "Water Demon",
       "element": "water",
       "life": 60,
-      "attack": { "tilesPerRoll": 1, "hazard": "slow", "amount": 1, "durationRolls": 2 }
+      "attack": {
+        "tilesPerRoll": 1,
+        "kinds": [
+          "slow",
+          "damage"
+        ],
+        "damage": 11,
+        "slow": 2,
+        "durationRolls": 3
+      }
+    },
+    {
+      "id": "e_storm",
+      "name": "Storm Demon",
+      "element": "shock",
+      "life": 70,
+      "attack": {
+        "tilesPerRoll": 1,
+        "kinds": [
+          "damage",
+          "slow"
+        ],
+        "damage": 12,
+        "slow": 2,
+        "durationRolls": 3
+      }
     }
   ]
 }

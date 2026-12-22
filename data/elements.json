@@ -1,9 +1,11 @@
 {
-  "_note": "Placeholder. The element list will grow, so never hard-code it in code. Matchups are OPEN.",
-  "elements": ["water", "air", "shock"],
+  "_note": "Placeholder matchups (a cycle). The element list will grow, so logic must read this file and never hard-code elements.",
+  "elements": ["water", "air", "shock", "fire"],
+  "multipliers": { "strong": 1.5, "weak": 0.75 },
   "matchups": {
-    "water": { "strongAgainst": [], "weakAgainst": [] },
-    "air": { "strongAgainst": [], "weakAgainst": [] },
-    "shock": { "strongAgainst": [], "weakAgainst": [] }
+    "water": { "strongAgainst": ["fire"] },
+    "fire":  { "strongAgainst": ["air"] },
+    "air":   { "strongAgainst": ["shock"] },
+    "shock": { "strongAgainst": ["water"] }
   }
 }

@@ -1,16 +1,25 @@
 {
-  "_note": "Placeholder. Slots are fixed, element types are data. See design/04-hero-and-gear.md.",
+  "_note": "Placeholder. Stats = base + perLevel x (level - 1). Four fixed slots; element is data.",
   "hero": { "baseLife": 100 },
   "slots": ["helmet", "gloves", "shoes", "armor"],
+  "startingGear": {
+    "helmet": "g_helmet_water",
+    "gloves": "g_gloves_shock",
+    "shoes": "g_shoes_air",
+    "armor": "g_armor_fire"
+  },
   "gear": [
-    {
-      "id": "g_helmet_water_01",
-      "slot": "helmet",
-      "element": "water",
-      "levels": [
-        { "level": 1, "attack": 2, "defence": 3, "life": 10 },
-        { "level": 2, "attack": 3, "defence": 5, "life": 15, "upgradeCost": 60 }
-      ]
-    }
+    { "id": "g_helmet_water", "name": "Tide Helm", "slot": "helmet", "element": "water", "maxLevel": 5,
+      "attack": { "base": 2, "perLevel": 2 }, "defence": { "base": 2, "perLevel": 1 }, "life": { "base": 10, "perLevel": 8 },
+      "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "g_gloves_shock", "name": "Spark Bracers", "slot": "gloves", "element": "shock", "maxLevel": 5,
+      "attack": { "base": 3, "perLevel": 2 }, "defence": { "base": 1, "perLevel": 1 }, "life": { "base": 5, "perLevel": 6 },
+      "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "g_shoes_air", "name": "Gale Sandals", "slot": "shoes", "element": "air", "maxLevel": 5,
+      "attack": { "base": 2, "perLevel": 2 }, "defence": { "base": 2, "perLevel": 1 }, "life": { "base": 5, "perLevel": 6 },
+      "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "g_armor_fire", "name": "Ember Wrap", "slot": "armor", "element": "fire", "maxLevel": 5,
+      "attack": { "base": 1, "perLevel": 1 }, "defence": { "base": 3, "perLevel": 2 }, "life": { "base": 15, "perLevel": 10 },
+      "upgradeCost": { "base": 40, "growth": 1.6 } }
   ]
 }

@@ -1,12 +1,14 @@
 {
-  "_note": "Placeholder layout. See design/02-board-and-dice.md. Corner ids go clockwise from start.",
-  "stepTilesPerSide": 4,
-  "corners": [
-    { "id": "c1", "type": "start" },
-    { "id": "c2", "type": "mini_game", "miniGame": "placeholder" },
-    { "id": "c3", "type": "mini_game", "miniGame": "placeholder" },
-    { "id": "c4", "type": "mini_game", "miniGame": "placeholder" }
-  ],
+  "_note": "Placeholder numbers, tuned by the balance simulator. See design/02-board-and-dice.md. Tile 0 is Start, tiles 5/10/15 are mini-game corners, the other 16 are step tiles.",
   "goldPerStepTile": 10,
-  "dice": { "count": 1, "faces": 6 }
+  "startGold": 60,
+  "miniGamePlaceholderReward": 25,
+  "maxSlow": 3,
+  "dice": { "count": 1, "faces": 6 },
+  "padWeapons": [
+    "w_water", "w_shock", "w_air", "w_fire",
+    "w_air", "w_fire", "w_water", "w_shock",
+    "w_fire", "w_air", "w_shock", "w_water",
+    "w_shock", "w_water", "w_fire", "w_air"
+  ]
 }

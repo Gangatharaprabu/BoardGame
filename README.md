@@ -6,5 +6,20 @@ A solo, narrated, 3D board game in a magical land. Roll a dice around the board,
 - Game content as data: [`/data`](data/)
 - AI-assistant instructions: [`CLAUDE.md`](CLAUDE.md)
 
+## Play the prototype
+1. Install **Godot 4.3 or newer** (standard version, not .NET) from godotengine.org.
+2. Get this project onto your computer (clone it, or download the ZIP of this branch from GitHub).
+3. Open Godot, click **Import**, pick the `project.godot` file in this folder, then press **F5** (or the play button).
+4. Tap the round pads beside the board to unlock weapons, tap the gear buttons to upgrade your hero, then press **ROLL**.
+
+Grey-box art on purpose: this prototype is for testing gameplay. See [`design/13-prototype-defaults.md`](design/13-prototype-defaults.md) for the rules it uses.
+
+## Tests and balance
+```
+godot --headless --path . -s tests/test_engine.gd        # rules tests
+godot --headless --path . -s tests/test_ui_smoke.gd      # plays the scene through the UI code
+godot --headless --path . -s tools/simulate.gd -- 400    # bot balance simulation
+```
+
 ## Status
-Design phase. No code yet. See [`design/11-scope.md`](design/11-scope.md) for the MVP and [`design/12-open-questions.md`](design/12-open-questions.md) for what is undecided. Engine: Godot 4, targeting Android and iOS.
+First playable prototype (grey-box). See [`design/11-scope.md`](design/11-scope.md) for the MVP and [`design/12-open-questions.md`](design/12-open-questions.md) for what is undecided. Engine: Godot 4, targeting Android and iOS.

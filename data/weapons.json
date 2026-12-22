@@ -1,29 +1,22 @@
 {
-  "_note": "Placeholder values for testing the structure. See design/03-weapons-and-combat.md.",
+  "_note": "Placeholder values. damage = base + perLevel x (level - 1). upgradeCost = base x growth^(level - 1).",
   "weapons": [
-    {
-      "id": "w_water_cannon",
-      "name": "Water Cannon",
-      "element": "water",
-      "unlockCost": 50,
-      "levels": [
-        { "level": 1, "damage": 10 },
-        { "level": 2, "damage": 16, "upgradeCost": 40 },
-        { "level": 3, "damage": 24, "upgradeCost": 80 }
-      ]
-    },
-    {
-      "id": "w_shock_orb",
-      "name": "Shock Orb",
-      "element": "shock",
-      "unlockCost": 60,
-      "levels": [
-        { "level": 1, "damage": 12 },
-        { "level": 2, "damage": 18, "upgradeCost": 50 }
-      ]
-    }
+    { "id": "w_water", "name": "Water Cannon", "element": "water", "unlockCost": 50, "maxLevel": 5,
+      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "w_air", "name": "Gale Bow", "element": "air", "unlockCost": 50, "maxLevel": 5,
+      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "w_shock", "name": "Storm Spear", "element": "shock", "unlockCost": 50, "maxLevel": 5,
+      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
+    { "id": "w_fire", "name": "Flame Brazier", "element": "fire", "unlockCost": 50, "maxLevel": 5,
+      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } }
   ],
   "combos": [
-    { "pair": ["water", "shock"], "effect": "burst", "damageMultiplier": 2.0, "vfx": "vfx_water_shock" }
-  ]
+    { "pair": ["water", "shock"], "name": "Thunder Surge", "damageMultiplier": 2.0, "hitsAll": false, "stunRolls": 0 },
+    { "pair": ["fire", "air"], "name": "Firestorm", "damageMultiplier": 1.5, "hitsAll": true, "stunRolls": 0 },
+    { "pair": ["water", "air"], "name": "Frost Mist", "damageMultiplier": 1.5, "hitsAll": false, "stunRolls": 1 },
+    { "pair": ["fire", "water"], "name": "Steam Blast", "damageMultiplier": 1.75, "hitsAll": true, "stunRolls": 0 },
+    { "pair": ["shock", "air"], "name": "Chain Lightning", "damageMultiplier": 1.5, "hitsAll": true, "stunRolls": 0 },
+    { "pair": ["fire", "shock"], "name": "Plasma Bolt", "damageMultiplier": 2.0, "hitsAll": false, "stunRolls": 0 }
+  ],
+  "defaultCombo": { "name": "Double Strike", "damageMultiplier": 1.5, "hitsAll": false, "stunRolls": 0 }
 }

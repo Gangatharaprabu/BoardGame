@@ -1,0 +1,431 @@
+class_name GameEngine
+extends RefCounted
+## Pure rules engine. No graphics, no scene tree.
+## Actions change `state` and return an Array of event Dictionaries that the
+## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
+
+const RING := 20
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements"]
+
+var data: Dictionary
+var rng := RandomNumberGenerator.new()
+var state: Dictionary = {}
+
+
+static func load_data(base: String = "res://data/") -> Dictionary:
+	var d := {}
+	for n in DATA_FILES:
+		var f := FileAccess.open(base + n + ".json", FileAccess.READ)
+		assert(f != null, "Missing data file: " + base + n + ".json")
+		d[n] = JSON.parse_string(f.get_as_text())
+	return d
+
+
+func _init(game_data: Dictionary = {}) -> void:
+	data = game_data if not game_data.is_empty() else load_data()
+
+
+# ---------------------------------------------------------------- board layout
+
+static func tile_kind(i: int) -> String:
+	if i == 0:
+		return "start"
+	if i % 5 == 0:
+		return "mini_game"
+	return "step"
+
+
+static func step_tiles() -> Array:
+	var out := []
+	for i in RING:
+		if tile_kind(i) == "step":
+			out.append(i)
+	return out
+
+
+# ---------------------------------------------------------------- data helpers
+
+func weapon_def(weapon_id: String) -> Dictionary:
+	for w in data.weapons.weapons:
+		if w.id == weapon_id:
+			return w
+	return {}
+
+
+func enemy_def(enemy_id: String) -> Dictionary:
+	for e in data.enemies.enemies:
+		if e.id == enemy_id:
+			return e
+	return {}
+
+
+func gear_def(gear_id: String) -> Dictionary:
+	for g in data.gear.gear:
+		if g.id == gear_id:
+			return g
+	return {}
+
+
+func level_def(level_id: String) -> Dictionary:
+	for l in data.enemies.levels:
+		if l.id == level_id:
+			return l
+	return {}
+
+
+func level_ids() -> Array:
+	var out := []
+	for l in data.enemies.levels:
+		out.append(l.id)
+	return out
+
+
+static func _scaled(spec: Dictionary, level: int) -> float:
+	return float(spec.base) + float(spec.perLevel) * float(level - 1)
+
+
+static func _cost(spec: Dictionary, level: int) -> int:
+	return int(round(float(spec.base) * pow(float(spec.growth), float(level - 1))))
+
+
+# ---------------------------------------------------------------- new game
+
+func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void:
+	rng.seed = seed_value
+	var level := level_def(level_id)
+	assert(not level.is_empty(), "Unknown level " + level_id)
+
+	var gear := {}
+	var carried_gear: Dictionary = carry.get("gear", {})
+	for slot in data.gear.slots:
+		var gid: String = data.gear.startingGear[slot]
+		gear[slot] = {"id": gid, "level": int(carried_gear.get(slot, 1))}
+
+	var pads := {}
+	var weapon_ids: Array = data.board.padWeapons
+	var idx := 0
+	for t in step_tiles():
+		pads[t] = {"weapon": weapon_ids[idx % weapon_ids.size()], "unlocked": false, "level": 0}
+		idx += 1
+
+	var enemies := []
+	for eid in level.enemies:
+		var d := enemy_def(eid)
+		enemies.append({"id": eid, "name": d.name, "element": d.element,
+			"life": int(d.life), "max_life": int(d.life), "stun": 0})
+
+	state = {
+		"level": level_id,
+		"status": "playing",
+		"rolls_used": 0,
+		"round_limit": int(level.roundLimit),
+		"gold": int(carry.get("gold", data.board.startGold)),
+		"hero": {"pos": 0, "life": 0, "slow": 0, "gear": gear},
+		"pads": pads,
+		"enemies": enemies,
+		"hazards": {},
+		"last_weapon_element": "",
+	}
+	state.hero.life = max_life()
+
+
+func carry_over() -> Dictionary:
+	var g := {}
+	for slot in state.hero.gear:
+		g[slot] = state.hero.gear[slot].level
+	return {"gold": state.gold, "gear": g}
+
+
+# ---------------------------------------------------------------- hero stats
+
+func gear_stat(slot: String, stat: String) -> float:
+	var piece: Dictionary = state.hero.gear[slot]
+	var d := gear_def(piece.id)
+	return _scaled(d[stat], piece.level)
+
+
+func max_life() -> int:
+	var total := float(data.gear.hero.baseLife)
+	for slot in state.hero.gear:
+		total += gear_stat(slot, "life")
+	return int(round(total))
+
+
+func gear_attack_bonus(element: String) -> float:
+	## Flat damage added to a weapon of this element by matching-element gear.
+	var total := 0.0
+	for slot in state.hero.gear:
+		if gear_def(state.hero.gear[slot].id).element == element:
+			total += gear_stat(slot, "attack")
+	return total
+
+
+func gear_resist(element: String) -> float:
+	var total := 0.0
+	for slot in state.hero.gear:
+		if gear_def(state.hero.gear[slot].id).element == element:
+			total += gear_stat(slot, "defence")
+	return total
+
+
+# ---------------------------------------------------------------- costs
+
+func pad_unlock_cost(tile: int) -> int:
+	return int(weapon_def(state.pads[tile].weapon).unlockCost)
+
+
+func pad_upgrade_cost(tile: int) -> int:
+	var pad: Dictionary = state.pads[tile]
+	return _cost(weapon_def(pad.weapon).upgradeCost, pad.level)
+
+
+func pad_max_level(tile: int) -> int:
+	return int(weapon_def(state.pads[tile].weapon).maxLevel)
+
+
+func weapon_damage(tile: int) -> float:
+	var pad: Dictionary = state.pads[tile]
+	return _scaled(weapon_def(pad.weapon).damage, pad.level)
+
+
+func gear_upgrade_cost(slot: String) -> int:
+	var piece: Dictionary = state.hero.gear[slot]
+	return _cost(gear_def(piece.id).upgradeCost, piece.level)
+
+
+func gear_max_level(slot: String) -> int:
+	return int(gear_def(state.hero.gear[slot].id).maxLevel)
+
+
+# ---------------------------------------------------------------- prepare actions
+
+func unlock_pad(tile: int) -> Array:
+	if state.status != "playing" or not state.pads.has(tile):
+		return [_err("No pad there")]
+	var pad: Dictionary = state.pads[tile]
+	if pad.unlocked:
+		return [_err("Already unlocked")]
+	var cost := pad_unlock_cost(tile)
+	if state.gold < cost:
+		return [_err("Need %d gold" % cost)]
+	state.gold -= cost
+	pad.unlocked = true
+	pad.level = 1
+	return [{"type": "pad_unlocked", "tile": tile, "weapon": pad.weapon, "cost": cost}]
+
+
+func upgrade_pad(tile: int) -> Array:
+	if state.status != "playing" or not state.pads.has(tile):
+		return [_err("No pad there")]
+	var pad: Dictionary = state.pads[tile]
+	if not pad.unlocked:
+		return [_err("Unlock it first")]
+	if pad.level >= pad_max_level(tile):
+		return [_err("Max level")]
+	var cost := pad_upgrade_cost(tile)
+	if state.gold < cost:
+		return [_err("Need %d gold" % cost)]
+	state.gold -= cost
+	pad.level += 1
+	return [{"type": "pad_upgraded", "tile": tile, "level": pad.level, "cost": cost}]
+
+
+func upgrade_gear(slot: String) -> Array:
+	if state.status != "playing" or not state.hero.gear.has(slot):
+		return [_err("No such slot")]
+	var piece: Dictionary = state.hero.gear[slot]
+	if piece.level >= gear_max_level(slot):
+		return [_err("Max level")]
+	var cost := gear_upgrade_cost(slot)
+	if state.gold < cost:
+		return [_err("Need %d gold" % cost)]
+	var before := max_life()
+	state.gold -= cost
+	piece.level += 1
+	state.hero.life += max_life() - before
+	return [{"type": "gear_upgraded", "slot": slot, "level": piece.level, "cost": cost}]
+
+
+# ---------------------------------------------------------------- the roll
+
+func roll(forced: int = 0) -> Array:
+	var ev: Array = []
+	if state.status != "playing":
+		return ev
+	var hero: Dictionary = state.hero
+
+	var r := forced
+	if r <= 0:
+		r = 0
+		for i in int(data.board.dice.count):
+			r += rng.randi_range(1, int(data.board.dice.faces))
+	var slow: int = hero.slow
+	hero.slow = 0
+	var move := maxi(1, r - slow)
+	state.rolls_used += 1
+	ev.append({"type": "roll", "value": r, "slow": slow, "move": move})
+
+	# Move one tile at a time: gold and hazards trigger on every tile crossed or landed on.
+	for s in move:
+		hero.pos = (hero.pos + 1) % RING
+		ev.append({"type": "step", "tile": hero.pos})
+		if tile_kind(hero.pos) == "step":
+			var g := int(data.board.goldPerStepTile)
+			state.gold += g
+			ev.append({"type": "gold", "amount": g, "tile": hero.pos})
+		if state.hazards.has(hero.pos):
+			_trigger_hazard(hero.pos, ev)
+		if hero.life <= 0:
+			_lose("Your hero fell.", ev)
+			return ev
+
+	_land(hero.pos, ev)
+	if state.status != "playing":
+		return ev
+
+	_enemy_phase(ev)
+	if state.status != "playing":
+		return ev
+
+	if state.rolls_used >= state.round_limit:
+		_lose("Out of rounds.", ev)
+	return ev
+
+
+func _land(tile: int, ev: Array) -> void:
+	var kind := tile_kind(tile)
+	if kind == "step":
+		var pad: Dictionary = state.pads[tile]
+		if pad.unlocked:
+			_fire(tile, ev)
+			return
+	elif kind == "mini_game":
+		var reward := int(data.board.miniGamePlaceholderReward)
+		state.gold += reward
+		ev.append({"type": "mini_game", "tile": tile, "reward": reward})
+	state.last_weapon_element = ""
+
+
+func _combo_for(a: String, b: String) -> Dictionary:
+	for c in data.weapons.combos:
+		var p: Array = c.pair
+		if (p[0] == a and p[1] == b) or (p[0] == b and p[1] == a):
+			return c
+	return data.weapons.defaultCombo
+
+
+func matchup(attacker: String, defender: String) -> float:
+	var m: Dictionary = data.elements.matchups
+	var mult: Dictionary = data.elements.multipliers
+	if m.has(attacker) and defender in m[attacker].strongAgainst:
+		return float(mult.strong)
+	if m.has(defender) and attacker in m[defender].strongAgainst:
+		return float(mult.weak)
+	return 1.0
+
+
+func _fire(tile: int, ev: Array) -> void:
+	var pad: Dictionary = state.pads[tile]
+	var w := weapon_def(pad.weapon)
+	var element: String = w.element
+	var prev: String = state.last_weapon_element
+	var double := prev != ""
+	var combo := {"name": "", "damageMultiplier": 1.0, "hitsAll": false, "stunRolls": 0}
+	if double:
+		combo = _combo_for(prev, element)
+
+	var base := weapon_damage(tile) + gear_attack_bonus(element)
+	var alive := _alive_enemies()
+	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
+
+	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element,
+		"double": double, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
+
+	for t in targets:
+		var dmg := maxi(1, int(round(base * matchup(element, t.element) * float(combo.damageMultiplier))))
+		t.life = maxi(0, t.life - dmg)
+		if combo.get("stunRolls", 0) > 0:
+			t.stun = int(combo.stunRolls)
+		ev.append({"type": "enemy_hit", "enemy": state.enemies.find(t), "damage": dmg,
+			"life": t.life, "stunned": t.stun > 0})
+		if t.life <= 0:
+			ev.append({"type": "enemy_defeated", "enemy": state.enemies.find(t)})
+
+	state.last_weapon_element = "" if double else element
+	if _alive_enemies().is_empty():
+		state.status = "won"
+		ev.append({"type": "game_won", "rolls_used": state.rolls_used})
+
+
+func _alive_enemies() -> Array:
+	return state.enemies.filter(func(e): return e.life > 0)
+
+
+# ---------------------------------------------------------------- enemies and hazards
+
+func _enemy_phase(ev: Array) -> void:
+	# Existing hazards age first, so a hazard placed this roll lasts its full duration.
+	for tile in state.hazards.keys():
+		state.hazards[tile].remaining -= 1
+		if state.hazards[tile].remaining <= 0:
+			state.hazards.erase(tile)
+			ev.append({"type": "hazard_expired", "tile": tile})
+
+	for i in state.enemies.size():
+		var e: Dictionary = state.enemies[i]
+		if e.life <= 0:
+			continue
+		if e.stun > 0:
+			e.stun -= 1
+			ev.append({"type": "enemy_stunned", "enemy": i})
+			continue
+		var atk: Dictionary = enemy_def(e.id).attack
+		var placed := []
+		for n in int(atk.tilesPerRoll):
+			var free := step_tiles().filter(func(t): return not state.hazards.has(t))
+			if free.is_empty():
+				break
+			var tile: int = free[rng.randi_range(0, free.size() - 1)]
+			var kinds: Array = atk.kinds
+			var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
+			state.hazards[tile] = {"element": e.element, "kind": kind,
+				"damage": int(atk.damage), "slow": int(atk.slow),
+				"remaining": int(atk.durationRolls)}
+			placed.append({"tile": tile, "kind": kind, "element": e.element})
+		ev.append({"type": "enemy_attack", "enemy": i, "hazards": placed})
+
+
+func _trigger_hazard(tile: int, ev: Array) -> void:
+	var h: Dictionary = state.hazards[tile]
+	state.hazards.erase(tile)
+	if h.kind == "damage":
+		var dmg := maxi(1, int(round(float(h.damage) - gear_resist(h.element))))
+		state.hero.life = maxi(0, state.hero.life - dmg)
+		ev.append({"type": "hazard_hit", "tile": tile, "kind": "damage", "element": h.element,
+			"amount": dmg, "life": state.hero.life})
+	else:
+		state.hero.slow = mini(int(data.board.maxSlow), state.hero.slow + int(h.slow))
+		ev.append({"type": "hazard_hit", "tile": tile, "kind": "slow", "element": h.element,
+			"amount": int(h.slow), "life": state.hero.life})
+
+
+func _lose(reason: String, ev: Array) -> void:
+	state.status = "lost"
+	ev.append({"type": "game_lost", "reason": reason})
+
+
+func _err(msg: String) -> Dictionary:
+	return {"type": "error", "message": msg}
+
+
+# ---------------------------------------------------------------- save / load
+
+func to_save() -> String:
+	return var_to_str({"state": state, "rng_state": rng.state, "rng_seed": rng.seed})
+
+
+func load_save(text: String) -> void:
+	var d: Dictionary = str_to_var(text)
+	state = d.state
+	rng.seed = d.rng_seed
+	rng.state = d.rng_state

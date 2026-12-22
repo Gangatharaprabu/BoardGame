@@ -1,0 +1,238 @@
+extends SceneTree
+## Rules tests. Run:  godot --headless --path . -s tests/test_engine.gd
+
+var passed := 0
+var failed := 0
+var data: Dictionary
+
+
+func check(cond: bool, name: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failed += 1
+		print("FAIL: ", name)
+
+
+func fresh(level := "level_01", seed_value := 1) -> GameEngine:
+	var e := GameEngine.new(data)
+	e.new_game(level, seed_value)
+	return e
+
+
+func _init() -> void:
+	data = GameEngine.load_data()
+	test_board()
+	test_gold_and_movement()
+	test_pads()
+	test_weapon_fire_and_damage()
+	test_double_activation()
+	test_hazards()
+	test_win_and_lose()
+	test_gear()
+	test_determinism_and_save()
+	print("%d passed, %d failed" % [passed, failed])
+	quit(1 if failed > 0 else 0)
+
+
+func test_board() -> void:
+	check(GameEngine.step_tiles().size() == 16, "16 step tiles")
+	check(GameEngine.tile_kind(0) == "start", "tile 0 is start")
+	for c in [5, 10, 15]:
+		check(GameEngine.tile_kind(c) == "mini_game", "corner %d is a mini game" % c)
+	var e := fresh()
+	check(e.state.pads.size() == 16, "a pad on every step tile")
+
+
+func test_gold_and_movement() -> void:
+	var e := fresh()
+	var start_gold: int = e.state.gold
+	e.roll(3)  # tiles 1,2,3 are step tiles
+	check(e.state.hero.pos == 3, "moved 3")
+	check(e.state.gold == start_gold + 30, "3 step tiles pay 30 gold")
+
+	e = fresh()
+	e.roll(5)  # tiles 1-4 step, tile 5 is a mini-game corner
+	check(e.state.gold == int(data.board.startGold) + 40 + int(data.board.miniGamePlaceholderReward),
+		"crossing 4 steps and landing on a mini-game corner")
+
+	e = fresh()
+	e.state.hero.pos = 18
+	e.roll(4)  # 19 step, 0 start, 1 step, 2 step
+	check(e.state.hero.pos == 2, "ring wraps around")
+
+
+func test_pads() -> void:
+	var e := fresh()
+	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold")
+	check(e.state.gold == int(data.board.startGold) - 50, "unlock spends gold")
+	check(e.unlock_pad(1)[0].type == "error", "cannot unlock twice")
+	check(e.unlock_pad(2)[0].type == "error", "not enough gold for a second unlock")
+	check(e.unlock_pad(5)[0].type == "error", "no pad on a corner")
+	e.state.gold = 500
+	check(e.upgrade_pad(1)[0].type == "pad_upgraded", "upgrade")
+	check(e.state.pads[1].level == 2, "level 2")
+	check(e.upgrade_pad(2)[0].type == "error", "cannot upgrade a locked pad")
+	for i in 10:
+		e.state.gold = 9999
+		e.upgrade_pad(1)
+	check(e.state.pads[1].level == e.pad_max_level(1), "stops at max level")
+
+
+func _no_enemy_attacks(e: GameEngine) -> void:
+	# keep tests about weapons free of random hazards
+	for en in e.data.enemies.enemies:
+		en.attack.tilesPerRoll = 0
+
+
+func test_weapon_fire_and_damage() -> void:
+	var local := GameEngine.new(GameEngine.load_data())
+	local.new_game("level_01", 1)
+	_no_enemy_attacks(local)
+	local.state.gold = 1000
+	local.unlock_pad(3)
+	var w: String = local.state.pads[3].weapon
+	var element: String = local.weapon_def(w).element
+	var enemy: Dictionary = local.state.enemies[0]
+	var expected := int(round((local.weapon_damage(3) + local.gear_attack_bonus(element)) * local.matchup(element, enemy.element)))
+	var before: int = enemy.life
+	var ev := local.roll(3)
+	var fired := ev.filter(func(x): return x.type == "weapon_fire")
+	check(fired.size() == 1, "landing on an unlocked pad fires")
+	check(before - enemy.life == expected, "damage = weapon + gear bonus x element matchup")
+
+	# landing on a locked pad does nothing
+	local.state.hero.pos = 5
+	ev = local.roll(2)  # lands on tile 7, locked
+	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "locked pad does not fire")
+
+	# passing over an unlocked pad does not fire it
+	local.unlock_pad(9)
+	local.state.hero.pos = 7
+	ev = local.roll(3)  # passes 8, 9? lands on 10
+	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "passing a pad does not fire it")
+
+	check(local.matchup("water", "fire") == 1.5, "water is strong against fire")
+	check(local.matchup("fire", "water") == 0.75, "fire is weak against water")
+	check(local.matchup("water", "air") == 1.0, "neutral matchup")
+
+
+func test_double_activation() -> void:
+	var e := GameEngine.new(GameEngine.load_data())
+	e.new_game("level_02", 1)
+	_no_enemy_attacks(e)
+	e.state.gold = 2000
+	e.unlock_pad(1)
+	e.unlock_pad(2)
+	e.state.hero.pos = 0
+	var ev1 := e.roll(1)
+	check(ev1.filter(func(x): return x.type == "weapon_fire" and not x.double).size() == 1, "first landing is a normal hit")
+	var ev2 := e.roll(1)
+	var fire2 := ev2.filter(func(x): return x.type == "weapon_fire")
+	check(fire2.size() == 1 and fire2[0].double, "second weapon landing in a row is a double activation")
+	check(fire2[0].combo != "", "double activation names its combo")
+	# chain resets after a double
+	e.unlock_pad(3)
+	var ev3 := e.roll(1)
+	check(not ev3.filter(func(x): return x.type == "weapon_fire")[0].double, "chain resets after a double")
+
+	# a non-weapon landing breaks the chain
+	var f := GameEngine.new(GameEngine.load_data())
+	f.new_game("level_01", 1)
+	_no_enemy_attacks(f)
+	f.state.gold = 2000
+	f.unlock_pad(1)
+	f.unlock_pad(3)
+	f.roll(1)    # fires at 1
+	f.roll(1)    # tile 2 locked, breaks chain
+	var ev4 := f.roll(1)  # tile 3 fires, should not be double
+	check(not ev4.filter(func(x): return x.type == "weapon_fire")[0].double, "empty landing breaks the chain")
+
+
+func test_hazards() -> void:
+	var e := fresh()
+	e.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "slow": 0, "remaining": 3}
+	var life_before: int = e.state.hero.life
+	var resist := e.gear_resist("fire")
+	e.roll(3)
+	check(life_before - e.state.hero.life >= int(round(20.0 - resist)), "damage hazard hurts, reduced by matching-element defence")
+	check(not e.state.hazards.has(2), "hazard is consumed when triggered")
+
+	var f := fresh()
+	f.state.hazards[1] = {"element": "water", "kind": "slow", "damage": 0, "slow": 2, "remaining": 3}
+	f.roll(1)
+	check(f.state.hero.slow == 2, "slow hazard slows the next roll")
+	var ev := f.roll(5)
+	check(ev[0].move == 3, "slowed movement is roll minus slow")
+	check(f.state.hero.slow == 0, "slow wears off")
+
+	var g := fresh()
+	g.roll(1)
+	check(g.state.hazards.size() >= 1, "enemy attack places a hazard")
+
+
+func test_win_and_lose() -> void:
+	var e := GameEngine.new(GameEngine.load_data())
+	e.new_game("level_01", 1)
+	_no_enemy_attacks(e)
+	e.state.enemies[0].life = 1
+	e.state.gold = 500
+	e.unlock_pad(1)
+	var ev := e.roll(1)
+	check(e.state.status == "won", "killing the last enemy wins")
+	check(not ev.filter(func(x): return x.type == "game_won").is_empty(), "game_won event")
+	check(e.roll(3).is_empty(), "no rolling after the game ends")
+
+	var f := fresh()
+	f.state.hero.life = 1
+	f.state.hazards[1] = {"element": "fire", "kind": "damage", "damage": 50, "slow": 0, "remaining": 3}
+	f.roll(2)
+	check(f.state.status == "lost", "hero life 0 loses")
+
+	var g := GameEngine.new(GameEngine.load_data())
+	g.new_game("level_01", 1)
+	_no_enemy_attacks(g)
+	g.state.round_limit = 3
+	g.roll(1)
+	g.roll(1)
+	check(g.state.status == "playing", "still playing before the limit")
+	g.roll(1)
+	check(g.state.status == "lost", "running out of rounds loses")
+
+	var h := fresh()
+	check(h.state.enemies.size() == 1, "level 1 has one enemy")
+	var l3 := fresh("level_03")
+	check(l3.state.enemies.size() == 3, "level 3 has three enemies")
+
+
+func test_gear() -> void:
+	var e := fresh()
+	var life0 := e.max_life()
+	check(e.state.hero.life == life0, "hero starts at full life")
+	e.state.gold = 500
+	check(e.upgrade_gear("armor")[0].type == "gear_upgraded", "upgrade gear")
+	check(e.max_life() > life0, "gear upgrade raises max life")
+	check(e.state.hero.life == e.max_life(), "gear upgrade also heals by the gained amount")
+	check(e.upgrade_gear("cape")[0].type == "error", "unknown slot")
+	check(e.gear_resist("fire") > 0.0, "fire armour resists fire")
+	check(e.gear_attack_bonus("water") > 0.0, "water helmet boosts water weapons")
+
+
+func test_determinism_and_save() -> void:
+	var a := fresh("level_02", 42)
+	var b := fresh("level_02", 42)
+	for i in 6:
+		a.roll()
+		b.roll()
+	check(a.state.hero.pos == b.state.hero.pos and a.state.gold == b.state.gold, "same seed gives the same game")
+
+	var text := a.to_save()
+	var c := GameEngine.new(data)
+	c.load_save(text)
+	a.roll()
+	c.roll()
+	check(c.state.hero.pos == a.state.hero.pos and c.state.hazards.size() == a.state.hazards.size(),
+		"a loaded save continues identically")
+
+	var r := Bot.play_level(GameEngine.new(data), "level_01", 7)
+	check(r.status == "won" or r.status == "lost", "bot finishes a game")

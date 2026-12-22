@@ -24,6 +24,17 @@ The owner is a product manager and game designer with little coding or art exper
 6. State is serializable and saved locally.
 7. Write a **balance simulator** (bot plays thousands of levels) early to tune gold, damage and round limits.
 
+## Commands
+- Run the game: open `project.godot` in Godot 4.3+ and press F5.
+- Rules tests: `godot --headless --path . -s tests/test_engine.gd`
+- UI smoke test: `godot --headless --path . -s tests/test_ui_smoke.gd` (ignore "mesh_get_surface_count" noise from the no-graphics mode)
+- Balance simulation: `godot --headless --path . -s tools/simulate.gd -- 400`
+- Screenshot: `xvfb-run -a godot --path . --rendering-method gl_compatibility --resolution 540x960 -s tests/screenshot.gd -- out.png`
+
+## Code layout
+- `src/engine/game_engine.gd`: all rules. `src/engine/bot.gd`: test player. `src/ui/main.gd`: grey-box view.
+- Prototype assumptions are listed in `design/13-prototype-defaults.md`.
+
 ## Definition of done
 Tests pass, the game runs, design docs are updated, and a short plain-language summary is given.
 
