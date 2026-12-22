@@ -33,3 +33,18 @@ Used for layout and mood only. Do not copy its names, art or characters.
 - Pad markers: floating bubble icons above each pad. Up-arrow = upgradeable, padlock = locked. Use the same idea for unlock and upgrade with coin cost.
 - Labels: special tiles and corners carry a short text label.
 - Mood: bright, saturated, toy-like, friendly.
+
+## Reference notes: environment (image 2, owner-supplied, not stored in this public repo)
+Used for the setting and mood. Do not copy it exactly.
+- Setting: an ancient magical ruins clearing in a forest.
+- Centre: a large circular carved stone platform with concentric rings, lit by a soft beam of light. Natural fit for the enemy arena.
+- Around the centre: broken pillars, curved stone benches, crumbled arches and scattered ruins.
+- Path: worn stepping stones leading in.
+- Surroundings: lush grass with small white flowers, ferns, bushes, mossy boulders, tall trees at the edges.
+- Light and colour: misty blue-green atmosphere with warm light on the focal point.
+- Camera: elevated angle looking down at the centre.
+- Style: semi-realistic painterly 3D.
+
+## Style decision (OPEN)
+Image 1 (board) is bright, saturated and toy-like. Image 2 (environment) is semi-realistic and misty.
+Working proposal: board layout and pad markers from image 1, setting and mood from image 2, with stylized chunky materials so tiles, weapons, hero and enemies stay readable on a phone. Confirm with the owner.
