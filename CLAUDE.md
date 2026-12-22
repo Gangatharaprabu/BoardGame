@@ -13,7 +13,7 @@ A solo, narrated, 3D dice-and-board game in a magical land. The hero circles a r
 The owner is a product manager and game designer with little coding or art experience. Explain changes in plain language, keep steps small, and say exactly how to run and try the game.
 
 ## Engine
-**Not decided yet** (design/12-open-questions.md, question 1). Do not scaffold a project until the owner chooses. Recommendation to give them: Unity 6 (URP) for the 3D look, animation and VFX.
+**Godot 4** (3D, Mobile renderer), exported to Android and iOS. Scripts in GDScript (or C# only if the owner asks). Scenes and scripts are text files, so edit them directly. The owner cannot code, so say exactly how to open and run the project in the Godot editor.
 
 ## Architecture rules (engine-agnostic)
 1. **The rules engine has no graphics code.** It takes `(state, action)` and returns the new state plus a list of events. It owns dice, movement, gold, weapon activation, double activation, enemy attacks, hazards, hero life and win/lose.

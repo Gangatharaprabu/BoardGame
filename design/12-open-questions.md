@@ -2,7 +2,7 @@
 
 Highest priority first.
 
-1. **Engine:** this is now a 3D game with animated hero, enemies and VFX. Recommended: Unity 6 (URP). Alternatives: Three.js or Babylon.js (TypeScript), or a pre-rendered isometric look in Phaser. Decision needed before any code.
+1. **Engine:** DECIDED: Godot 4, exporting to Android and iOS.
 2. **Board size:** the brief says both "8 tiles on each side" and "each side will have 4 tiles". Assumed 4 step tiles per side (20 tiles total).
 3. **Round:** what counts as a round (one dice roll, or a full lap) for the round limit?
 4. **Weapon pads:** one per step tile (16), or fewer?
