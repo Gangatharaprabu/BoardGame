@@ -1,14 +1,10 @@
 # BoardGame (working title)
 
-A solo, role-playing, dice-and-board adventure with a fantasy theme and a narrative.
-Roll dice, travel around a board, collect coins, clues and objects, and make choices that shape your journey.
+A solo, narrated, 3D board game in a magical land. Roll a dice around the board, earn gold, unlock and upgrade weapons that auto-fire when you land on them, and defeat the enemies in the middle before they defeat your hero.
 
 - Design docs: [`/design`](design/)
 - Game content as data: [`/data`](data/)
 - AI-assistant instructions: [`CLAUDE.md`](CLAUDE.md)
 
 ## Status
-Design phase. No code yet. See [`design/08-scope.md`](design/08-scope.md) for the MVP and [`design/09-open-questions.md`](design/09-open-questions.md) for what is still undecided.
-
-## Planned stack
-TypeScript + Phaser 3 + Vite, wrapped with Capacitor for iOS/Android later.
+Design phase. No code yet. See [`design/11-scope.md`](design/11-scope.md) for the MVP and [`design/12-open-questions.md`](design/12-open-questions.md) for what is undecided. The engine choice (question 1) is the first decision to make.

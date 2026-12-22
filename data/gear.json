@@ -1,0 +1,16 @@
+{
+  "_note": "Placeholder. Slots are fixed, element types are data. See design/04-hero-and-gear.md.",
+  "hero": { "baseLife": 100 },
+  "slots": ["helmet", "gloves", "shoes", "armor"],
+  "gear": [
+    {
+      "id": "g_helmet_water_01",
+      "slot": "helmet",
+      "element": "water",
+      "levels": [
+        { "level": 1, "attack": 2, "defence": 3, "life": 10 },
+        { "level": 2, "attack": 3, "defence": 5, "life": 15, "upgradeCost": 60 }
+      ]
+    }
+  ]
+}

@@ -1,27 +1,22 @@
 # 00 Vision
 
 ## One-line pitch
-A solo fantasy role-playing board adventure: roll dice, walk a looping board, collect coins, clues and objects, and make risky choices that shape your story.
+A solo, narrated, 3D board game in a magical land: roll a dice to run around the board, earn gold, unlock and upgrade weapons that auto-fire when you land on them, and defeat the enemies in the middle of the board before they overwhelm your hero.
 
 ## Pillars
-1. **Roll and discover:** every dice roll leads to something: a reward, a clue, a choice.
-2. **Meaningful choices:** boon/bane decisions trade safety for power.
-3. **Story as progress:** clues and objects unlock narrative chapters.
-4. **Short, satisfying sessions:** a loop of the board should feel complete.
+1. **Roll, land, fire:** the dice decides which weapon fires. Every roll is a tactical bet.
+2. **Build your board:** gold turns empty pads into weapons and weapons into stronger weapons. The board visibly grows.
+3. **Combos feel great:** landing on two weapon tiles in a row triggers a double activation with its own VFX.
+4. **Gear shapes your hero:** helmet, gloves, shoes and armor with elemental types change attack, defence and life.
+5. **A story carries you:** narration frames each level and each enemy.
 
-## Audience and platform
-- Casual / hybrid-casual mobile players who like story and collecting. (OPEN: confirm audience.)
-- Mobile-first portrait, browser-playable during development.
-- Solo play. Social corner is played with a bot for now.
+## Platform and audience
+- Solo play, mobile-first (portrait), touch-first.
+- Casual / hybrid-casual players who like collecting, upgrades and short sessions with a story.
 
-## Tone
-Fantasy, warm and a little mysterious. (OPEN: tone references, art style, world name.)
+## Look and tone
+- 3D, bright, stylized magical land. Reference images are to be added in `design/refs/` (see `09-art-direction.md`).
+- Every asset in the game follows one consistent style.
 
-## What makes it different
-- Role-playing: the player is a character with a story, not just a token collecting coins.
-- Corner events: each corner is a distinct mini-experience (magical scene, boon/bane choice, co-op mission).
-- OPEN: what is the single hook that is not in any similar game?
-
-## Reference games (for feel only, not to copy)
-- Coin Master "Board Adventure" (board + dice format)
-- OPEN: add 2 narrative / RPG references.
+## What is out of scope for now
+Real multiplayer, backend, ads and IAP. The mini-games at corners 2 to 4 are designed later.

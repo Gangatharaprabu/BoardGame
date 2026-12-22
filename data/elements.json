@@ -1,0 +1,9 @@
+{
+  "_note": "Placeholder. The element list will grow, so never hard-code it in code. Matchups are OPEN.",
+  "elements": ["water", "air", "shock"],
+  "matchups": {
+    "water": { "strongAgainst": [], "weakAgainst": [] },
+    "air": { "strongAgainst": [], "weakAgainst": [] },
+    "shock": { "strongAgainst": [], "weakAgainst": [] }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "_note": "Placeholder. See design/05-enemies.md.",
+  "levels": [
+    { "id": "level_01", "roundLimit": 12, "enemies": ["e_slime"] }
+  ],
+  "enemies": [
+    {
+      "id": "e_slime",
+      "name": "Placeholder Slime",
+      "element": "water",
+      "life": 60,
+      "attack": { "tilesPerRoll": 1, "hazard": "slow", "amount": 1, "durationRolls": 2 }
+    }
+  ]
+}
