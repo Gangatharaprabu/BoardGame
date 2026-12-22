@@ -14,6 +14,9 @@ A solo, narrated, 3D board game in a magical land. Roll a dice around the board,
 
 Grey-box art on purpose: this prototype is for testing gameplay. See [`design/13-prototype-defaults.md`](design/13-prototype-defaults.md) for the rules it uses.
 
+## Web build
+`python3 tools/build_web.py /path/to/godot build/web` exports the web version (needs Godot 4.3 and its Web export templates). Web uses Godot's Compatibility renderer and a portrait frame.
+
 ## Tests and balance
 ```
 godot --headless --path . -s tests/test_engine.gd        # rules tests
