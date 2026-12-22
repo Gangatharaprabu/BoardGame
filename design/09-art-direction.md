@@ -88,3 +88,15 @@ Used for layout and feel. Do not copy it exactly.
 - Skip the collection grid in the MVP.
 - The upgrade up-arrow marker matches the pad markers on the board, keeping one visual language.
 - Fit for portrait phones.
+
+## Reference notes: enemies (image 5, owner-supplied, not stored in this public repo)
+Used for the enemies' look. Do not copy them exactly.
+- Style: chibi demon warriors, big head and small body, strong silhouettes, same stylized look and warm ruins setting as the hero.
+- Each enemy is identifiable by element through colour, effect and weapon:
+  - Fire demon: dark body with glowing lava cracks, curved horns, flame hair, orange eyes, flaming staff, fire aura.
+  - Water demon: teal skin, scale armour, spiked crown, cyan eyes, fangs, trident, water splash at the feet.
+  - Storm demon: grey-purple skin, large dark wings, spiked crown and shoulder armour, yellow eyes, lightning on the arm, wind swirl at the feet. Could be Air or Shock.
+- All wear tribal jewellery and gold-bronze armour pieces, so they feel part of the same world as the hero.
+
+### Open item
+The brief lists Water, Air and Shock, but this image shows Fire, and the storm demon mixes wind and lightning. See 12-open-questions.

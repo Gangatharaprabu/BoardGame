@@ -16,3 +16,4 @@ Highest priority first.
 12. **Hero and story:** name, world, villain, narrator tone.
 13. **Reference images:** add the board, hero, enemies, pad and upgrade-screen images to `design/refs/`.
 14. **Working title.**
+15. **Element list vs enemy art:** the enemy reference shows Fire, Water and a wind-and-lightning storm demon. Add Fire as a fourth element, and is the storm demon Air or Shock (or split into two enemies)?
