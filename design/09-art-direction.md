@@ -21,3 +21,15 @@ Stylized 3D packs (Synty, Kenney, Asset Store) plus AI 3D generation (Meshy, Tri
 
 ## Rule
 Do not copy art, names or characters from other games.
+
+## Reference notes: board (image 1, owner-supplied, not stored in this public repo)
+Used for layout and mood only. Do not copy its names, art or characters.
+- Camera: 3D, near top-down, whole board visible on a phone.
+- Ring: square, 4 corners, roughly 6 to 7 tiles between corners per side (OPEN: confirm tile count, see 12-open-questions).
+- Centre: flat open arena. Here it holds dice and a card deck; in our game it holds the enemies.
+- Tiles: chunky, thick, edged in a contrasting colour, with small props on top.
+- Surroundings: a soft, colourful themed ground with buildings and props around all four sides (ours: a magical land).
+- Pads: round pads beside the tiles on the outer side, with props on them.
+- Pad markers: floating bubble icons above each pad. Up-arrow = upgradeable, padlock = locked. Use the same idea for unlock and upgrade with coin cost.
+- Labels: special tiles and corners carry a short text label.
+- Mood: bright, saturated, toy-like, friendly.
