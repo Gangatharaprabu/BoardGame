@@ -69,3 +69,22 @@ Gear must be visible on the model, so the hero is built with swappable parts.
 
 ### Style note
 Characters (hero, enemies) follow this stylized, warm, friendly look. See the style decision above.
+
+## Reference notes: hero upgrade screen (image 4, owner-supplied, not stored in this public repo)
+Used for layout and feel. Do not copy it exactly.
+- Top bar: level badge with XP bar, energy, gold, gems, each with a "+" button, and a settings cog.
+- Centre: the hero on a glowing stone pedestal, showing equipped gear (cape, sandals, bands), in a sunny ancient-city backdrop.
+- Equipment slots: framed tiles around the hero, each with item icon, level ("Lv.N") and a green up-arrow when upgradeable. Tile colour shows rarity.
+- Stats: plaques for ATK and HP under the hero.
+- Buttons: "Change Hero", emblem badges.
+- Lower panel: tabbed inventory grid ("By Quality", "My Collection", "Blacksmith").
+- Bottom navigation: chest, Equipment (selected), map, upgrade, target.
+- Frames and buttons: warm sandstone and gold, chunky, matching the hero's look.
+
+### Adaptation for our game
+- Only 4 slots (helmet, gloves, shoes, armor): bigger tiles, two on each side of the hero or one row below.
+- Each tile shows an element icon (Water, Air, Shock) in addition to level and the upgrade arrow. Rarity colour is OPEN (could be dropped to keep element colour clear).
+- Stat plaques: ATK, DEF, HP.
+- Skip the collection grid in the MVP.
+- The upgrade up-arrow marker matches the pad markers on the board, keeping one visual language.
+- Fit for portrait phones.
