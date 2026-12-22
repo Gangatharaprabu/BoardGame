@@ -48,3 +48,24 @@ Used for the setting and mood. Do not copy it exactly.
 ## Style decision (OPEN)
 Image 1 (board) is bright, saturated and toy-like. Image 2 (environment) is semi-realistic and misty.
 Working proposal: board layout and pad markers from image 1, setting and mood from image 2, with stylized chunky materials so tiles, weapons, hero and enemies stay readable on a phone. Confirm with the owner.
+
+## Reference notes: hero (image 3, owner-supplied, not stored in this public repo)
+Used for the hero's look. Do not copy it exactly.
+- Character: a young tribal warrior boy, stylized animated-film 3D, big head and small body, serious determined expression. Reads well at phone size.
+- Face and hair: large brown eyes, messy dark-brown hair, a white mark on the forehead.
+- Outfit: cream wrap with red-brown triangular tribal patterns, deep red sash, bead necklace with a bull-head pendant.
+- Accessories: layered bronze bands on the upper arm, wrists and ankles. Barefoot.
+- Weapon in hand: stone-tipped spear with wrapped binding.
+- Palette: warm earth tones (sand, cream, terracotta, bronze) against a bright blue sky.
+
+### Mapping to gear slots
+| Slot | Base look | Upgrade / element idea |
+|---|---|---|
+| Armor | cream wrap and red sash | richer fabric, plates, element glow and patterns |
+| Gloves | wrist and forearm bronze bands | bracers, gauntlets, elemental sparks |
+| Shoes | ankle bands, bare feet | sandals, boots, element trail |
+| Helmet | none (hair showing) | headband, crown, helmet, element aura |
+Gear must be visible on the model, so the hero is built with swappable parts.
+
+### Style note
+Characters (hero, enemies) follow this stylized, warm, friendly look. See the style decision above.
