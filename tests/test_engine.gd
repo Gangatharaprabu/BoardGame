@@ -153,18 +153,30 @@ func test_hazards() -> void:
 	var e := fresh()
 	e.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "slow": 0, "remaining": 3}
 	var life_before: int = e.state.hero.life
-	var resist := e.gear_resist("fire")
-	e.roll(3)
-	check(life_before - e.state.hero.life >= int(round(20.0 - resist)), "damage hazard hurts, reduced by matching-element defence")
-	check(not e.state.hazards.has(2), "hazard is consumed when triggered")
+	e.roll(3)  # crosses tile 2 and lands on 3
+	check(e.state.hero.life == life_before, "crossing a hazard tile does not hurt")
+	check(e.state.hazards.has(2), "a crossed hazard stays on the board")
+
+	var e2 := fresh()
+	e2.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "slow": 0, "remaining": 3}
+	var life2: int = e2.state.hero.life
+	var resist := e2.gear_resist("fire")
+	e2.roll(2)  # lands on tile 2
+	check(life2 - e2.state.hero.life == int(round(20.0 - resist)), "landing on a damage hazard hurts, reduced by matching-element defence")
+	check(not e2.state.hazards.has(2), "hazard is consumed when triggered")
 
 	var f := fresh()
 	f.state.hazards[1] = {"element": "water", "kind": "slow", "damage": 0, "slow": 2, "remaining": 3}
 	f.roll(1)
-	check(f.state.hero.slow == 2, "slow hazard slows the next roll")
+	check(f.state.hero.slow == 2, "landing on a slow hazard slows the next roll")
 	var ev := f.roll(5)
 	check(ev[0].move == 3, "slowed movement is roll minus slow")
 	check(f.state.hero.slow == 0, "slow wears off")
+
+	var h := fresh()
+	h.state.hazards[1] = {"element": "water", "kind": "slow", "damage": 0, "slow": 2, "remaining": 3}
+	h.roll(3)
+	check(h.state.hero.slow == 0, "crossing a slow hazard does not slow")
 
 	var g := fresh()
 	g.roll(1)
@@ -185,7 +197,7 @@ func test_win_and_lose() -> void:
 
 	var f := fresh()
 	f.state.hero.life = 1
-	f.state.hazards[1] = {"element": "fire", "kind": "damage", "damage": 50, "slow": 0, "remaining": 3}
+	f.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 50, "slow": 0, "remaining": 3}
 	f.roll(2)
 	check(f.state.status == "lost", "hero life 0 loses")
 

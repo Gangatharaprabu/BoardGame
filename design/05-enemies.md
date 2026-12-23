@@ -9,7 +9,9 @@
 ## Attacks
 Enemies **throw elements onto random tiles**, to either:
 - **Slow** the hero (reduces the next movement), or
-- **Reduce life** (damage when the hero crosses or lands on the tile, or immediately if the hero stands there).
+- **Reduce life** (damage when the hero **lands** on the tile).
+
+A hazard only triggers when the hero **lands** on its tile. Crossing it has no effect.
 
 Hazards on a tile are shown with the element's VFX and last for a number of rolls (OPEN).
 

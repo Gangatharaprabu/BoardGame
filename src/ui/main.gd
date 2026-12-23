@@ -22,6 +22,9 @@ var pads := {}          # tile -> {"mesh": MeshInstance3D, "label": Label3D}
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "label": Label3D}]
 var hero: MeshInstance3D
+var cam: Camera3D
+var vfx: Vfx
+var last_fire := {"element": "", "double": false}
 
 var level_label: Label
 var gold_label: Label
@@ -40,6 +43,7 @@ var tip_label: Label
 
 func _ready() -> void:
 	data = GameEngine.load_data()
+	vfx = Vfx.new(self)
 	_build_world()
 	_build_ui()
 	_start_level(0, {})
@@ -96,7 +100,7 @@ func _label3d(text: String, size := 40) -> Label3D:
 # ------------------------------------------------------------------ world
 
 func _build_world() -> void:
-	var cam := Camera3D.new()
+	cam = Camera3D.new()
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
 	cam.fov = 62
 	cam.position = Vector3(0, 13.5, 6.2)
@@ -404,24 +408,45 @@ func refresh() -> void:
 		b.disabled = busy
 
 
-func _add_hazard_node(tile: int, element: String, kind: String) -> void:
-	if hazard_nodes.has(tile):
-		hazard_nodes[tile].queue_free()
+func _add_hazard_node(tile: int, element: String, kind: String, pop := false) -> void:
+	_remove_hazard(tile)
 	var node := Node3D.new()
 	var m := MeshInstance3D.new()
 	var c := CylinderMesh.new()
-	c.top_radius = 0.55
-	c.bottom_radius = 0.55
-	c.height = 0.12
+	c.top_radius = 0.6
+	c.bottom_radius = 0.6
+	c.height = 0.1
 	m.mesh = c
-	m.material_override = _material(ELEMENT_COLORS[element], true)
+	m.material_override = vfx.glow(ELEMENT_COLORS[element], 0.8)
 	node.add_child(m)
+	var edge := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = 0.58
+	t.outer_radius = 0.7
+	edge.mesh = t
+	edge.material_override = vfx.glow(ELEMENT_COLORS[element].lightened(0.4), 1.0)
+	node.add_child(edge)
+	node.add_child(vfx.ambient(element))
 	var l := _label3d("SLOW" if kind == "slow" else "DMG", 30)
-	l.position = Vector3(0, 0.5, 0)
+	l.position = Vector3(0, 0.9, 0)
 	node.add_child(l)
-	node.position = tile_pos(tile) + Vector3(0, 0.1, 0)
+	node.position = tile_pos(tile) + Vector3(0, 0.12, 0)
 	add_child(node)
 	hazard_nodes[tile] = node
+	# a gentle pulse so it reads as "live"
+	var loop := node.create_tween().set_loops()
+	loop.tween_property(m, "scale", Vector3(1.15, 1.0, 1.15), 0.6 / anim_speed).set_trans(Tween.TRANS_SINE)
+	loop.tween_property(m, "scale", Vector3(0.9, 1.0, 0.9), 0.6 / anim_speed).set_trans(Tween.TRANS_SINE)
+	if pop:
+		node.scale = Vector3.ONE * 0.05
+		create_tween().tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _remove_hazard(tile: int) -> void:
+	if hazard_nodes.has(tile):
+		if is_instance_valid(hazard_nodes[tile]):
+			hazard_nodes[tile].queue_free()
+		hazard_nodes.erase(tile)
 
 
 func _wait(t: float) -> void:
@@ -510,68 +535,188 @@ func _play(events: Array) -> void:
 				await tw.finished
 			"gold":
 				gold_label.text = "Gold  %d" % engine.state.gold
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 0.8, 0), "+%d" % e.amount, Color("ffd23f"), 30)
 			"mini_game":
 				_say("Mini-game corner (placeholder): +%d gold." % e.reward)
 				await _wait(0.4)
 			"hazard_hit":
-				if hazard_nodes.has(e.tile):
-					hazard_nodes[e.tile].queue_free()
-					hazard_nodes.erase(e.tile)
-				if e.kind == "damage":
-					_say("Hit by %s! -%d life." % [e.element, e.amount])
-				else:
-					_say("%s slows you down!" % e.element.capitalize())
-				_flash_banner("-%d" % e.amount if e.kind == "damage" else "SLOWED", ELEMENT_COLORS[e.element])
-				await _wait(0.35)
-				banner.text = ""
+				await _play_hazard_hit(e)
 			"weapon_fire":
 				await _play_fire(e)
 			"enemy_hit":
-				var en: Dictionary = enemy_nodes[e.enemy]
-				_say("Hit for %d!" % e.damage)
-				en.label.text = "%s\nHP %d/%d" % [engine.state.enemies[e.enemy].name, e.life, engine.state.enemies[e.enemy].max_life]
-				await _shake(en.node)
+				await _play_enemy_hit(e)
 			"enemy_defeated":
-				enemy_nodes[e.enemy].node.visible = false
-				_flash_banner("DEFEATED!", Color("7dff7d"))
-				await _wait(0.5)
-				banner.text = ""
+				await _play_defeated(e)
 			"enemy_stunned":
+				var sn: Dictionary = enemy_nodes[e.enemy]
 				_say("%s is stunned and skips its attack." % engine.state.enemies[e.enemy].name)
+				vfx.float_text(sn.node.position + Vector3(0, 2.6, 0), "STUNNED", Color("b9f0ff"), 44)
 			"enemy_attack":
-				for h in e.hazards:
-					_add_hazard_node(h.tile, h.element, h.kind)
-				if not e.hazards.is_empty():
-					_say("%s attacks the board!" % engine.state.enemies[e.enemy].name)
-					await _wait(0.35)
+				await _play_enemy_attack(e)
 			"hazard_expired":
-				if hazard_nodes.has(e.tile):
-					hazard_nodes[e.tile].queue_free()
-					hazard_nodes.erase(e.tile)
+				_remove_hazard(e.tile)
 			"game_won", "game_lost":
 				pass
 
 
+# --- enemy throws hazards onto the board
+
+func _play_enemy_attack(e: Dictionary) -> void:
+	if e.hazards.is_empty():
+		return
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var enemy: Dictionary = engine.state.enemies[e.enemy]
+	var col := vfx.color_of(enemy.element)
+	_say("%s attacks the board!" % enemy.name)
+
+	# wind-up: the enemy swells, glows and gathers energy
+	var base: Vector3 = en.node.position
+	vfx.pulse(en.node, 1.4, 0.4)
+	vfx.hit_flash(en.mesh, 5.0)
+	vfx.ring(base + Vector3(0, 0.1, 0), col, 2.4, 0.5)
+	vfx.burst(base + Vector3(0, 1.2, 0), enemy.element, 0.9)
+	vfx.flash(base + Vector3(0, 1.5, 0), col, 3.0, 0.4)
+	await _wait(0.4)
+
+	# throw one glowing ball per hazard, in a high arc
+	var from := base + Vector3(0, 1.7, 0)
+	var pending := {"n": e.hazards.size()}
+	for h in e.hazards:
+		var landing := tile_pos(h.tile) + Vector3(0, 0.2, 0)
+		vfx.launch(from, landing, enemy.element, 0.3, 0.6, 3.4, func():
+			_hazard_impact(h)
+			pending.n -= 1)
+		await _wait(0.15)
+	var guard := 0
+	while pending.n > 0 and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+
+
+func _hazard_impact(h: Dictionary) -> void:
+	var col := vfx.color_of(h.element)
+	var pos := tile_pos(h.tile) + Vector3(0, 0.2, 0)
+	vfx.burst(pos, h.element, 1.0)
+	vfx.ring(pos, col, 1.3, 0.5)
+	vfx.flash(pos + Vector3(0, 0.8, 0), col, 2.5, 0.3)
+	_add_hazard_node(h.tile, h.element, h.kind, true)
+
+
+# --- the hero lands on a hazard tile (crossing one does nothing)
+
+func _play_hazard_hit(e: Dictionary) -> void:
+	var col := vfx.color_of(e.element)
+	var pos: Vector3 = hero.position
+	_remove_hazard(e.tile)
+	vfx.burst(pos, e.element, 1.5)
+	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col, 1.8, 0.5)
+	vfx.flash(pos, col, 4.0, 0.35)
+	vfx.hit_flash(hero, 5.0)
+	if e.kind == "damage":
+		life_bar.value = e.life
+		life_label.text = "Life %d / %d" % [e.life, engine.max_life()]
+		_say("Landed on a %s hazard! -%d life." % [e.element, e.amount])
+		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
+		vfx.camera_shake(cam, 0.3, 0.3)
+	else:
+		_say("Landed on a %s hazard: slowed!" % e.element)
+		vfx.float_text(pos + Vector3(0, 1.0, 0), "SLOWED", col, 52)
+		vfx.ring(pos, col, 1.2, 0.9)
+	await _wait(0.55)
+
+
+# --- the hero lands on an unlocked weapon tile and the weapon attacks
+
 func _play_fire(e: Dictionary) -> void:
-	var pad_node: Area3D = pads[e.tile].area
-	var color: Color = ELEMENT_COLORS[e.element]
+	var tile: int = e.tile
+	var pad_node: Area3D = pads[tile].area
+	var col := vfx.color_of(e.element)
+	var tpos := tile_pos(tile)
+	var ppos := pad_node.position + Vector3(0, 0.3, 0)
+	last_fire = {"element": e.element, "double": e.double}
+
+	# 1. landing: a ring and a column of light on the tile
+	vfx.ring(tpos + Vector3(0, 0.05, 0), col, 1.5, 0.45)
+	vfx.beam(tpos, col, 4.0, 0.7)
+	vfx.burst(tpos + Vector3(0, 0.3, 0), e.element, 1.0)
+	vfx.flash(tpos + Vector3(0, 1.0, 0), col, 3.5, 0.4)
+	vfx.pulse(hero, 1.25, 0.25)
+	await _wait(0.25)
+
+	# 2. the weapon pad charges up
+	vfx.pulse(pad_node, 1.5, 0.35)
+	vfx.ring(ppos, col, 1.3, 0.4)
+	vfx.burst(ppos, e.element, 0.8)
+	_say("%s fires!" % engine.weapon_def(e.weapon).name)
 	if e.double:
-		_flash_banner("DOUBLE!\n" + e.combo, color)
+		var col2 := vfx.color_of(e.prev_element)
+		_flash_banner("DOUBLE!\n" + e.combo, col)
 		_say("Double activation: %s!" % e.combo)
+		vfx.camera_shake(cam, 0.25, 0.4)
+		vfx.ring(tpos + Vector3(0, 0.05, 0), col2, 2.6, 0.7, 0.18)
+		vfx.ring(ppos, col, 2.2, 0.6, 0.18)
+		vfx.burst(tpos + Vector3(0, 0.5, 0), e.prev_element, 1.4)
+		vfx.beam(tpos, col2, 5.0, 0.9)
 		await _wait(0.45)
+	await _wait(0.15)
+
+	# 3. fire at every target. A double sends two shots, one per element.
+	var from := ppos + Vector3(0, 0.5, 0)
+	var pending := {"n": 0}
 	for ti in e.targets:
-		var ball := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = 0.28 if not e.double else 0.5
-		s.height = s.radius * 2.0
-		ball.mesh = s
-		ball.material_override = _material(color, true)
-		ball.position = pad_node.position + Vector3(0, 0.6, 0)
-		add_child(ball)
-		var tw := create_tween()
-		tw.tween_property(ball, "position", enemy_nodes[ti].node.position + Vector3(0, 0.9, 0), 0.3 / anim_speed)
-		await tw.finished
-		ball.queue_free()
+		var to: Vector3 = enemy_nodes[ti].node.position + Vector3(0, 1.0, 0)
+		pending.n += 1
+		vfx.launch(from, to, e.element, 0.5 if e.double else 0.32, 0.45, 2.4, func(): pending.n -= 1)
+		if e.double:
+			pending.n += 1
+			vfx.launch(from, to, e.prev_element, 0.4, 0.55, 3.6, func(): pending.n -= 1)
+	var guard := 0
+	while pending.n > 0 and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	banner.text = ""
+
+
+func _play_enemy_hit(e: Dictionary) -> void:
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var enemy: Dictionary = engine.state.enemies[e.enemy]
+	var elem: String = last_fire.element
+	var col := vfx.color_of(elem)
+	var big: bool = last_fire.double
+	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
+
+	vfx.burst(pos, elem, 1.8 if big else 1.2)
+	vfx.ring(en.node.position + Vector3(0, 0.2, 0), col, 2.6 if big else 2.0, 0.45)
+	vfx.flash(pos, col, 5.0 if big else 3.5, 0.3)
+	vfx.hit_flash(en.mesh, 6.0)
+	vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffffff"), 64 if big else 56)
+	if e.effect == "strong":
+		vfx.float_text(pos + Vector3(0, 1.9, 0), "STRONG!", Color("7dff7d"), 40)
+	elif e.effect == "weak":
+		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
+	vfx.camera_shake(cam, 0.35 if big else 0.18, 0.3)
+	en.label.text = "%s\nHP %d/%d" % [enemy.name, e.life, enemy.max_life]
+	_say("Hit for %d!" % e.damage)
+	await _shake(en.node)
+
+
+func _play_defeated(e: Dictionary) -> void:
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var elem: String = engine.state.enemies[e.enemy].element
+	var col := vfx.color_of(elem)
+	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
+	vfx.burst(pos, elem, 3.0)
+	vfx.ring(en.node.position + Vector3(0, 0.2, 0), col, 4.0, 0.7, 0.2)
+	vfx.beam(en.node.position, col, 6.0, 0.9)
+	vfx.flash(pos, col, 6.0, 0.5)
+	vfx.camera_shake(cam, 0.45, 0.4)
+	_flash_banner("DEFEATED!", Color("7dff7d"))
+	var tw := create_tween()
+	tw.tween_property(en.node, "scale", Vector3.ONE * 0.05, 0.4 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	await tw.finished
+	en.node.visible = false
+	en.node.scale = Vector3.ONE
+	await _wait(0.4)
 	banner.text = ""
 
 

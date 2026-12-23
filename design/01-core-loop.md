@@ -14,7 +14,7 @@ A level = one set of enemies in the middle of the board, a **round limit**, and 
    - Weapon tile with an unlocked weapon: the weapon **auto-shoots** at the enemies.
    - If the previous roll also landed on a weapon tile, **double activation** triggers (combined effect and VFX).
    - Corner: start, or a mini-game (corners 2 to 4).
-   - Hazard tile (placed by an enemy): apply its effect to the hero.
+   - Hazard tile (placed by an enemy): applies its effect to the hero. Hazards only trigger on landing, never while crossing.
 5. **Enemy phase:** every enemy attacks the board. Attacks differ by enemy type.
 6. **Check:** win, lose, or next turn.
 

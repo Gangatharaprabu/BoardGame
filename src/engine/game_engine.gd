@@ -265,7 +265,8 @@ func roll(forced: int = 0) -> Array:
 	state.rolls_used += 1
 	ev.append({"type": "roll", "value": r, "slow": slow, "move": move})
 
-	# Move one tile at a time: gold and hazards trigger on every tile crossed or landed on.
+	# Move one tile at a time. Gold is paid on every step tile crossed or landed on.
+	# Hazards do NOT trigger while crossing: only when the hero lands on the tile (see _land).
 	for s in move:
 		hero.pos = (hero.pos + 1) % RING
 		ev.append({"type": "step", "tile": hero.pos})
@@ -273,11 +274,6 @@ func roll(forced: int = 0) -> Array:
 			var g := int(data.board.goldPerStepTile)
 			state.gold += g
 			ev.append({"type": "gold", "amount": g, "tile": hero.pos})
-		if state.hazards.has(hero.pos):
-			_trigger_hazard(hero.pos, ev)
-		if hero.life <= 0:
-			_lose("Your hero fell.", ev)
-			return ev
 
 	_land(hero.pos, ev)
 	if state.status != "playing":
@@ -293,6 +289,11 @@ func roll(forced: int = 0) -> Array:
 
 
 func _land(tile: int, ev: Array) -> void:
+	if state.hazards.has(tile):
+		_trigger_hazard(tile, ev)
+		if state.hero.life <= 0:
+			_lose("Your hero fell.", ev)
+			return
 	var kind := tile_kind(tile)
 	if kind == "step":
 		var pad: Dictionary = state.pads[tile]
@@ -339,15 +340,17 @@ func _fire(tile: int, ev: Array) -> void:
 	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
 
 	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element,
-		"double": double, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
+		"double": double, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
 
 	for t in targets:
-		var dmg := maxi(1, int(round(base * matchup(element, t.element) * float(combo.damageMultiplier))))
+		var mult := matchup(element, t.element)
+		var dmg := maxi(1, int(round(base * mult * float(combo.damageMultiplier))))
 		t.life = maxi(0, t.life - dmg)
 		if combo.get("stunRolls", 0) > 0:
 			t.stun = int(combo.stunRolls)
 		ev.append({"type": "enemy_hit", "enemy": state.enemies.find(t), "damage": dmg,
-			"life": t.life, "stunned": t.stun > 0})
+			"life": t.life, "stunned": t.stun > 0,
+			"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else "")})
 		if t.life <= 0:
 			ev.append({"type": "enemy_defeated", "enemy": state.enemies.find(t)})
 

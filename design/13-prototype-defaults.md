@@ -23,8 +23,9 @@ These are working assumptions so the game could be built and played. Every one i
 - Storm Demon is treated as shock.
 
 ## Enemies
-- Each roll, every living enemy places hazards on random free step tiles (1 per roll). A hazard lasts 3 rolls and fires when the hero crosses or lands on it, then disappears.
-- Damage hazard: hero loses the enemy's damage minus the defence of worn gear of that element. Slow hazard: the next roll moves 2 fewer tiles (minimum 1, max stack 3).
+- Each roll, every living enemy throws hazards onto random free step tiles (2 per roll). A hazard lasts 4 rolls.
+- **A hazard only affects the hero when the hero LANDS on its tile.** Crossing it does nothing and it stays on the board. When it triggers it disappears.
+- Damage hazard (fire 16, water 12, storm 14): hero loses that minus the defence of worn gear of that element. Slow hazard: the next roll moves 2 fewer tiles (minimum 1, max stack 3).
 - A "round" is one dice roll. Level 1: 14 rolls, level 2: 18, level 3: 22.
 
 ## Hero
@@ -35,4 +36,4 @@ These are working assumptions so the game could be built and played. Every one i
 - Gold and gear levels carry over. Pads reset (locked again).
 
 ## Balance check (bot, 400 games each)
-Win rate about 74% / 54% / 39% for levels 1 to 3. The bot is simple, so a thoughtful player should do better. Re-run with `godot --headless --path . -s tools/simulate.gd -- 400`.
+Win rate about 70% / 58% / 43% for levels 1 to 3 (after hazards were changed to landing-only and retuned). The bot is simple, so a thoughtful player should do better. Re-run with `godot --headless --path . -s tools/simulate.gd -- 400`.

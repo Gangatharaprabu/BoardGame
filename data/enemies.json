@@ -36,13 +36,13 @@
       "element": "fire",
       "life": 60,
       "attack": {
-        "tilesPerRoll": 1,
+        "tilesPerRoll": 2,
         "kinds": [
           "damage"
         ],
-        "damage": 14,
+        "damage": 16,
         "slow": 0,
-        "durationRolls": 3
+        "durationRolls": 4
       }
     },
     {
@@ -51,14 +51,14 @@
       "element": "water",
       "life": 60,
       "attack": {
-        "tilesPerRoll": 1,
+        "tilesPerRoll": 2,
         "kinds": [
           "slow",
           "damage"
         ],
-        "damage": 11,
+        "damage": 12,
         "slow": 2,
-        "durationRolls": 3
+        "durationRolls": 4
       }
     },
     {
@@ -67,14 +67,14 @@
       "element": "shock",
       "life": 70,
       "attack": {
-        "tilesPerRoll": 1,
+        "tilesPerRoll": 2,
         "kinds": [
           "damage",
           "slow"
         ],
-        "damage": 12,
+        "damage": 14,
         "slow": 2,
-        "durationRolls": 3
+        "durationRolls": 4
       }
     }
   ]
