@@ -166,8 +166,8 @@ static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 ## An icon. The ones in ICONS_3D are small 3D models rendered once on a transparent background;
 ## the rest ("plus") are drawn as vectors.
 class Icon extends Control:
-	const ICONS_3D := ["coin", "scroll", "dust"]
-	const ICONS_PNG := ["hero", "shop", "map"]  # flat cream-and-brown icons in assets/ui
+	const ICONS_3D := []
+	const ICONS_PNG := ["hero", "shop", "map", "coin", "scroll", "dust"]  # flat cream-and-brown icons in assets/ui
 	var kind := "coin"
 	var _view: SubViewport
 	var _tex: TextureRect
@@ -193,7 +193,7 @@ class Icon extends Control:
 		if ICONS_PNG.has(kind):
 			_view = SubViewport.new()  # unused placeholder so the next rebuild frees the texture node
 			_tex = TextureRect.new()
-			_tex.texture = load("res://assets/ui/icon_%s.png" % kind)
+			_tex.texture = load("res://assets/ui/icon_%s.png" % ("sundust" if kind == "dust" else kind))
 			_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
 			_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
