@@ -426,26 +426,28 @@ func _process(delta: float) -> void:
 
 # ------------------------------------------------------------------ UI
 
+## One currency in the top strip: a small 3D icon and a bold number, no frame.
 func _pill(parent: Control, kind: String) -> Label:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(p)
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 4)
-	p.add_child(h)
-	h.add_child(UiKit.Icon.new(kind, 46))
+	h.add_theme_constant_override("separation", 6)
+	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(h)
+	h.add_child(UiKit.Icon.new(kind, 40))
 	var l := Label.new()
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	UiKit.outline_label(l, 24)
+	l.custom_minimum_size = Vector2(70, 0)
 	h.add_child(l)
-	var plus := PanelContainer.new()
-	plus.add_theme_stylebox_override("panel", UiKit.plate("green", 12.0))
-	plus.custom_minimum_size = Vector2(24, 24)
-	plus.add_child(UiKit.Icon.new("plus", 20))
-	h.add_child(plus)
 	return l
+
+
+func _strip_divider(parent: Control) -> void:
+	var d := ColorRect.new()
+	d.color = Color(1, 1, 1, 0.18)
+	d.custom_minimum_size = Vector2(2, 30)
+	d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	parent.add_child(d)
 
 
 func _bar(parent: Control, fill: Color) -> Dictionary:
@@ -470,6 +472,18 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 	UiKit.outline_label(l, 17)
 	root.add_child(l)
 	return {"bar": b, "label": l}
+
+
+func _plain_label(parent: Control, expand: bool) -> Label:
+	var l := Label.new()
+	UiKit.outline_label(l, 22)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if expand:
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	else:
+		l.custom_minimum_size = Vector2(150, 0)
+	parent.add_child(l)
+	return l
 
 
 func _plaque(parent: Control, expand := true) -> Label:
@@ -552,19 +566,31 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("separation", 8)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
+	# one dark translucent strip across the top, items split by thin dividers
+	var strip := PanelContainer.new()
+	strip.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(strip)
 	var currencies := HBoxContainer.new()
-	currencies.add_theme_constant_override("separation", 8)
+	currencies.add_theme_constant_override("separation", 6)
 	currencies.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(currencies)
+	strip.add_child(currencies)
 	gold_label = _pill(currencies, "coin")
+	_strip_divider(currencies)
 	scroll_label = _pill(currencies, "scroll")
+	_strip_divider(currencies)
 	dust_label = _pill(currencies, "dust")
+	var strip2 := PanelContainer.new()
+	strip2.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
+	strip2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(strip2)
 	var info := HBoxContainer.new()
 	info.add_theme_constant_override("separation", 8)
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(info)
-	node_label = _plaque(info)
-	rolls_label = _plaque(info, false)
+	strip2.add_child(info)
+	node_label = _plain_label(info, true)
+	_strip_divider(info)
+	rolls_label = _plain_label(info, false)
 	var bars := HBoxContainer.new()
 	bars.add_theme_constant_override("separation", 8)
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
