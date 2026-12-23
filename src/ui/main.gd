@@ -257,12 +257,16 @@ func _build_pads() -> void:
 		var base := Models.add(area, Models.box(wide), _material(Color("9a8a6a")), Vector3(0, 0.0, 0))
 		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("5a3418")), Vector3(0, -0.04, 0))
 		rim.name = "rim"
-		var price := _flat_label("", 52, Color("f6e9cf"))
+		var price := _flat_label("", 84, Color("ffffff"))
+		price.outline_size = 22
+		price.outline_modulate = Color(0.1, 0.35, 0.18)
 		price.position = Vector3(0, 0.11, 0)
 		area.add_child(price)
 		var lock := _build_lock()
-		lock.position = Vector3(0, 0.1, 0)
+		lock.position = Vector3(0.0, 0.08, 0.0)
 		area.add_child(lock)
+		var brackets := _build_brackets(wide)
+		area.add_child(brackets)
 		var badge := _build_badge()
 		badge.position = Vector3(0, 2.7, 0)
 		area.add_child(badge.node)
@@ -270,22 +274,42 @@ func _build_pads() -> void:
 		area.input_event.connect(_on_pad_input.bind(t))
 		add_child(area)
 		pads[t] = {"area": area, "base": base, "price": price, "lock": lock, "weapon": null,
-			"badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
+			"brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
-## A gold disc embossed on the pad with a padlock on it, like the coins on the tiles.
+## The small icons under the price: a gold coin and a padlock disc, both lying flat.
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
-	n.add_child(Models.coin(0.36))
+	var c := Models.coin(0.16)
+	c.position = Vector3(0.05, 0, 0.35)
+	n.add_child(c)
+	var d := Node3D.new()
+	d.position = Vector3(0.35, 0, 0.05)
+	d.scale = Vector3.ONE * 0.5
+	n.add_child(d)
+	d.add_child(Models.coin(0.36))
 	var dark := Models.mat(Color("6b3d12"))
 	var icon := Node3D.new()
 	icon.position = Vector3(0, 0.08, 0.04)
 	icon.rotation_degrees = Vector3(0, 45, 0)
-	n.add_child(icon)
+	d.add_child(icon)
 	Models.add(icon, Models.box(Vector3(0.24, 0.035, 0.18)), dark, Vector3(0, 0, 0.02))
 	Models.add(icon, Models.torus(0.035, 0.085), dark, Vector3(0, 0, -0.13))
-	Models.add(icon, Models.cyl(0.03, 0.03, 0.04, 8), Models.mat(Color("ffe27a")), Vector3(0, 0.01, 0.02))
-	n.position = Vector3(-0.27, 0.08, -0.27)
+	n.position = Vector3(0, 0.08, 0)
+	return n
+
+
+## White corner brackets that mark a build spot (shown on locked pads).
+func _build_brackets(wide: Vector3) -> Node3D:
+	var n := Node3D.new()
+	var white := Models.unshaded(Color("ffffff"))
+	var hx := wide.x / 2.0 - 0.1
+	var hz := wide.z / 2.0 - 0.1
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			Models.add(n, Models.box(Vector3(0.3, 0.02, 0.07)), white, Vector3(sx * (hx - 0.15), 0.0, sz * hz))
+			Models.add(n, Models.box(Vector3(0.07, 0.02, 0.3)), white, Vector3(sx * hx, 0.0, sz * (hz - 0.15)))
+	n.position = Vector3(0, 0.1, 0)
 	return n
 
 
@@ -752,6 +776,8 @@ func refresh() -> void:
 			base.material_override = Models.mat(col.lightened(0.15), 0.35, 0.5)
 			p.price.visible = false
 			p.lock.visible = false
+			p.brackets.visible = false
+			p.rim.visible = true
 			if p.weapon == null:
 				var wn := Models.weapon(w.element)
 				wn.position = Vector3(0, 0.08, 0)
@@ -767,10 +793,12 @@ func refresh() -> void:
 			p.badge_text.text = "MAX" if maxed else str(engine.pad_upgrade_cost(t))
 			p.badge_arrow.visible = not maxed
 		else:
-			base.material_override = Models.mat(col.darkened(0.55).lerp(Color("8c7a5c"), 0.5), 0.0, 0.8)
+			base.material_override = Models.mat(Color("4aa860"), 0.0, 0.9)
+			p.brackets.visible = true
+			p.rim.visible = false
 			p.price.visible = true
 			p.price.text = "%d" % engine.pad_unlock_cost(t)
-			p.price.position = Vector3(0.3, 0.14, 0.3)
+			p.price.position = Vector3(-0.1, 0.14, -0.1)
 			p.lock.visible = true
 			p.badge.visible = false
 
