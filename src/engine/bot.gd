@@ -19,7 +19,7 @@ static func _ahead(engine: GameEngine, tile: int) -> int:
 static func _spend_once(engine: GameEngine) -> bool:
 	var s := engine.state
 	var reach := []  # step tiles the hero can land on next roll (1 to 6 ahead)
-	for t in GameEngine.step_tiles():
+	for t in GameEngine.pad_tiles():
 		var d := _ahead(engine, t)
 		if d >= 1 and d <= 6:
 			reach.append(t)
@@ -29,8 +29,8 @@ static func _spend_once(engine: GameEngine) -> bool:
 		if s.pads[t].unlocked:
 			unlocked_in_reach += 1
 
-	# 1. Keep at least three weapons within reach.
-	if unlocked_in_reach < 3:
+	# 1. Keep at least two weapons within reach.
+	if unlocked_in_reach < 2:
 		var best := -1
 		for t in reach:
 			if not s.pads[t].unlocked and s.gold >= engine.pad_unlock_cost(t):
@@ -57,7 +57,7 @@ static func _spend_once(engine: GameEngine) -> bool:
 	# 4. Gear when there is spare gold.
 	var cheapest := ""
 	for slot in s.hero.gear:
-		if s.hero.gear[slot].level < engine.gear_max_level(slot) and s.gold >= engine.gear_upgrade_cost(slot):
+		if s.hero.gear[slot].level < engine.gear_max_level(slot) and s.gold >= engine.gear_upgrade_cost(slot) and s.scrolls >= 1:
 			if cheapest == "" or engine.gear_upgrade_cost(slot) < engine.gear_upgrade_cost(cheapest):
 				cheapest = slot
 	if cheapest != "":

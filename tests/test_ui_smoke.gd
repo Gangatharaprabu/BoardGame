@@ -14,7 +14,7 @@ func _init() -> void:
 		while main.engine.state.status == "playing" and guard < 60:
 			guard += 1
 			# spend gold like a player would: tap pads and gear buttons
-			for t in GameEngine.step_tiles():
+			for t in GameEngine.pad_tiles():
 				main.press_pad(t)
 			for slot in ["helmet", "gloves", "shoes", "armor"]:
 				main.press_gear(slot)
@@ -23,7 +23,10 @@ func _init() -> void:
 				await process_frame
 			played += 1
 		print("level ", level + 1, " ended: ", main.engine.state.status, " after ", main.engine.state.rolls_used, " rolls")
-		main._on_end_pressed()
+		if main.engine.state.status == "won" and level < 2:
+			main.choose_node(level + 1)
+		else:
+			main._on_end_pressed()
 		await process_frame
 	print("UI smoke test done, rolls played: ", played)
 	quit()

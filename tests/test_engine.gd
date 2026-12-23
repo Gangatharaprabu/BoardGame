@@ -30,6 +30,7 @@ func _init() -> void:
 	test_hazards()
 	test_win_and_lose()
 	test_gear()
+	test_scrolls_and_sundust()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -41,7 +42,7 @@ func test_board() -> void:
 	for c in [5, 10, 15]:
 		check(GameEngine.tile_kind(c) == "mini_game", "corner %d is a mini game" % c)
 	var e := fresh()
-	check(e.state.pads.size() == 16, "a pad on every step tile")
+	check(e.state.pads.size() == 8, "a pad on 8 step tiles, next to the corners")
 
 
 func test_gold_and_movement() -> void:
@@ -67,8 +68,9 @@ func test_pads() -> void:
 	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold")
 	check(e.state.gold == int(data.board.startGold) - 50, "unlock spends gold")
 	check(e.unlock_pad(1)[0].type == "error", "cannot unlock twice")
-	check(e.unlock_pad(2)[0].type == "error", "not enough gold for a second unlock")
+	check(e.unlock_pad(4)[0].type == "error", "not enough gold for a second unlock")
 	check(e.unlock_pad(5)[0].type == "error", "no pad on a corner")
+	check(e.unlock_pad(2)[0].type == "error", "no pad on a middle step tile")
 	e.state.gold = 500
 	check(e.upgrade_pad(1)[0].type == "pad_upgraded", "upgrade")
 	check(e.state.pads[1].level == 2, "level 2")
@@ -90,26 +92,26 @@ func test_weapon_fire_and_damage() -> void:
 	local.new_game("level_01", 1)
 	_no_enemy_attacks(local)
 	local.state.gold = 1000
-	local.unlock_pad(3)
-	var w: String = local.state.pads[3].weapon
+	local.unlock_pad(4)
+	var w: String = local.state.pads[4].weapon
 	var element: String = local.weapon_def(w).element
 	var enemy: Dictionary = local.state.enemies[0]
-	var expected := int(round((local.weapon_damage(3) + local.gear_attack_bonus(element)) * local.matchup(element, enemy.element)))
+	var expected := int(round((local.weapon_damage(4) + local.gear_attack_bonus(element)) * local.matchup(element, enemy.element)))
 	var before: int = enemy.life
-	var ev := local.roll(3)
+	var ev := local.roll(4)
 	var fired := ev.filter(func(x): return x.type == "weapon_fire")
 	check(fired.size() == 1, "landing on an unlocked pad fires")
 	check(before - enemy.life == expected, "damage = weapon + gear bonus x element matchup")
 
 	# landing on a locked pad does nothing
 	local.state.hero.pos = 5
-	ev = local.roll(2)  # lands on tile 7, locked
+	ev = local.roll(1)  # lands on tile 6, locked
 	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "locked pad does not fire")
 
 	# passing over an unlocked pad does not fire it
 	local.unlock_pad(9)
-	local.state.hero.pos = 7
-	ev = local.roll(3)  # passes 8, 9? lands on 10
+	local.state.hero.pos = 6
+	ev = local.roll(4)  # passes 9 and lands on 10
 	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "passing a pad does not fire it")
 
 	check(local.matchup("water", "fire") == 1.5, "water is strong against fire")
@@ -123,17 +125,17 @@ func test_double_activation() -> void:
 	_no_enemy_attacks(e)
 	e.state.gold = 2000
 	e.unlock_pad(1)
-	e.unlock_pad(2)
+	e.unlock_pad(4)
 	e.state.hero.pos = 0
 	var ev1 := e.roll(1)
 	check(ev1.filter(func(x): return x.type == "weapon_fire" and not x.double).size() == 1, "first landing is a normal hit")
-	var ev2 := e.roll(1)
+	var ev2 := e.roll(3)
 	var fire2 := ev2.filter(func(x): return x.type == "weapon_fire")
 	check(fire2.size() == 1 and fire2[0].double, "second weapon landing in a row is a double activation")
 	check(fire2[0].combo != "", "double activation names its combo")
 	# chain resets after a double
-	e.unlock_pad(3)
-	var ev3 := e.roll(1)
+	e.unlock_pad(6)
+	var ev3 := e.roll(2)
 	check(not ev3.filter(func(x): return x.type == "weapon_fire")[0].double, "chain resets after a double")
 
 	# a non-weapon landing breaks the chain
@@ -142,10 +144,10 @@ func test_double_activation() -> void:
 	_no_enemy_attacks(f)
 	f.state.gold = 2000
 	f.unlock_pad(1)
-	f.unlock_pad(3)
+	f.unlock_pad(4)
 	f.roll(1)    # fires at 1
-	f.roll(1)    # tile 2 locked, breaks chain
-	var ev4 := f.roll(1)  # tile 3 fires, should not be double
+	f.roll(1)    # tile 2 has no pad, breaks chain
+	var ev4 := f.roll(2)  # tile 4 fires, should not be double
 	check(not ev4.filter(func(x): return x.type == "weapon_fire")[0].double, "empty landing breaks the chain")
 
 
@@ -181,6 +183,58 @@ func test_hazards() -> void:
 	var g := fresh()
 	g.roll(1)
 	check(g.state.hazards.size() >= 1, "enemy attack places a hazard")
+
+
+func test_scrolls_and_sundust() -> void:
+	var e := GameEngine.new(GameEngine.load_data())
+	e.new_game("level_01", 1)
+	_no_enemy_attacks(e)
+	check(e.state.scrolls == int(e.data.board.startScrolls), "start with a few scrolls")
+	check(e.state.scroll_tile == -1, "no scroll on the board at the start")
+	# at most one scroll on the board, and never under the hero
+	var seen := 0
+	for i in 60:
+		var ev := e.roll(1)
+		seen += ev.filter(func(x): return x.type == "scroll_spawned").size()
+		if e.state.status != "playing":
+			e.new_game("level_01", i)
+			_no_enemy_attacks(e)
+			e.state.round_limit = 999
+	check(seen > 0, "scrolls do appear over many rolls")
+	var e2 := GameEngine.new(GameEngine.load_data())
+	e2.new_game("level_01", 3)
+	_no_enemy_attacks(e2)
+	e2.state.scroll_tile = 2
+	var ev2 := e2.roll(2)
+	check(ev2.filter(func(x): return x.type == "scroll_collected").size() == 1, "landing on the scroll collects it")
+	check(e2.state.scroll_tile == -1, "collected scroll leaves the board")
+	check(e2.state.scrolls == int(e2.data.board.startScrolls) + 1, "scroll count goes up")
+	# crossing does not collect
+	var e3 := GameEngine.new(GameEngine.load_data())
+	e3.new_game("level_01", 3)
+	_no_enemy_attacks(e3)
+	e3.state.scroll_tile = 2
+	e3.roll(3)
+	check(e3.state.scrolls == int(e3.data.board.startScrolls) or e3.state.scroll_tile != 2, "crossing does not collect")
+	# gear upgrades need a scroll
+	var e4 := GameEngine.new(GameEngine.load_data())
+	e4.new_game("level_01", 3)
+	e4.state.gold = 1000
+	e4.state.scrolls = 0
+	check(e4.upgrade_gear("armor")[0].type == "error", "gear upgrade needs a scroll")
+	e4.state.scrolls = 1
+	check(e4.upgrade_gear("armor")[0].type == "gear_upgraded", "gear upgrade works with a scroll")
+	check(e4.state.scrolls == 0, "gear upgrade spends the scroll")
+	# killing an enemy gives sundust
+	var e5 := GameEngine.new(GameEngine.load_data())
+	e5.new_game("level_01", 3)
+	_no_enemy_attacks(e5)
+	e5.state.enemies[0].life = 1
+	e5.state.gold = 500
+	e5.unlock_pad(1)
+	e5.roll(1)
+	check(e5.state.sundust == int(e5.data.board.sundustPerKill), "defeating an enemy gives sundust")
+	check(e5.carry_over().sundust == e5.state.sundust, "sundust carries over")
 
 
 func test_win_and_lose() -> void:

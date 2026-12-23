@@ -1,0 +1,366 @@
+class_name Models
+extends RefCounted
+## Procedural low-poly 3D objects built from primitives, so the game has real 3D
+## things to look at before any artist-made models exist. Each builder returns a
+## Node3D (or a Dictionary with a "node" and a "body" mesh that can flash when hit).
+## Swap these for imported .glb models later without touching the game rules.
+
+const ELEMENT_COLORS := {
+	"water": Color("3399ff"), "air": Color("9fe8ff"),
+	"shock": Color("ffd23f"), "fire": Color("ff6a2a"),
+}
+
+
+# ------------------------------------------------------------------ small helpers
+
+static func mat(c: Color, glow := 0.0, rough := 0.75) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic_specular = 0.15
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = glow
+	return m
+
+
+static func unshaded(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
+
+static func add(parent: Node3D, mesh: Mesh, material: Material, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = material
+	mi.position = pos
+	mi.rotation_degrees = rot
+	parent.add_child(mi)
+	return mi
+
+
+static func box(size: Vector3) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = size
+	return b
+
+
+static func cyl(r_top: float, r_bottom: float, h: float, sides := 20) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r_top
+	c.bottom_radius = r_bottom
+	c.height = h
+	c.radial_segments = sides
+	c.rings = 1
+	return c
+
+
+static func sphere(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	s.radial_segments = 20
+	s.rings = 10
+	return s
+
+
+static func torus(inner: float, outer: float) -> TorusMesh:
+	var t := TorusMesh.new()
+	t.inner_radius = inner
+	t.outer_radius = outer
+	t.rings = 24
+	t.ring_segments = 10
+	return t
+
+
+## Run `build` once the node is in the scene tree, so tweens can be created safely.
+static func _when_ready(node: Node, build: Callable) -> void:
+	if node.is_inside_tree():
+		build.call()
+	else:
+		node.tree_entered.connect(build, CONNECT_ONE_SHOT)
+
+
+static func loop_prop(node: Node3D, prop: String, a: Variant, b: Variant, seconds: float, delay := 0.0) -> void:
+	_when_ready(node, func():
+		var tw := node.create_tween().set_loops()
+		if delay > 0.0:
+			tw.tween_interval(delay)
+		tw.tween_property(node, prop, b, seconds).from(a).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(node, prop, a, seconds).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT))
+
+
+static func spin(node: Node3D, seconds: float, axis := Vector3.UP) -> void:
+	_when_ready(node, func():
+		var tw := node.create_tween().set_loops()
+		tw.tween_property(node, "rotation_degrees", axis * 360.0, seconds).from(Vector3.ZERO))
+
+
+static func flicker(light: Light3D, low: float, high: float) -> void:
+	_when_ready(light, func():
+		var tw := light.create_tween().set_loops()
+		tw.tween_property(light, "light_energy", high, 0.13)
+		tw.tween_property(light, "light_energy", low, 0.17)
+		tw.tween_property(light, "light_energy", high * 0.9, 0.11)
+		tw.tween_property(light, "light_energy", low * 1.1, 0.19))
+
+
+# ------------------------------------------------------------------ the hero
+
+static func hero() -> Dictionary:
+	var root := Node3D.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	var skin := mat(Color("d9a070"))
+	var cream := mat(Color("f1e0b8"))
+	var red := mat(Color("b23a2e"))
+	var wood := mat(Color("7a4a24"))
+	var hair := mat(Color("4a2c1c"))
+	# legs and sandals
+	for x in [-0.12, 0.12]:
+		add(rig, cyl(0.07, 0.08, 0.5), skin, Vector3(x, 0.3, 0))
+		add(rig, box(Vector3(0.17, 0.06, 0.26)), wood, Vector3(x, 0.05, 0.03))
+	# wrap skirt and sash
+	add(rig, cyl(0.2, 0.34, 0.46, 16), cream, Vector3(0, 0.66, 0))
+	add(rig, cyl(0.235, 0.235, 0.09, 16), red, Vector3(0, 0.86, 0))
+	# torso
+	var torso := add(rig, sphere(0.22), skin, Vector3(0, 1.05, 0))
+	torso.scale = Vector3(1.0, 1.15, 0.8)
+	# arms
+	add(rig, cyl(0.055, 0.055, 0.42), skin, Vector3(-0.28, 1.0, 0), Vector3(0, 0, 14))
+	add(rig, cyl(0.055, 0.055, 0.42), skin, Vector3(0.28, 1.0, 0.05), Vector3(0, 0, -14))
+	for x in [-0.33, 0.33]:
+		add(rig, cyl(0.075, 0.075, 0.07), mat(Color("e3b341"), 0.2), Vector3(x, 1.12, 0))
+	# head, hair, headband
+	var head := add(rig, sphere(0.23), skin, Vector3(0, 1.45, 0))
+	var hairc := add(rig, sphere(0.25), hair, Vector3(0, 1.52, -0.03))
+	hairc.scale = Vector3(1.0, 0.8, 1.0)
+	add(rig, cyl(0.245, 0.245, 0.05, 16), red, Vector3(0, 1.5, 0))
+	for x in [-0.08, 0.08]:
+		add(rig, sphere(0.035), mat(Color("1f1410")), Vector3(x, 1.45, 0.2))
+	# cape
+	var cape := add(rig, box(Vector3(0.55, 0.75, 0.04)), red, Vector3(0, 0.98, -0.25), Vector3(8, 0, 0))
+	cape.name = "cape"
+	# spear held in the right hand
+	var spear := Node3D.new()
+	spear.position = Vector3(0.38, 0.9, 0.08)
+	spear.rotation_degrees = Vector3(0, 0, -6)
+	rig.add_child(spear)
+	add(spear, cyl(0.03, 0.03, 1.9, 8), wood, Vector3(0, 0.25, 0))
+	add(spear, cyl(0.0, 0.09, 0.28, 8), mat(Color("dfe3ea"), 0.1, 0.3), Vector3(0, 1.34, 0))
+	loop_prop(rig, "position:y", 0.0, 0.07, 0.6)
+	loop_prop(cape, "rotation_degrees:x", 6.0, 16.0, 0.9)
+	root.scale = Vector3.ONE * 0.95
+	return {"node": root, "body": head}
+
+
+# ------------------------------------------------------------------ enemies
+
+static func enemy(element: String) -> Dictionary:
+	var root := Node3D.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	var col: Color = ELEMENT_COLORS[element]
+	var body_mat := mat(col.darkened(0.15), 0.7, 0.4)
+	var body := add(rig, sphere(0.95), body_mat, Vector3(0, 1.05, 0))
+	body.scale = Vector3(1.0, 1.05, 0.95)
+	var horn_mat := mat(col.lightened(0.55), 0.35, 0.3)
+	for s in [-1.0, 1.0]:
+		add(rig, cyl(0.0, 0.18, 0.7, 8), horn_mat, Vector3(0.55 * s, 1.95, 0.0), Vector3(0, 0, -22 * s))
+		var eye := add(rig, sphere(0.14), unshaded(Color("ffffff")), Vector3(0.34 * s, 1.2, 0.8))
+		eye.scale = Vector3(1.0, 1.35, 0.6)
+		add(rig, sphere(0.06), unshaded(Color("20103a")), Vector3(0.34 * s, 1.2, 0.9))
+		add(rig, cyl(0.1, 0.13, 0.5, 8), body_mat, Vector3(0.95 * s, 0.9, 0.1), Vector3(0, 0, 55 * s))
+	add(rig, box(Vector3(0.5, 0.12, 0.1)), mat(Color("1b0f2e")), Vector3(0, 0.78, 0.88))
+	if element == "shock":
+		var ring := add(rig, torus(1.15, 1.25), mat(col, 1.5), Vector3(0, 1.1, 0), Vector3(70, 0, 0))
+		spin(ring, 3.0, Vector3(0, 0, 1))
+	elif element == "fire":
+		for i in 3:
+			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 2.05 + (1 - abs(i - 1)) * 0.2, -0.35))
+	elif element == "water":
+		add(rig, torus(0.9, 1.0), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
+	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
+	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
+	return {"node": root, "body": body}
+
+
+# ------------------------------------------------------------------ weapons
+
+## A weapon standing on its pad. Each element has its own shape and idle animation.
+static func weapon(element: String) -> Node3D:
+	var root := Node3D.new()
+	var col: Color = ELEMENT_COLORS[element]
+	var stone := mat(Color("b8a47c"))
+	add(root, cyl(0.5, 0.58, 0.2), stone, Vector3(0, 0.1, 0))
+	add(root, torus(0.46, 0.54), mat(Color("8c7a5c")), Vector3(0, 0.2, 0))
+	match element:
+		"water":  # a brass cannon with a glowing water orb
+			var gun := Node3D.new()
+			gun.position = Vector3(0, 0.55, 0)
+			root.add_child(gun)
+			var barrel := add(gun, cyl(0.17, 0.22, 0.9, 16), mat(Color("c79a4e"), 0.0, 0.35), Vector3(0, 0, 0), Vector3(-90, 0, 0))
+			barrel.position = Vector3(0, 0, -0.05)
+			gun.rotation_degrees = Vector3(35, 0, 0)
+			add(gun, torus(0.14, 0.24), mat(Color("8a5a2b")), Vector3(0, 0, -0.35), Vector3(90, 0, 0))
+			var orb := add(gun, sphere(0.2), mat(col, 1.2, 0.2), Vector3(0, 0, -0.62))
+			loop_prop(orb, "scale", Vector3.ONE * 0.8, Vector3.ONE * 1.2, 0.7)
+			loop_prop(gun, "rotation_degrees:y", -18.0, 18.0, 1.6)
+			add(root, box(Vector3(0.6, 0.16, 0.5)), mat(Color("6b4a2a")), Vector3(0, 0.3, 0))
+		"air":  # a spinning wind turbine
+			add(root, cyl(0.06, 0.09, 0.75, 8), mat(Color("8c7a5c")), Vector3(0, 0.55, 0))
+			var fan := Node3D.new()
+			fan.position = Vector3(0, 0.95, 0)
+			root.add_child(fan)
+			for i in 3:
+				var blade := Node3D.new()
+				blade.rotation_degrees = Vector3(0, i * 120, 0)
+				fan.add_child(blade)
+				add(blade, box(Vector3(0.62, 0.05, 0.2)), mat(col, 0.8, 0.3), Vector3(0.34, 0, 0), Vector3(12, 0, 0))
+			add(fan, sphere(0.12), mat(Color("f6e9cf")), Vector3.ZERO)
+			spin(fan, 1.4)
+			var halo := add(root, torus(0.5, 0.56), mat(col, 1.0), Vector3(0, 0.95, 0))
+			loop_prop(halo, "scale", Vector3.ONE * 0.9, Vector3.ONE * 1.15, 0.9)
+		"shock":  # a hovering storm spear
+			var sp := Node3D.new()
+			sp.position = Vector3(0, 1.0, 0)
+			root.add_child(sp)
+			add(sp, cyl(0.045, 0.045, 1.5, 8), mat(Color("c79a4e"), 0.2, 0.3))
+			add(sp, cyl(0.0, 0.14, 0.5, 8), mat(col, 1.6, 0.2), Vector3(0, 1.0, 0))
+			for y in [-0.3, 0.2]:
+				add(sp, torus(0.08, 0.13), mat(col, 1.2), Vector3(0, y, 0), Vector3(90, 0, 0))
+			var ring := add(root, torus(0.42, 0.47), mat(col, 1.3), Vector3(0, 1.0, 0), Vector3(75, 0, 0))
+			spin(ring, 2.2, Vector3(0, 0, 1))
+			var l := OmniLight3D.new()
+			l.light_color = col
+			l.omni_range = 3.0
+			l.position = Vector3(0, 1.2, 0)
+			root.add_child(l)
+			flicker(l, 0.4, 1.6)
+			loop_prop(sp, "position:y", 0.9, 1.12, 1.1)
+			spin(sp, 5.0)
+		"fire":  # an iron brazier with real flames
+			add(root, cyl(0.08, 0.1, 0.5, 8), mat(Color("3a3a40")), Vector3(0, 0.45, 0))
+			add(root, cyl(0.42, 0.2, 0.28, 12), mat(Color("3a3a40"), 0.0, 0.5), Vector3(0, 0.82, 0))
+			add(root, torus(0.38, 0.44), mat(Color("c79a4e")), Vector3(0, 0.96, 0))
+			var fl := CPUParticles3D.new()
+			fl.amount = 22
+			fl.lifetime = 0.8
+			fl.direction = Vector3.UP
+			fl.spread = 14.0
+			fl.gravity = Vector3(0, 1.4, 0)
+			fl.initial_velocity_min = 0.3
+			fl.initial_velocity_max = 0.8
+			fl.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+			fl.emission_sphere_radius = 0.2
+			fl.position = Vector3(0, 1.0, 0)
+			var fm := sphere(0.13)
+			fm.material = mat(Color("ff8a2a"), 2.0, 1.0)
+			fl.mesh = fm
+			fl.scale_amount_min = 0.5
+			fl.scale_amount_max = 1.1
+			root.add_child(fl)
+			var core := add(root, sphere(0.2), mat(Color("ffd070"), 2.2), Vector3(0, 1.05, 0))
+			loop_prop(core, "scale", Vector3(0.8, 0.9, 0.8), Vector3(1.2, 1.5, 1.2), 0.25)
+			var l2 := OmniLight3D.new()
+			l2.light_color = Color("ff8a2a")
+			l2.omni_range = 3.5
+			l2.position = Vector3(0, 1.4, 0)
+			root.add_child(l2)
+			flicker(l2, 0.6, 1.8)
+	return root
+
+
+# ------------------------------------------------------------------ scroll pickup
+
+## A folded scroll lying flat on the board, aligned with the tile grid.
+static func scroll() -> Node3D:
+	var root := Node3D.new()
+	var glow := add(root, cyl(0.62, 0.62, 0.02, 24), mat(Color("ffd86a"), 1.2), Vector3(0, 0.06, 0))
+	loop_prop(glow, "scale", Vector3.ONE * 0.85, Vector3.ONE * 1.1, 0.8)
+	var body := Node3D.new()
+	body.position = Vector3(0, 0.35, 0)
+	root.add_child(body)
+	var paper := mat(Color("f3e2b3"))
+	var edge := mat(Color("d9a94e"))
+	# the folded sheet: three panels with creases
+	add(body, box(Vector3(0.62, 0.05, 0.46)), paper, Vector3(0, 0, 0))
+	for x in [-0.1, 0.12]:
+		add(body, box(Vector3(0.02, 0.055, 0.46)), mat(Color("b88a52")), Vector3(x, 0.002, 0))
+	# the rolled ends
+	for s in [-1.0, 1.0]:
+		add(body, cyl(0.1, 0.1, 0.52, 12), edge, Vector3(0.36 * s, 0.02, 0), Vector3(90, 0, 0))
+		add(body, cyl(0.105, 0.105, 0.04, 12), mat(Color("8a5a2b")), Vector3(0.36 * s, 0.02, 0.27), Vector3(90, 0, 0))
+		add(body, cyl(0.105, 0.105, 0.04, 12), mat(Color("8a5a2b")), Vector3(0.36 * s, 0.02, -0.27), Vector3(90, 0, 0))
+	# the red tie
+	add(body, box(Vector3(0.1, 0.09, 0.5)), mat(Color("b23a2e")), Vector3(0, 0.02, 0))
+	loop_prop(body, "position:y", 0.3, 0.55, 0.9)
+	loop_prop(body, "rotation_degrees:y", -6.0, 6.0, 1.3)
+	return root
+
+
+# ------------------------------------------------------------------ the die
+
+const PIPS := {
+	1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]],
+	4: [[-1, -1], [1, -1], [-1, 1], [1, 1]],
+	5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]],
+	6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]],
+}
+
+
+## Face 1 is up (+Y), 6 down, 2 front (+Z), 5 back, 3 right (+X), 4 left.
+static func die() -> Node3D:
+	var root := Node3D.new()
+	var s := 0.9
+	var body := add(root, box(Vector3(s, s, s)), mat(Color("fff6e0"), 0.0, 0.35))
+	body.name = "cube"
+	var faces := {
+		1: [Vector3.UP, Vector3.RIGHT, Vector3.BACK], 6: [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
+		2: [Vector3.BACK, Vector3.RIGHT, Vector3.UP], 5: [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP],
+		3: [Vector3.RIGHT, Vector3.BACK, Vector3.UP], 4: [Vector3.LEFT, Vector3.BACK, Vector3.UP],
+	}
+	var pip_mat := mat(Color("b23a2e"), 0.1, 0.4)
+	for value in faces:
+		var n: Vector3 = faces[value][0]
+		var u: Vector3 = faces[value][1]
+		var v: Vector3 = faces[value][2]
+		for p in PIPS[value]:
+			var pip := add(root, sphere(0.085), pip_mat, n * (s / 2.0) + u * (p[0] * 0.22) + v * (p[1] * 0.22))
+			pip.scale = Vector3.ONE - Vector3(abs(n.x), abs(n.y), abs(n.z)) * 0.7
+	return root
+
+
+## The rotation that shows `value` on top.
+static func die_rotation(value: int) -> Vector3:
+	match value:
+		1: return Vector3.ZERO
+		6: return Vector3(180, 0, 0)
+		2: return Vector3(-90, 0, 0)
+		5: return Vector3(90, 0, 0)
+		3: return Vector3(0, 0, 90)
+		_: return Vector3(0, 0, -90)
+
+
+# ------------------------------------------------------------------ scenery
+
+static func tree(size := 1.0) -> Node3D:
+	var root := Node3D.new()
+	add(root, cyl(0.12, 0.18, 0.7, 8), mat(Color("7a4a24")), Vector3(0, 0.35, 0))
+	add(root, sphere(0.7), mat(Color("5fae3a")), Vector3(0, 1.2, 0))
+	add(root, sphere(0.5), mat(Color("78c24a")), Vector3(0.3, 1.65, 0.1))
+	add(root, sphere(0.42), mat(Color("4f9a32")), Vector3(-0.3, 1.5, -0.2))
+	root.scale = Vector3.ONE * size
+	return root
+
+
+static func pillar(height := 1.8) -> Node3D:
+	var root := Node3D.new()
+	var stone := mat(Color("cdb88f"))
+	add(root, box(Vector3(0.9, 0.25, 0.9)), mat(Color("b5a07a")), Vector3(0, 0.12, 0))
+	add(root, cyl(0.3, 0.34, height, 10), stone, Vector3(0, 0.25 + height / 2.0, 0))
+	add(root, box(Vector3(0.8, 0.2, 0.8)), mat(Color("b5a07a")), Vector3(0, 0.35 + height, 0))
+	return root

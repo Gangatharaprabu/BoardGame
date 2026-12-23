@@ -1,14 +1,25 @@
 {
-  "_note": "Placeholder numbers, tuned by the balance simulator. See design/02-board-and-dice.md. Tile 0 is Start, tiles 5/10/15 are mini-game corners, the other 16 are step tiles.",
+  "_note": "Placeholder numbers, tuned by the balance simulator. Tile 0 is Start, 5/10/15 are mini-game corners. Only the 8 step tiles next to corners have weapon pads.",
   "goldPerStepTile": 10,
   "startGold": 60,
   "miniGamePlaceholderReward": 25,
   "maxSlow": 3,
-  "dice": { "count": 1, "faces": 6 },
+  "dice": {
+    "count": 1,
+    "faces": 6
+  },
   "padWeapons": [
-    "w_water", "w_shock", "w_air", "w_fire",
-    "w_air", "w_fire", "w_water", "w_shock",
-    "w_fire", "w_air", "w_shock", "w_water",
-    "w_shock", "w_water", "w_fire", "w_air"
-  ]
+    "w_water",
+    "w_shock",
+    "w_air",
+    "w_fire",
+    "w_water",
+    "w_shock",
+    "w_fire",
+    "w_air"
+  ],
+  "startScrolls": 2,
+  "scrollChance": 0.3,
+  "gearScrollCost": 1,
+  "sundustPerKill": 5
 }

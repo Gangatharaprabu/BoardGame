@@ -43,6 +43,11 @@ static func step_tiles() -> Array:
 	return out
 
 
+## Only these step tiles (next to the corners) have a weapon pad beside them.
+static func pad_tiles() -> Array:
+	return [1, 4, 6, 9, 11, 14, 16, 19]
+
+
 # ---------------------------------------------------------------- data helpers
 
 func weapon_def(weapon_id: String) -> Dictionary:
@@ -104,7 +109,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 	var pads := {}
 	var weapon_ids: Array = data.board.padWeapons
 	var idx := 0
-	for t in step_tiles():
+	for t in pad_tiles():
 		pads[t] = {"weapon": weapon_ids[idx % weapon_ids.size()], "unlocked": false, "level": 0}
 		idx += 1
 
@@ -120,6 +125,9 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"rolls_used": 0,
 		"round_limit": int(level.roundLimit),
 		"gold": int(carry.get("gold", data.board.startGold)),
+		"scrolls": int(carry.get("scrolls", data.board.startScrolls)),
+		"sundust": int(carry.get("sundust", 0)),
+		"scroll_tile": -1,
 		"hero": {"pos": 0, "life": 0, "slow": 0, "gear": gear},
 		"pads": pads,
 		"enemies": enemies,
@@ -133,7 +141,7 @@ func carry_over() -> Dictionary:
 	var g := {}
 	for slot in state.hero.gear:
 		g[slot] = state.hero.gear[slot].level
-	return {"gold": state.gold, "gear": g}
+	return {"gold": state.gold, "scrolls": state.scrolls, "sundust": state.sundust, "gear": g}
 
 
 # ---------------------------------------------------------------- hero stats
@@ -237,13 +245,17 @@ func upgrade_gear(slot: String) -> Array:
 	if piece.level >= gear_max_level(slot):
 		return [_err("Max level")]
 	var cost := gear_upgrade_cost(slot)
+	var scroll_cost := int(data.board.gearScrollCost)
 	if state.gold < cost:
 		return [_err("Need %d gold" % cost)]
+	if state.scrolls < scroll_cost:
+		return [_err("Need %d scroll" % scroll_cost)]
 	var before := max_life()
 	state.gold -= cost
+	state.scrolls -= scroll_cost
 	piece.level += 1
 	state.hero.life += max_life() - before
-	return [{"type": "gear_upgraded", "slot": slot, "level": piece.level, "cost": cost}]
+	return [{"type": "gear_upgraded", "slot": slot, "level": piece.level, "cost": cost, "scrolls": scroll_cost}]
 
 
 # ---------------------------------------------------------------- the roll
@@ -283,19 +295,34 @@ func roll(forced: int = 0) -> Array:
 	if state.status != "playing":
 		return ev
 
+	_maybe_spawn_scroll(ev)
+
 	if state.rolls_used >= state.round_limit:
 		_lose("Out of rounds.", ev)
 	return ev
 
 
+## A scroll sometimes appears on a step tile: never two at once, never on the hero.
+func _maybe_spawn_scroll(ev: Array) -> void:
+	if state.scroll_tile >= 0 or rng.randf() >= float(data.board.scrollChance):
+		return
+	var free := step_tiles().filter(func(t): return t != state.hero.pos)
+	state.scroll_tile = free[rng.randi() % free.size()]
+	ev.append({"type": "scroll_spawned", "tile": state.scroll_tile})
+
+
 func _land(tile: int, ev: Array) -> void:
+	if tile == state.scroll_tile:
+		state.scroll_tile = -1
+		state.scrolls += 1
+		ev.append({"type": "scroll_collected", "tile": tile, "scrolls": state.scrolls})
 	if state.hazards.has(tile):
 		_trigger_hazard(tile, ev)
 		if state.hero.life <= 0:
 			_lose("Your hero fell.", ev)
 			return
 	var kind := tile_kind(tile)
-	if kind == "step":
+	if kind == "step" and state.pads.has(tile):
 		var pad: Dictionary = state.pads[tile]
 		if pad.unlocked:
 			_fire(tile, ev)
@@ -352,7 +379,9 @@ func _fire(tile: int, ev: Array) -> void:
 			"life": t.life, "stunned": t.stun > 0,
 			"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else "")})
 		if t.life <= 0:
-			ev.append({"type": "enemy_defeated", "enemy": state.enemies.find(t)})
+			var dust := int(data.board.sundustPerKill)
+			state.sundust += dust
+			ev.append({"type": "enemy_defeated", "enemy": state.enemies.find(t), "sundust": dust})
 
 	state.last_weapon_element = "" if double else element
 	if _alive_enemies().is_empty():

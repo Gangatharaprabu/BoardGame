@@ -1,44 +1,68 @@
 extends Node3D
-## Grey-box playable board. All rules live in GameEngine; this file only draws state
-## and plays back the events the engine returns. Art is placeholder shapes on purpose.
+## The playable board: an isometric 3D island with procedural 3D objects and a sandstone UI.
+## All rules live in GameEngine; this file only draws state and plays back its events.
 
 const TILE := 1.7
 const ELEMENT_COLORS := {
-	"water": Color("3399ff"), "air": Color("b9f0ff"),
-	"shock": Color("ffd23f"), "fire": Color("ff5a2a"),
+	"water": Color("3399ff"), "air": Color("9fe8ff"),
+	"shock": Color("ffd23f"), "fire": Color("ff6a2a"),
 }
 const SLOT_NAMES := {"helmet": "Helmet", "gloves": "Gloves", "shoes": "Shoes", "armor": "Armor"}
+const DICE_REST := Vector3(0.9, 0.45, 2.6)
+const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
+const VIEW_WIDTH := 12.5              # world units visible across the screen
+const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
 
 var engine: GameEngine
 var data: Dictionary
 var carry := {}
+var level_carry := {}
+var last_carry := {}
+var cleared := {}
 var level_index := 0
 var busy := false
+var panel := "board"
+var selected_node := 0
 
-var tiles_root: Node3D
-var pads := {}          # tile -> {"mesh": MeshInstance3D, "label": Label3D}
+var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge_text}
 var hazard_nodes := {}  # tile -> Node3D
-var enemy_nodes := []   # [{"node": Node3D, "label": Label3D}]
-var hero: MeshInstance3D
+var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
+var scroll_node: Node3D
+var hero: Node3D
+var hero_body: MeshInstance3D
+var dice: Node3D
+var rig: Node3D
 var cam: Camera3D
 var vfx: Vfx
 var last_fire := {"element": "", "double": false}
 
-var level_label: Label
 var gold_label: Label
-var life_bar: ProgressBar
-var life_label: Label
+var scroll_label: Label
+var dust_label: Label
+var node_label: Label
 var rolls_label: Label
+var hero_bar: ProgressBar
+var hero_bar_label: Label
+var enemy_bar: ProgressBar
+var enemy_bar_label: Label
 var log_label: Label
 var banner: Label
 var roll_button: Button
+var roll_icon: UiKit.Icon
+var hero_nav: Button
+var map_nav: Button
 var gear_buttons := {}
+var hero_info: Label
+var hero_panel: PanelContainer
+var map_panel: PanelContainer
+var map_buttons := []
+var map_detail: Label
+var map_play: Button
 var end_panel: PanelContainer
 var end_label: Label
 var end_button: Button
-var tip_label: Label
 
 
 func _ready() -> void:
@@ -76,14 +100,12 @@ func outward(i: int) -> Vector3:
 	return Vector3(0, 0, 1)
 
 
+func hero_chest() -> Vector3:
+	return hero.position + Vector3(0, 1.0, 0)
+
+
 func _material(c: Color, emissive := false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	if emissive:
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = 0.6
-	return m
+	return Models.mat(c, 0.6 if emissive else 0.0)
 
 
 func _label3d(text: String, size := 40) -> Label3D:
@@ -97,101 +119,199 @@ func _label3d(text: String, size := 40) -> Label3D:
 	return l
 
 
+func _flat_label(text: String, size: int, color: Color) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = size
+	l.pixel_size = 0.01
+	l.modulate = color
+	l.outline_size = 10
+	l.outline_modulate = Color(0.1, 0.05, 0.0, 0.9)
+	l.rotation_degrees = Vector3(-90, 45, 0)
+	return l
+
+
 # ------------------------------------------------------------------ world
 
 func _build_world() -> void:
+	rig = Node3D.new()
+	add_child(rig)
 	cam = Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_WIDTH
-	cam.fov = 62
-	cam.position = Vector3(0, 13.5, 6.2)
-	add_child(cam)
-	cam.look_at(Vector3(0, 0, 1.0), Vector3.UP)
+	cam.size = VIEW_WIDTH
+	cam.near = 0.5
+	cam.far = 120.0
+	rig.add_child(cam)
+	cam.position = CAM_DIR.normalized() * 40.0
+	cam.look_at_from_position(cam.position, Vector3.ZERO, Vector3.UP)
 	cam.current = true
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-60, -30, 0)
+	sun.rotation_degrees = Vector3(-55, 35, 0)
+	sun.light_energy = 0.5
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("2b1f4a")
+	e.background_color = Color("5fb8d8")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("b8a8d8")
-	e.ambient_light_energy = 0.7
+	e.ambient_light_color = Color("fff1d6")
+	e.ambient_light_energy = 0.3
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = e
 	add_child(env)
 
-	# the arena in the middle
-	var arena := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = TILE * 1.9
-	cyl.bottom_radius = TILE * 1.9
-	cyl.height = 0.1
-	arena.mesh = cyl
-	arena.material_override = _material(Color("8a7a5a"))
-	arena.position = Vector3(0, -0.12, 0)
-	add_child(arena)
+	_build_island()
 
-	tiles_root = Node3D.new()
-	add_child(tiles_root)
+	hero = _make_hero()
+	dice = Models.die()
+	dice.position = DICE_REST
+	add_child(dice)
+
+
+func _make_hero() -> Node3D:
+	var h := Models.hero()
+	hero_body = h.body
+	add_child(h.node)
+	return h.node
+
+
+func _build_island() -> void:
+	var half := 7.3
+	# earth and stone under the grass, like a floating island
+	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(Color("8a5a2b")), Vector3(0, -1.2, 0))
+	earth.name = "earth"
+	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(Color("6b4a2a")), Vector3(0, -2.0, 0))
+	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("62b83c")), Vector3(0, -0.45, 0))
+	# the sand road under the ring, and a lawn inside it
+	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("d2b878")), Vector3(0, -0.13, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("7fc04a")), Vector3(0, -0.12, 0))
+	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("c4a870")), Vector3(0, -0.09, 0))
+	arena.name = "arena"
+	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("b59a62")), Vector3(0, -0.04, 0))
+
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
-		var m := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(TILE * 0.92, 0.3, TILE * 0.92)
-		m.mesh = box
-		var col := Color("7a5230")
+		var col := Color("b9824a")
 		if kind == "start":
 			col = Color("3ecf6a")
 		elif kind == "mini_game":
 			col = Color("a45be8")
-		m.material_override = _material(col)
-		m.position = tile_pos(i) + Vector3(0, -0.15, 0)
-		tiles_root.add_child(m)
-		var txt := "START" if kind == "start" else ("MINI\nGAME" if kind == "mini_game" else str(i))
-		var l := _label3d(txt, 36)
-		l.position = tile_pos(i) + Vector3(0, 0.25, 0)
-		l.billboard = BaseMaterial3D.BILLBOARD_DISABLED
-		l.rotation_degrees = Vector3(-90, 0, 0)
-		l.no_depth_test = false
-		tiles_root.add_child(l)
+		var t := Models.add(self, Models.box(Vector3(TILE * 0.9, 0.3, TILE * 0.9)), Models.mat(col, 0.0, 0.6), tile_pos(i) + Vector3(0, -0.07, 0))
+		t.name = "tile%d" % i
+		if kind == "step":
+			Models.add(self, Models.cyl(0.13, 0.13, 0.04, 14), Models.mat(Color("ffc83d"), 0.5, 0.3), tile_pos(i) + Vector3(0, 0.1, 0))
+		else:
+			var l := _flat_label("START" if kind == "start" else "?", 44 if kind == "start" else 80, Color.WHITE)
+			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
+			add_child(l)
 
-	hero = MeshInstance3D.new()
-	var cap := CapsuleMesh.new()
-	cap.radius = 0.32
-	cap.height = 1.1
-	hero.mesh = cap
-	hero.material_override = _material(Color("ffb347"), true)
-	add_child(hero)
+	# scenery: trees in the corners, ruined pillars in the middle of each side
+	for p in [Vector3(-6.3, 0, -6.3), Vector3(6.3, 0, -6.3), Vector3(-6.3, 0, 6.3), Vector3(6.3, 0, 6.3)]:
+		var tr := Models.tree(1.15)
+		tr.position = p
+		add_child(tr)
+	for p in [Vector3(-6.4, 0, 0), Vector3(0, 0, -6.4), Vector3(6.4, 0, 0)]:
+		var pl := Models.pillar(1.1 + absf(p.x) * 0.05)
+		pl.position = p
+		add_child(pl)
+	var tr2 := Models.tree(0.9)
+	tr2.position = Vector3(0, 0, 6.5)
+	add_child(tr2)
 
 
 func _build_pads() -> void:
 	for p in pads.values():
 		p.area.queue_free()
 	pads.clear()
-	for t in GameEngine.step_tiles():
+	for t in GameEngine.pad_tiles():
+		var out := outward(t)
+		var wide := Vector3(1.05, 0.16, 1.4) if absf(out.x) > 0.5 else Vector3(1.4, 0.16, 1.05)
 		var area := Area3D.new()
-		area.position = tile_pos(t) + outward(t) * TILE * 1.15
+		area.position = tile_pos(t) + out * TILE * 1.25
 		var shape := CollisionShape3D.new()
-		var cs := CylinderShape3D.new()
-		cs.radius = 0.7
-		cs.height = 0.6
-		shape.shape = cs
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(1.7, 2.4, 1.7)
+		shape.shape = bs
+		shape.position = Vector3(0, 1.0, 0)
 		area.add_child(shape)
-		var mesh := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.62
-		cyl.bottom_radius = 0.68
-		cyl.height = 0.25
-		mesh.mesh = cyl
-		area.add_child(mesh)
-		var label := _label3d("", 40)
-		label.position = Vector3(0, 0.9, 0)
-		area.add_child(label)
+		var base := Models.add(area, Models.box(wide), _material(Color("9a8a6a")), Vector3(0, 0.0, 0))
+		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("5a3418")), Vector3(0, -0.04, 0))
+		rim.name = "rim"
+		var price := _flat_label("", 52, Color("f6e9cf"))
+		price.position = Vector3(0, 0.11, 0)
+		area.add_child(price)
+		var lock := _build_lock()
+		lock.position = Vector3(0, 0.1, 0)
+		area.add_child(lock)
+		var badge := _build_badge()
+		badge.position = Vector3(0, 2.7, 0)
+		area.add_child(badge.node)
+		badge.node.position = Vector3(0, 2.7, 0)
 		area.input_event.connect(_on_pad_input.bind(t))
 		add_child(area)
-		pads[t] = {"area": area, "mesh": mesh, "label": label}
+		pads[t] = {"area": area, "base": base, "price": price, "lock": lock, "weapon": null,
+			"badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
+
+
+## A small padlock lying on the ground, next to the price.
+func _build_lock() -> Node3D:
+	var n := Node3D.new()
+	var gold := Models.mat(Color("f6e9cf"), 0.15, 0.4)
+	Models.add(n, Models.box(Vector3(0.34, 0.2, 0.28)), gold, Vector3(-0.0, 0.1, -0.36))
+	var sh := Models.add(n, Models.torus(0.07, 0.13), gold, Vector3(0, 0.26, -0.36), Vector3(0, 0, 0))
+	sh.scale = Vector3(1.0, 1.0, 1.0)
+	Models.add(n, Models.box(Vector3(0.06, 0.22, 0.04)), Models.mat(Color("3a2410")), Vector3(0, 0.12, -0.22))
+	n.rotation_degrees = Vector3(0, 45, 0)
+	n.position = Vector3(0, 0.1, 0)
+	return n
+
+
+## The green "upgrade" plate floating over an unlocked weapon: arrow, coin and cost.
+func _build_badge() -> Dictionary:
+	var n := Node3D.new()
+	var face := Node3D.new()
+	face.rotation_degrees = Vector3(-35.0, 45.0, 0)
+	n.add_child(face)
+	var edge := MeshInstance3D.new()
+	var q1 := QuadMesh.new()
+	q1.size = Vector2(1.72, 0.66)
+	edge.mesh = q1
+	edge.material_override = Models.unshaded(Color("ffffff"))
+	edge.position = Vector3(0, 0, -0.02)
+	face.add_child(edge)
+	var plate := MeshInstance3D.new()
+	var q2 := QuadMesh.new()
+	q2.size = Vector2(1.6, 0.54)
+	plate.mesh = q2
+	plate.material_override = Models.unshaded(Color("3aa845"))
+	face.add_child(plate)
+	var arrow := MeshInstance3D.new()
+	var pr := PrismMesh.new()
+	pr.size = Vector3(0.3, 0.3, 0.02)
+	arrow.mesh = pr
+	arrow.material_override = Models.unshaded(Color("ffffff"))
+	arrow.position = Vector3(-0.62, 0.02, 0.02)
+	face.add_child(arrow)
+	var coin := MeshInstance3D.new()
+	coin.mesh = Models.cyl(0.14, 0.14, 0.02, 16)
+	coin.material_override = Models.unshaded(Color("ffc83d"))
+	coin.rotation_degrees = Vector3(90, 0, 0)
+	coin.position = Vector3(-0.28, 0.0, 0.02)
+	face.add_child(coin)
+	var txt := Label3D.new()
+	txt.font_size = 56
+	txt.pixel_size = 0.0075
+	txt.outline_size = 8
+	txt.outline_modulate = Color(0.05, 0.3, 0.1)
+	txt.position = Vector3(0.28, 0.0, 0.03)
+	face.add_child(txt)
+	Models.loop_prop(n, "position:y", 2.6, 2.85, 0.7)
+	return {"node": n, "text": txt, "arrow": arrow}
 
 
 func _build_enemies() -> void:
@@ -201,25 +321,124 @@ func _build_enemies() -> void:
 	var n: int = engine.state.enemies.size()
 	for i in n:
 		var e: Dictionary = engine.state.enemies[i]
-		var node := Node3D.new()
-		var m := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = 0.8
-		s.height = 1.6
-		m.mesh = s
-		m.material_override = _material(ELEMENT_COLORS[e.element], true)
-		m.position.y = 0.8
-		node.add_child(m)
-		var label := _label3d("", 30)
-		label.position = Vector3(0, 2.1, 0)
-		node.add_child(label)
-		var x := (float(i) - float(n - 1) / 2.0) * 2.2
-		node.position = Vector3(x, 0, 0)
+		var m := Models.enemy(e.element)
+		var node: Node3D = m.node
+		var x := (float(i) - float(n - 1) / 2.0) * 2.5
+		node.position = Vector3(x, 0, -0.9)
+		node.rotation_degrees = Vector3(0, 40, 0)
 		add_child(node)
-		enemy_nodes.append({"node": node, "label": label, "mesh": m})
+		enemy_nodes.append({"node": node, "mesh": m.body})
+
+
+# ------------------------------------------------------------------ camera
+
+func _process(delta: float) -> void:
+	if rig == null or hero == null:
+		return
+	# follow the hero, but never let the enemies leave the screen
+	var enemy_c := Vector3(0, 0, -0.5)
+	var f := hero.position.lerp(enemy_c, 0.5)
+	var d := f - enemy_c
+	d.y = 0.0
+	if d.length() > ENEMY_LEASH:
+		f = enemy_c + d.normalized() * ENEMY_LEASH
+	f.y = 0.0
+	rig.position = rig.position.lerp(f, 1.0 - exp(-3.5 * delta * minf(anim_speed, 8.0)))
 
 
 # ------------------------------------------------------------------ UI
+
+func _pill(parent: Control, kind: String) -> Label:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.style(UiKit.SLATE, Color("f1dfb8"), 20, 3, 4))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(p)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	p.add_child(h)
+	h.add_child(UiKit.Icon.new(kind, 30))
+	var l := Label.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	UiKit.outline_label(l, 24)
+	h.add_child(l)
+	var plus := PanelContainer.new()
+	plus.add_theme_stylebox_override("panel", UiKit.style(Color("55b83a"), Color("f1dfb8"), 7, 2))
+	plus.custom_minimum_size = Vector2(26, 26)
+	plus.add_child(UiKit.Icon.new("plus", 22))
+	h.add_child(plus)
+	return l
+
+
+func _bar(parent: Control, fill: Color) -> Dictionary:
+	var root := Control.new()
+	root.custom_minimum_size = Vector2(0, 32)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(root)
+	var b := ProgressBar.new()
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.show_percentage = false
+	b.add_theme_stylebox_override("background", UiKit.style(Color("4a2a1a"), UiKit.BORDER, 16, 3))
+	var f := UiKit.style(fill, fill.darkened(0.3), 14, 0)
+	b.add_theme_stylebox_override("fill", f)
+	root.add_child(b)
+	var l := Label.new()
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UiKit.outline_label(l, 17)
+	root.add_child(l)
+	return {"bar": b, "label": l}
+
+
+func _plaque(parent: Control, expand := true) -> Label:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiKit.style(Color("e8c887"), UiKit.BORDER, 10, 3, 3))
+	if expand:
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(p)
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", UiKit.INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.add_child(l)
+	return l
+
+
+func _nav_button(text: String, icon: String) -> Button:
+	var b := Button.new()
+	UiKit.sand_button(b, 20)
+	b.custom_minimum_size = Vector2(150, 76)
+	var v := VBoxContainer.new()
+	v.set_anchors_preset(Control.PRESET_FULL_RECT)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 0)
+	var ic := UiKit.Icon.new(icon, 36)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", UiKit.INK)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
+	b.add_child(v)
+	return b
+
+
+func _parchment_panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.set_anchors_preset(Control.PRESET_FULL_RECT)
+	p.offset_left = 14
+	p.offset_right = -14
+	p.offset_top = 200
+	p.offset_bottom = -138
+	p.add_theme_stylebox_override("panel", UiKit.style(Color("f2dba6"), UiKit.BORDER, 18, 4, 6))
+	p.visible = false
+	return p
+
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -229,171 +448,326 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
-	# top bar
+	# top: three currencies, the node and roll counter, hero and enemy life side by side
 	var top := VBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_left = 12
 	top.offset_right = -12
-	top.offset_top = 10
+	top.offset_top = 12
+	top.add_theme_constant_override("separation", 8)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
-	level_label = Label.new()
-	level_label.add_theme_font_size_override("font_size", 26)
-	top.add_child(level_label)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(row)
-	gold_label = Label.new()
-	gold_label.add_theme_font_size_override("font_size", 24)
-	gold_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gold_label)
-	rolls_label = Label.new()
-	rolls_label.add_theme_font_size_override("font_size", 24)
-	row.add_child(rolls_label)
-	life_bar = ProgressBar.new()
-	life_bar.show_percentage = false
-	life_bar.custom_minimum_size = Vector2(0, 26)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color("46d160")
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color("3a1f2a")
-	life_bar.add_theme_stylebox_override("fill", fill)
-	life_bar.add_theme_stylebox_override("background", back)
-	top.add_child(life_bar)
-	life_label = Label.new()
-	life_label.add_theme_font_size_override("font_size", 20)
-	top.add_child(life_label)
+	var currencies := HBoxContainer.new()
+	currencies.add_theme_constant_override("separation", 8)
+	currencies.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(currencies)
+	gold_label = _pill(currencies, "coin")
+	scroll_label = _pill(currencies, "scroll")
+	dust_label = _pill(currencies, "dust")
+	var info := HBoxContainer.new()
+	info.add_theme_constant_override("separation", 8)
+	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(info)
+	node_label = _plaque(info)
+	rolls_label = _plaque(info, false)
+	var bars := HBoxContainer.new()
+	bars.add_theme_constant_override("separation", 8)
+	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(bars)
+	var hb := _bar(bars, Color("3aa845"))
+	hero_bar = hb.bar
+	hero_bar_label = hb.label
+	var eb := _bar(bars, Color("d63b3b"))
+	enemy_bar = eb.bar
+	enemy_bar_label = eb.label
 
-	# the big roll banner in the middle of the screen
 	banner = Label.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
-	banner.add_theme_font_size_override("font_size", 56)
-	banner.add_theme_constant_override("outline_size", 12)
-	banner.add_theme_color_override("font_outline_color", Color.BLACK)
+	UiKit.outline_label(banner, 56)
 	banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	banner.grow_vertical = Control.GROW_DIRECTION_BOTH
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner)
 
-	# bottom panel
-	var bottom := VBoxContainer.new()
-	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bottom.offset_left = 12
-	bottom.offset_right = -12
-	bottom.offset_bottom = -12
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(bottom)
-	tip_label = Label.new()
-	tip_label.add_theme_font_size_override("font_size", 18)
-	tip_label.text = "Tap a pad beside the board to unlock it, tap again to upgrade."
-	tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bottom.add_child(tip_label)
 	log_label = Label.new()
-	log_label.add_theme_font_size_override("font_size", 18)
+	log_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	log_label.offset_top = -214
+	log_label.offset_bottom = -160
+	log_label.offset_left = 16
+	log_label.offset_right = -16
+	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	log_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	log_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	log_label.custom_minimum_size = Vector2(0, 72)
-	bottom.add_child(log_label)
-	var gear_row := GridContainer.new()
-	gear_row.columns = 4
-	bottom.add_child(gear_row)
-	for slot in ["helmet", "gloves", "shoes", "armor"]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 64)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 15)
-		b.pressed.connect(_on_gear_pressed.bind(slot))
-		gear_row.add_child(b)
-		gear_buttons[slot] = b
+	UiKit.outline_label(log_label, 19)
+	log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(log_label)
+
+	_build_panels(root)
+
+	# bottom menu: a stone bar with Hero, the big dice button, and Map
+	var bar := PanelContainer.new()
+	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bar.offset_top = -112
+	bar.add_theme_stylebox_override("panel", UiKit.style(Color("c9a066"), UiKit.BORDER, 0, 4, 8))
+	root.add_child(bar)
+	hero_nav = _nav_button("Hero", "hero")
+	hero_nav.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hero_nav.offset_left = 18
+	hero_nav.offset_right = 168
+	hero_nav.offset_top = -98
+	hero_nav.offset_bottom = -22
+	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
+	root.add_child(hero_nav)
+	map_nav = _nav_button("Map", "map")
+	map_nav.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	map_nav.offset_left = -168
+	map_nav.offset_right = -18
+	map_nav.offset_top = -98
+	map_nav.offset_bottom = -22
+	map_nav.pressed.connect(func(): _show_panel("board" if panel == "map" else "map"))
+	root.add_child(map_nav)
 	roll_button = Button.new()
-	roll_button.text = "ROLL"
-	roll_button.custom_minimum_size = Vector2(0, 84)
-	roll_button.add_theme_font_size_override("font_size", 40)
+	roll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	roll_button.offset_left = -62
+	roll_button.offset_right = 62
+	roll_button.offset_top = -148
+	roll_button.offset_bottom = -22
+	roll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var rs := UiKit.style(Color("ffc53a"), Color("8a5a2b"), 28, 5, 8)
+	roll_button.add_theme_stylebox_override("normal", rs)
+	roll_button.add_theme_stylebox_override("hover", UiKit.style(Color("ffd35a"), Color("8a5a2b"), 28, 5, 8))
+	roll_button.add_theme_stylebox_override("pressed", UiKit.style(Color("e0a526"), Color("8a5a2b"), 28, 5, 0))
+	roll_button.add_theme_stylebox_override("disabled", UiKit.style(Color("cdbd98"), Color("8c7a5c"), 28, 5, 0))
 	roll_button.pressed.connect(_on_roll_pressed)
-	bottom.add_child(roll_button)
+	roll_icon = UiKit.Icon.new("dice", 84)
+	roll_icon.set_anchors_preset(Control.PRESET_CENTER)
+	roll_icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
+	roll_button.add_child(roll_icon)
+	root.add_child(roll_button)
 
 	# win / lose panel
 	end_panel = PanelContainer.new()
 	end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	end_panel.custom_minimum_size = Vector2(400, 0)
+	end_panel.custom_minimum_size = Vector2(420, 0)
+	end_panel.add_theme_stylebox_override("panel", UiKit.style(Color("f2dba6"), UiKit.BORDER, 18, 5, 8))
 	end_panel.visible = false
 	root.add_child(end_panel)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
 	end_panel.add_child(box)
 	end_label = Label.new()
 	end_label.add_theme_font_size_override("font_size", 30)
+	end_label.add_theme_color_override("font_color", UiKit.INK)
 	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(end_label)
 	end_button = Button.new()
 	end_button.custom_minimum_size = Vector2(0, 70)
-	end_button.add_theme_font_size_override("font_size", 28)
+	UiKit.sand_button(end_button, 26, true)
 	end_button.pressed.connect(_on_end_pressed)
 	box.add_child(end_button)
+
+
+func _build_panels(root: Control) -> void:
+	# the Hero screen: stats and gear upgrades live here, not on the board
+	hero_panel = _parchment_panel()
+	root.add_child(hero_panel)
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 10)
+	hero_panel.add_child(hv)
+	var ht := Label.new()
+	ht.text = "Hero"
+	ht.add_theme_font_size_override("font_size", 34)
+	ht.add_theme_color_override("font_color", UiKit.INK)
+	ht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hv.add_child(ht)
+	hero_info = Label.new()
+	hero_info.add_theme_font_size_override("font_size", 20)
+	hero_info.add_theme_color_override("font_color", UiKit.INK)
+	hero_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hv.add_child(hero_info)
+	var gear := GridContainer.new()
+	gear.columns = 2
+	gear.add_theme_constant_override("h_separation", 10)
+	gear.add_theme_constant_override("v_separation", 10)
+	hv.add_child(gear)
+	for slot in ["helmet", "gloves", "shoes", "armor"]:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 110)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.sand_button(b, 19)
+		b.pressed.connect(_on_gear_pressed.bind(slot))
+		gear.add_child(b)
+		gear_buttons[slot] = b
+	var hint := Label.new()
+	hint.text = "Each upgrade costs gold and one scroll. Scrolls appear on the board now and then."
+	hint.add_theme_font_size_override("font_size", 17)
+	hint.add_theme_color_override("font_color", Color("7a5a38"))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hv.add_child(hint)
+
+	# the Map screen: pick the next node, see its story and enemy
+	map_panel = _parchment_panel()
+	root.add_child(map_panel)
+	var mv := VBoxContainer.new()
+	mv.add_theme_constant_override("separation", 10)
+	map_panel.add_child(mv)
+	var mt := Label.new()
+	mt.text = "Map"
+	mt.add_theme_font_size_override("font_size", 34)
+	mt.add_theme_color_override("font_color", UiKit.INK)
+	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mv.add_child(mt)
+	for i in engine_level_count():
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 60)
+		UiKit.sand_button(b, 21)
+		b.pressed.connect(_select_node.bind(i))
+		mv.add_child(b)
+		map_buttons.append(b)
+	map_detail = Label.new()
+	map_detail.add_theme_font_size_override("font_size", 19)
+	map_detail.add_theme_color_override("font_color", UiKit.INK)
+	map_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	map_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mv.add_child(map_detail)
+	map_play = Button.new()
+	map_play.custom_minimum_size = Vector2(0, 64)
+	UiKit.sand_button(map_play, 26, true)
+	map_play.pressed.connect(func(): choose_node(selected_node))
+	mv.add_child(map_play)
+
+
+func engine_level_count() -> int:
+	return data.enemies.levels.size()
+
+
+func _show_panel(which: String) -> void:
+	panel = which
+	hero_panel.visible = which == "hero"
+	map_panel.visible = which == "map"
+	roll_icon.kind = "dice" if which == "board" else "board"
+	roll_icon.queue_redraw()
+	if which == "map":
+		_select_node(selected_node)
+	refresh()
 
 
 # ------------------------------------------------------------------ flow
 
 func _start_level(index: int, carry_in: Dictionary) -> void:
 	level_index = index
+	selected_node = index
+	level_carry = carry_in
 	engine = GameEngine.new(data)
 	var lid: String = engine.level_ids()[index]
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
 	banner.text = ""
-	log_label.text = "A new challenge begins."
+	log_label.text = "Tap a weapon pad beside the board to unlock it, then roll."
 	for n in hazard_nodes.values():
 		n.queue_free()
 	hazard_nodes.clear()
+	if scroll_node != null:
+		scroll_node.queue_free()
+		scroll_node = null
 	_build_pads()
 	_build_enemies()
-	hero.position = tile_pos(0) + Vector3(0, 0.7, 0)
+	hero.position = tile_pos(0)
+	rig.position = hero.position.lerp(Vector3(0, 0, -0.5), 0.5)
+	dice.position = DICE_REST
+	dice.rotation_degrees = Models.die_rotation(1)
 	refresh()
+
+
+func choose_node(i: int) -> void:
+	if not node_open(i):
+		return
+	_start_level(i, last_carry)
+	_show_panel("board")
+
+
+func node_open(i: int) -> bool:
+	return i == 0 or cleared.has(i - 1)
+
+
+func _select_node(i: int) -> void:
+	selected_node = i
+	var lv: Dictionary = data.enemies.levels[i]
+	var names := []
+	for eid in lv.enemies:
+		for e in data.enemies.enemies:
+			if e.id == eid:
+				names.append("%s (%s)" % [e.name, e.element])
+	map_detail.text = "%s\n\n%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.node, lv.narrative, ", ".join(names), lv.roundLimit]
+	for k in map_buttons.size():
+		var b: Button = map_buttons[k]
+		var l: Dictionary = data.enemies.levels[k]
+		var state := "Cleared" if cleared.has(k) else ("Open" if node_open(k) else "Locked")
+		b.text = "Node %d  %s   [%s]" % [k + 1, l.node, state]
+		UiKit.sand_button(b, 21, k == i)
+		b.disabled = false
+	map_play.disabled = not node_open(i)
+	map_play.text = "Play this node" if node_open(i) else "Clear the node before it first"
 
 
 func refresh() -> void:
 	var s := engine.state
-	level_label.text = "Level %d: %s" % [level_index + 1, engine.level_def(s.level).name]
-	gold_label.text = "Gold  %d" % s.gold
+	node_label.text = "Node %d  %s" % [level_index + 1, data.enemies.levels[level_index].node]
+	gold_label.text = str(s.gold)
+	scroll_label.text = str(s.scrolls)
+	dust_label.text = str(s.sundust)
 	rolls_label.text = "Roll %d / %d" % [s.rolls_used, s.round_limit]
-	life_bar.max_value = engine.max_life()
-	life_bar.value = s.hero.life
-	var slow_txt := "   (slowed -%d)" % s.hero.slow if s.hero.slow > 0 else ""
-	life_label.text = "Life %d / %d%s" % [s.hero.life, engine.max_life(), slow_txt]
+	_update_bars()
 
 	for t in pads:
 		var pad: Dictionary = s.pads[t]
 		var w := engine.weapon_def(pad.weapon)
 		var col: Color = ELEMENT_COLORS[w.element]
-		var mesh: MeshInstance3D = pads[t].mesh
-		var label: Label3D = pads[t].label
+		var p: Dictionary = pads[t]
+		var base: MeshInstance3D = p.base
 		if pad.unlocked:
-			mesh.material_override = _material(col, true)
-			if pad.level >= engine.pad_max_level(t):
-				label.text = "Lv%d MAX" % pad.level
-			else:
-				label.text = "Lv%d\n+%dg" % [pad.level, engine.pad_upgrade_cost(t)]
+			base.material_override = Models.mat(col.lightened(0.15), 0.35, 0.5)
+			p.price.visible = false
+			p.lock.visible = false
+			if p.weapon == null:
+				var wn := Models.weapon(w.element)
+				wn.position = Vector3(0, 0.08, 0)
+				p.area.add_child(wn)
+				p.weapon = wn
+				wn.scale = Vector3.ONE * 0.05
+				create_tween().tween_property(wn, "scale", Vector3.ONE, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			var k := 0.9 + 0.08 * float(pad.level - 1)
+			if p.weapon.scale.x > 0.5:
+				p.weapon.scale = Vector3.ONE * k
+			p.badge.visible = true
+			var maxed: bool = pad.level >= engine.pad_max_level(t)
+			p.badge_text.text = "MAX" if maxed else str(engine.pad_upgrade_cost(t))
+			p.badge_arrow.visible = not maxed
 		else:
-			mesh.material_override = _material(col.darkened(0.65))
-			label.text = "%dg" % engine.pad_unlock_cost(t)
+			base.material_override = Models.mat(col.darkened(0.55).lerp(Color("8c7a5c"), 0.5), 0.0, 0.8)
+			p.price.visible = true
+			p.price.text = "  %d" % engine.pad_unlock_cost(t)
+			p.price.position = Vector3(0.0, 0.11, 0.0)
+			p.lock.visible = true
+			p.badge.visible = false
 
 	for slot in gear_buttons:
 		var piece: Dictionary = s.hero.gear[slot]
 		var g := engine.gear_def(piece.id)
 		var b: Button = gear_buttons[slot]
 		if piece.level >= engine.gear_max_level(slot):
-			b.text = "%s\n%s Lv%d MAX" % [SLOT_NAMES[slot], g.element, piece.level]
+			b.text = "%s\n%s  Lv%d  MAX" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level]
 		else:
-			b.text = "%s\n%s Lv%d  %dg" % [SLOT_NAMES[slot], g.element, piece.level, engine.gear_upgrade_cost(slot)]
+			b.text = "%s\n%s  Lv%d\n%dg + %d scroll" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level, engine.gear_upgrade_cost(slot), int(data.board.gearScrollCost)]
+	hero_info.text = "Life %d / %d%s" % [s.hero.life, engine.max_life(), "   (slowed -%d)" % s.hero.slow if s.hero.slow > 0 else ""]
 
 	for i in enemy_nodes.size():
-		var e: Dictionary = s.enemies[i]
-		var en: Dictionary = enemy_nodes[i]
-		en.node.visible = e.life > 0
-		en.label.text = "%s\nHP %d/%d%s" % [e.name, e.life, e.max_life, "  (stunned)" if e.stun > 0 else ""]
+		enemy_nodes[i].node.visible = s.enemies[i].life > 0
 
 	for t in hazard_nodes.keys():
 		if not s.hazards.has(t):
@@ -402,10 +776,45 @@ func refresh() -> void:
 	for t in s.hazards:
 		if not hazard_nodes.has(t):
 			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind)
+	_sync_scroll(false)
 
-	roll_button.disabled = busy or s.status != "playing"
+	var locked: bool = busy or s.status != "playing"
+	roll_button.disabled = locked and panel == "board"
+	roll_button.modulate = Color(1, 1, 1, 0.65) if roll_button.disabled else Color.WHITE
 	for b in gear_buttons.values():
 		b.disabled = busy
+
+
+func _update_bars() -> void:
+	var s := engine.state
+	hero_bar.max_value = engine.max_life()
+	hero_bar.value = s.hero.life
+	hero_bar_label.text = "Hero  %d / %d" % [s.hero.life, engine.max_life()]
+	var target := {}
+	for e in s.enemies:
+		if e.life > 0:
+			target = e
+			break
+	if target.is_empty():
+		target = s.enemies[s.enemies.size() - 1]
+	enemy_bar.max_value = target.max_life
+	enemy_bar.value = target.life
+	enemy_bar_label.text = "%s  %d / %d%s" % [target.name, target.life, target.max_life, "  (stunned)" if target.stun > 0 else ""]
+
+
+func _sync_scroll(pop: bool) -> void:
+	var t: int = engine.state.scroll_tile
+	if t < 0:
+		if scroll_node != null:
+			scroll_node.queue_free()
+			scroll_node = null
+	elif scroll_node == null:
+		scroll_node = Models.scroll()
+		scroll_node.position = tile_pos(t) + Vector3(0, 0.1, 0)
+		add_child(scroll_node)
+		if pop:
+			scroll_node.scale = Vector3.ONE * 0.05
+			create_tween().tween_property(scroll_node, "scale", Vector3.ONE, 0.4 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _add_hazard_node(tile: int, element: String, kind: String, pop := false) -> void:
@@ -430,7 +839,7 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false) ->
 	var l := _label3d("SLOW" if kind == "slow" else "DMG", 30)
 	l.position = Vector3(0, 0.9, 0)
 	node.add_child(l)
-	node.position = tile_pos(tile) + Vector3(0, 0.12, 0)
+	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
 	add_child(node)
 	hazard_nodes[tile] = node
 	# a gentle pulse so it reads as "live"
@@ -465,13 +874,15 @@ func _flash_banner(text: String, color := Color.WHITE) -> void:
 # ------------------------------------------------------------------ input
 
 func _on_pad_input(_cam: Node, event: InputEvent, _pos: Vector3, _normal: Vector3, _idx: int, tile: int) -> void:
-	if busy or engine.state.status != "playing":
+	if busy or panel != "board" or engine.state.status != "playing":
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		press_pad(tile)
 
 
 func press_pad(tile: int) -> void:
+	if not engine.state.pads.has(tile):
+		return
 	var ev: Array = engine.upgrade_pad(tile) if engine.state.pads[tile].unlocked else engine.unlock_pad(tile)
 	_report_prepare(ev)
 
@@ -492,8 +903,14 @@ func _report_prepare(ev: Array) -> void:
 			"pad_unlocked":
 				var wd := engine.weapon_def(e.weapon)
 				_say("Unlocked %s (%s) for %d gold." % [wd.name, wd.element, e.cost])
+				var pos: Vector3 = pads[e.tile].area.position + Vector3(0, 0.3, 0)
+				vfx.ring(pos, vfx.color_of(wd.element), 1.6, 0.5)
+				vfx.burst(pos + Vector3(0, 0.5, 0), wd.element, 1.0)
 			"pad_upgraded":
 				_say("Weapon upgraded to level %d." % e.level)
+				var pp: Vector3 = pads[e.tile].area.position
+				vfx.ring(pp + Vector3(0, 0.3, 0), Color("7dff9a"), 1.6, 0.5)
+				vfx.float_text(pp + Vector3(0, 2.0, 0), "Lv %d" % e.level, Color("7dff9a"), 44)
 			"gear_upgraded":
 				_say("%s upgraded to level %d." % [SLOT_NAMES[e.slot], e.level])
 	refresh()
@@ -501,6 +918,9 @@ func _report_prepare(ev: Array) -> void:
 
 func _on_roll_pressed() -> void:
 	if busy:
+		return
+	if panel != "board":
+		_show_panel("board")
 		return
 	do_roll()
 
@@ -518,45 +938,54 @@ func do_roll(forced := 0) -> void:
 
 # ------------------------------------------------------------------ playback
 
+func _roll_dice(value: int) -> void:
+	var final_rot := Models.die_rotation(value)
+	var yaw := randf_range(-40.0, 40.0)
+	dice.position = DICE_REST + Vector3(0, 6.0, 0)
+	dice.rotation_degrees = final_rot + Vector3(720.0 + randf() * 180.0, 540.0, 360.0)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(dice, "position:y", DICE_REST.y, 0.7 / anim_speed).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dice, "rotation_degrees", Vector3(final_rot.x, yaw, final_rot.z), 0.8 / anim_speed).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	vfx.ring(Vector3(DICE_REST.x, 0.05, DICE_REST.z), Color("ffe08a"), 1.2, 0.4)
+
+
 func _play(events: Array) -> void:
 	for e in events:
 		match e.type:
 			"roll":
 				var extra := "  (slowed -%d)" % e.slow if e.slow > 0 else ""
-				_flash_banner("Rolled %d%s" % [e.value, extra])
-				_say("Rolled %d, moving %d." % [e.value, e.move])
-				await _wait(0.5)
-				banner.text = ""
+				_say("Rolled %d%s, moving %d." % [e.value, extra, e.move])
+				await _roll_dice(e.value)
+				if e.slow > 0:
+					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "SLOWED -%d" % e.slow, Color("9fe8ff"), 44)
+				await _wait(0.35)
 			"step":
-				var target := tile_pos(e.tile) + Vector3(0, 0.7, 0)
+				var target := tile_pos(e.tile)
+				var dir := target - hero.position
+				if dir.length() > 0.1:
+					hero.rotation.y = atan2(dir.x, dir.z)
 				var tw := create_tween()
-				tw.tween_property(hero, "position", target + Vector3(0, 0.5, 0), 0.08 / anim_speed)
+				tw.tween_property(hero, "position", target + Vector3(0, 0.55, 0), 0.08 / anim_speed)
 				tw.tween_property(hero, "position", target, 0.08 / anim_speed)
 				await tw.finished
 			"gold":
-				gold_label.text = "Gold  %d" % engine.state.gold
-				vfx.float_text(tile_pos(e.tile) + Vector3(0, 0.8, 0), "+%d" % e.amount, Color("ffd23f"), 30)
+				gold_label.text = str(engine.state.gold)
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.0, 0), "+%d" % e.amount, Color("ffd23f"), 30)
+			"scroll_spawned":
+				_sync_scroll(true)
+				_say("A scroll appeared on the board!")
+			"scroll_collected":
+				var sp := tile_pos(e.tile)
+				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)
+				vfx.ring(sp + Vector3(0, 0.1, 0), Color("ffe08a"), 1.8, 0.5)
+				vfx.float_text(sp + Vector3(0, 1.8, 0), "+1 SCROLL", Color("fff3c4"), 48)
+				_sync_scroll(false)
+				scroll_label.text = str(engine.state.scrolls)
+				_say("You collected a scroll. Spend it on gear in the Hero menu.")
 			"mini_game":
 				_say("Mini-game corner (placeholder): +%d gold." % e.reward)
 				await _wait(0.4)
-			"hazard_hit":
-				await _play_hazard_hit(e)
-			"weapon_fire":
-				await _play_fire(e)
-			"enemy_hit":
-				await _play_enemy_hit(e)
-			"enemy_defeated":
-				await _play_defeated(e)
-			"enemy_stunned":
-				var sn: Dictionary = enemy_nodes[e.enemy]
-				_say("%s is stunned and skips its attack." % engine.state.enemies[e.enemy].name)
-				vfx.float_text(sn.node.position + Vector3(0, 2.6, 0), "STUNNED", Color("b9f0ff"), 44)
-			"enemy_attack":
-				await _play_enemy_attack(e)
-			"hazard_expired":
-				_remove_hazard(e.tile)
-			"game_won", "game_lost":
-				pass
 
 
 # --- enemy throws hazards onto the board
@@ -606,15 +1035,15 @@ func _hazard_impact(h: Dictionary) -> void:
 
 func _play_hazard_hit(e: Dictionary) -> void:
 	var col := vfx.color_of(e.element)
-	var pos: Vector3 = hero.position
+	var pos: Vector3 = hero_chest()
 	_remove_hazard(e.tile)
 	vfx.burst(pos, e.element, 1.5)
 	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col, 1.8, 0.5)
 	vfx.flash(pos, col, 4.0, 0.35)
-	vfx.hit_flash(hero, 5.0)
+	vfx.hit_flash(hero_body, 5.0)
 	if e.kind == "damage":
-		life_bar.value = e.life
-		life_label.text = "Life %d / %d" % [e.life, engine.max_life()]
+		hero_bar.value = e.life
+		hero_bar_label.text = "Hero  %d / %d" % [e.life, engine.max_life()]
 		_say("Landed on a %s hazard! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
 		vfx.camera_shake(cam, 0.3, 0.3)
@@ -632,7 +1061,7 @@ func _play_fire(e: Dictionary) -> void:
 	var pad_node: Area3D = pads[tile].area
 	var col := vfx.color_of(e.element)
 	var tpos := tile_pos(tile)
-	var ppos := pad_node.position + Vector3(0, 0.3, 0)
+	var ppos := pad_node.position + Vector3(0, 0.7, 0)
 	last_fire = {"element": e.element, "double": e.double}
 
 	# 1. landing: a ring and a column of light on the tile
@@ -640,11 +1069,11 @@ func _play_fire(e: Dictionary) -> void:
 	vfx.beam(tpos, col, 4.0, 0.7)
 	vfx.burst(tpos + Vector3(0, 0.3, 0), e.element, 1.0)
 	vfx.flash(tpos + Vector3(0, 1.0, 0), col, 3.5, 0.4)
-	vfx.pulse(hero, 1.25, 0.25)
+	vfx.pulse(hero, 1.2, 0.25)
 	await _wait(0.25)
 
 	# 2. the weapon pad charges up
-	vfx.pulse(pad_node, 1.5, 0.35)
+	vfx.pulse(pads[tile].weapon if pads[tile].weapon != null else pad_node, 1.35, 0.35)
 	vfx.ring(ppos, col, 1.3, 0.4)
 	vfx.burst(ppos, e.element, 0.8)
 	_say("%s fires!" % engine.weapon_def(e.weapon).name)
@@ -695,7 +1124,8 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	elif e.effect == "weak":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
 	vfx.camera_shake(cam, 0.35 if big else 0.18, 0.3)
-	en.label.text = "%s\nHP %d/%d" % [enemy.name, e.life, enemy.max_life]
+	enemy_bar.value = e.life
+	enemy_bar_label.text = "%s  %d / %d" % [enemy.name, e.life, enemy.max_life]
 	_say("Hit for %d!" % e.damage)
 	await _shake(en.node)
 
@@ -736,23 +1166,32 @@ func _check_end() -> void:
 	var s := engine.state
 	if s.status == "playing":
 		return
-	var last := level_index >= engine.level_ids().size() - 1
 	end_panel.visible = true
 	if s.status == "won":
-		end_label.text = "VICTORY!\nYou won in %d rolls." % s.rolls_used if not last else "ALL LEVELS CLEARED!\nYou won in %d rolls." % s.rolls_used
-		end_button.text = "Next level" if not last else "Play again"
+		cleared[level_index] = true
+		last_carry = engine.carry_over()
+		var all_done := cleared.size() >= engine_level_count()
+		if all_done:
+			end_label.text = "ALL NODES CLEARED!\nWon in %d rolls." % s.rolls_used
+			end_button.text = "Play again"
+		else:
+			end_label.text = "VICTORY!\nWon in %d rolls.\n+%d scrolls  +%d sundust so far" % [s.rolls_used, s.scrolls, s.sundust]
+			end_button.text = "Choose next node"
 	else:
 		end_label.text = "DEFEATED\nTry again."
-		end_button.text = "Retry level"
+		end_button.text = "Retry node"
 
 
 func _on_end_pressed() -> void:
 	var s := engine.state
 	if s.status == "won":
-		var last := level_index >= engine.level_ids().size() - 1
-		if last:
+		end_panel.visible = false
+		if cleared.size() >= engine_level_count():
+			cleared.clear()
+			last_carry = {}
 			_start_level(0, {})
 		else:
-			_start_level(level_index + 1, engine.carry_over())
+			selected_node = mini(level_index + 1, engine_level_count() - 1)
+			_show_panel("map")
 	else:
-		_start_level(level_index, {})
+		_start_level(level_index, level_carry)

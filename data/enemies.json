@@ -7,26 +7,32 @@
       "roundLimit": 14,
       "enemies": [
         "e_water"
-      ]
+      ],
+      "node": "Misty Ford",
+      "narrative": "The river spirit has flooded the old road. The villagers cannot cross until its storm of water is broken."
     },
     {
       "id": "level_02",
       "name": "Fire and Water",
-      "roundLimit": 18,
+      "roundLimit": 21,
       "enemies": [
         "e_fire",
         "e_water"
-      ]
+      ],
+      "node": "Ember Ruins",
+      "narrative": "Fire and water demons share the ruined temple and feed on each other's rage. Strike the one the elements favour."
     },
     {
       "id": "level_03",
       "name": "The Demon Trio",
-      "roundLimit": 22,
+      "roundLimit": 26,
       "enemies": [
         "e_fire",
         "e_water",
         "e_storm"
-      ]
+      ],
+      "node": "Storm Sanctum",
+      "narrative": "The three demons gather at the sanctum. Only a hero with a full set of gear and a lucky streak will leave it standing."
     }
   ],
   "enemies": [

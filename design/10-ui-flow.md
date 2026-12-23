@@ -22,3 +22,13 @@
 - **Double activation:** banner with the combo name, bigger rings and beams, two shots (one per element), camera shake.
 - **Enemy defeated:** large burst, ring, beam, then it shrinks away.
 - All built from code in `src/ui/vfx.gd` (placeholder; real VFX art comes later).
+
+## Board screen and menus (prototype, current)
+
+- The game always opens on the board, ready to roll. Three currencies sit across the top: Gold, Scrolls and Sundust. Below them are the node name, the roll counter, and the hero and enemy life bars side by side.
+- Bottom menu: Hero (left), a big dice-icon button (centre, rolls the dice; becomes a "back to board" button while a menu is open), Map (right).
+- Hero menu: life and the four gear pieces; each upgrade costs gold plus one scroll. Stats and upgrades are not on the board.
+- Map menu: three nodes in a chain. Tapping one shows its story and enemy. After winning a node the player chooses the next node from the map.
+- The camera is isometric (orthographic) and follows the hero, but is held so the enemies in the middle never leave the screen.
+- Only 8 step tiles, the ones next to the corners, have a weapon pad. A locked pad is a flat rectangle with a padlock and its price printed on it. An unlocked pad holds a 3D weapon (cannon, turbine, spear, brazier) with an idle animation, and a green plate above it shows the upgrade arrow and gold cost.
+- A scroll sometimes appears on a step tile (30% per roll, never two at once). Landing on it collects it. Sundust is earned by defeating enemies; what it is spent on is still an open question.
