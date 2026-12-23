@@ -65,12 +65,14 @@ func test_gold_and_movement() -> void:
 
 func test_pads() -> void:
 	var e := fresh()
-	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold")
+	check(e.unlock_pad(1)[0].type == "error", "cannot unlock a pad you are not standing on")
+	e.state.hero.pos = 1
+	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold while standing on the tile")
 	check(e.state.gold == int(data.board.startGold) - 50, "unlock spends gold")
-	check(e.unlock_pad(1)[0].type == "error", "cannot unlock twice")
-	check(e.unlock_pad(4)[0].type == "error", "not enough gold for a second unlock")
-	check(e.unlock_pad(5)[0].type == "error", "no pad on a corner")
-	check(e.unlock_pad(2)[0].type == "error", "no pad on a middle step tile")
+	check(e.unlock_pad(1, true)[0].type == "error", "cannot unlock twice")
+	check(e.unlock_pad(4, true)[0].type == "error", "not enough gold for a second unlock")
+	check(e.unlock_pad(5, true)[0].type == "error", "no pad on a corner")
+	check(e.unlock_pad(2, true)[0].type == "error", "no pad on a middle step tile")
 	e.state.gold = 500
 	check(e.upgrade_pad(1)[0].type == "pad_upgraded", "upgrade")
 	check(e.state.pads[1].level == 2, "level 2")
@@ -92,7 +94,7 @@ func test_weapon_fire_and_damage() -> void:
 	local.new_game("level_01", 1)
 	_no_enemy_attacks(local)
 	local.state.gold = 1000
-	local.unlock_pad(4)
+	local.unlock_pad(4, true)
 	var w: String = local.state.pads[4].weapon
 	var element: String = local.weapon_def(w).element
 	var enemy: Dictionary = local.state.enemies[0]
@@ -109,7 +111,7 @@ func test_weapon_fire_and_damage() -> void:
 	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "locked pad does not fire")
 
 	# passing over an unlocked pad does not fire it
-	local.unlock_pad(9)
+	local.unlock_pad(9, true)
 	local.state.hero.pos = 6
 	ev = local.roll(4)  # passes 9 and lands on 10
 	check(ev.filter(func(x): return x.type == "weapon_fire").is_empty(), "passing a pad does not fire it")
@@ -124,8 +126,8 @@ func test_double_activation() -> void:
 	e.new_game("level_02", 1)
 	_no_enemy_attacks(e)
 	e.state.gold = 2000
-	e.unlock_pad(1)
-	e.unlock_pad(4)
+	e.unlock_pad(1, true)
+	e.unlock_pad(4, true)
 	e.state.hero.pos = 0
 	var ev1 := e.roll(1)
 	check(ev1.filter(func(x): return x.type == "weapon_fire" and not x.double).size() == 1, "first landing is a normal hit")
@@ -134,7 +136,7 @@ func test_double_activation() -> void:
 	check(fire2.size() == 1 and fire2[0].double, "second weapon landing in a row is a double activation")
 	check(fire2[0].combo != "", "double activation names its combo")
 	# chain resets after a double
-	e.unlock_pad(6)
+	e.unlock_pad(6, true)
 	var ev3 := e.roll(2)
 	check(not ev3.filter(func(x): return x.type == "weapon_fire")[0].double, "chain resets after a double")
 
@@ -143,8 +145,8 @@ func test_double_activation() -> void:
 	f.new_game("level_01", 1)
 	_no_enemy_attacks(f)
 	f.state.gold = 2000
-	f.unlock_pad(1)
-	f.unlock_pad(4)
+	f.unlock_pad(1, true)
+	f.unlock_pad(4, true)
 	f.roll(1)    # fires at 1
 	f.roll(1)    # tile 2 has no pad, breaks chain
 	var ev4 := f.roll(2)  # tile 4 fires, should not be double
@@ -231,7 +233,7 @@ func test_scrolls_and_sundust() -> void:
 	_no_enemy_attacks(e5)
 	e5.state.enemies[0].life = 1
 	e5.state.gold = 500
-	e5.unlock_pad(1)
+	e5.unlock_pad(1, true)
 	e5.roll(1)
 	check(e5.state.sundust == int(e5.data.board.sundustPerKill), "defeating an enemy gives sundust")
 	check(e5.carry_over().sundust == e5.state.sundust, "sundust carries over")
@@ -243,7 +245,7 @@ func test_win_and_lose() -> void:
 	_no_enemy_attacks(e)
 	e.state.enemies[0].life = 1
 	e.state.gold = 500
-	e.unlock_pad(1)
+	e.unlock_pad(1, true)
 	var ev := e.roll(1)
 	check(e.state.status == "won", "killing the last enemy wins")
 	check(not ev.filter(func(x): return x.type == "game_won").is_empty(), "game_won event")

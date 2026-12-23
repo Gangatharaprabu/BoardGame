@@ -4,7 +4,7 @@
     {
       "id": "level_01",
       "name": "The Water Demon",
-      "roundLimit": 14,
+      "roundLimit": 20,
       "enemies": [
         "e_water"
       ],
@@ -14,7 +14,7 @@
     {
       "id": "level_02",
       "name": "Fire and Water",
-      "roundLimit": 21,
+      "roundLimit": 30,
       "enemies": [
         "e_fire",
         "e_water"
@@ -25,7 +25,7 @@
     {
       "id": "level_03",
       "name": "The Demon Trio",
-      "roundLimit": 29,
+      "roundLimit": 42,
       "enemies": [
         "e_fire",
         "e_water",

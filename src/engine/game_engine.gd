@@ -207,12 +207,15 @@ func gear_max_level(slot: String) -> int:
 
 # ---------------------------------------------------------------- prepare actions
 
-func unlock_pad(tile: int) -> Array:
+## A weapon can only be unlocked while the hero is standing on its tile (`force` is for tests and tools).
+func unlock_pad(tile: int, force := false) -> Array:
 	if state.status != "playing" or not state.pads.has(tile):
 		return [_err("No pad there")]
 	var pad: Dictionary = state.pads[tile]
 	if pad.unlocked:
 		return [_err("Already unlocked")]
+	if not force and state.hero.pos != tile:
+		return [_err("Land on this tile to unlock it")]
 	var cost := pad_unlock_cost(tile)
 	if state.gold < cost:
 		return [_err("Need %d gold" % cost)]

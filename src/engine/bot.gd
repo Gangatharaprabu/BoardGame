@@ -24,20 +24,10 @@ static func _spend_once(engine: GameEngine) -> bool:
 		if d >= 1 and d <= 6:
 			reach.append(t)
 
-	var unlocked_in_reach := 0
-	for t in reach:
-		if s.pads[t].unlocked:
-			unlocked_in_reach += 1
-
-	# 1. Keep at least two weapons within reach.
-	if unlocked_in_reach < 2:
-		var best := -1
-		for t in reach:
-			if not s.pads[t].unlocked and s.gold >= engine.pad_unlock_cost(t):
-				if best == -1 or engine.pad_unlock_cost(t) < engine.pad_unlock_cost(best):
-					best = t
-		if best != -1:
-			return engine.unlock_pad(best)[0].type != "error"
+	# 1. Weapons can only be unlocked by standing on their tile: do it as soon as we can afford it.
+	var here: int = s.hero.pos
+	if s.pads.has(here) and not s.pads[here].unlocked and s.gold >= engine.pad_unlock_cost(here):
+		return engine.unlock_pad(here)[0].type != "error"
 
 	# 2. Upgrade the best weapon in reach.
 	var up := -1
@@ -49,12 +39,7 @@ static func _spend_once(engine: GameEngine) -> bool:
 	if up != -1:
 		return engine.upgrade_pad(up)[0].type != "error"
 
-	# 3. Unlock a third weapon in reach.
-	for t in reach:
-		if not s.pads[t].unlocked and s.gold >= engine.pad_unlock_cost(t):
-			return engine.unlock_pad(t)[0].type != "error"
-
-	# 4. Gear when there is spare gold.
+	# 3. Gear when there is spare gold.
 	var cheapest := ""
 	for slot in s.hero.gear:
 		if s.hero.gear[slot].level < engine.gear_max_level(slot) and s.gold >= engine.gear_upgrade_cost(slot) and s.scrolls >= 1:

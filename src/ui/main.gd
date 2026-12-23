@@ -37,7 +37,13 @@ var dice: Node3D
 var rig: Node3D
 var cam: Camera3D
 var vfx: Vfx
-var last_fire := {"element": "", "double": false}
+var wfx: WeaponFx
+var hero_ghost: ProgressBar
+var enemy_ghost: ProgressBar
+var hero_status: Control
+var enemy_status: Control
+var unlock_hint: Node3D
+var last_fire := {"element": "", "double": false, "weapon": ""}
 
 var gold_label: Label
 var scroll_label: Label
@@ -71,6 +77,7 @@ var end_button: Button
 func _ready() -> void:
 	data = GameEngine.load_data()
 	vfx = Vfx.new(self)
+	wfx = WeaponFx.new(self, vfx)
 	_build_world()
 	_build_ui()
 	_start_level(0, {})
@@ -678,20 +685,34 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(v)
-	var b := ProgressBar.new()
-	b.show_percentage = false
-	b.custom_minimum_size = Vector2(0, 16)
+	# two bars stacked: the "ghost" behind trails down slowly after a hit so the lost life is visible
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(0, 16)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(holder)
+	var ghost := ProgressBar.new()
+	ghost.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ghost.show_percentage = false
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color(0, 0, 0, 0.35)
 	bg.set_corner_radius_all(8)
-	b.add_theme_stylebox_override("background", bg)
+	ghost.add_theme_stylebox_override("background", bg)
+	var gf := StyleBoxFlat.new()
+	gf.bg_color = Color("fff1c9")
+	gf.set_corner_radius_all(8)
+	ghost.add_theme_stylebox_override("fill", gf)
+	holder.add_child(ghost)
+	var b := ProgressBar.new()
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.show_percentage = false
+	b.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	var fl := StyleBoxFlat.new()
 	fl.bg_color = fill
 	fl.set_corner_radius_all(8)
 	fl.border_width_bottom = 3
 	fl.border_color = fill.darkened(0.3)
 	b.add_theme_stylebox_override("fill", fl)
-	v.add_child(b)
+	holder.add_child(b)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 6)
@@ -718,7 +739,41 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 		av.offset_top = 3
 		av.offset_bottom = 85
 	root.add_child(av)
-	return {"bar": b, "label": l}
+	return {"bar": b, "label": l, "ghost": ghost, "root": root, "avatar": av}
+
+
+## Life-bar hit reaction: the bar drops at once, a pale ghost segment trails down after it, the bar flashes,
+## the portrait jolts and the lost amount floats up off the bar.
+func _life_hit(bar: ProgressBar, ghost: ProgressBar, label: Label, status: Control, value: float, max_v: float, amount: int) -> void:
+	bar.max_value = max_v
+	ghost.max_value = max_v
+	label.text = "%d / %d" % [value, max_v]
+	var tw := create_tween()
+	tw.tween_property(bar, "value", value, 0.15 / anim_speed)
+	var gt := create_tween()
+	gt.tween_interval(0.55 / anim_speed)
+	gt.tween_property(ghost, "value", value, 0.6 / anim_speed).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	var ft := create_tween()
+	bar.modulate = Color(3, 3, 3)
+	ft.tween_property(bar, "modulate", Color.WHITE, 0.3 / anim_speed)
+	# shake the whole status (portrait and pill), then settle
+	var home := status.position
+	var st := create_tween()
+	for i in 5:
+		st.tween_property(status, "position", home + Vector2(randf_range(-7, 7), randf_range(-4, 4)), 0.035 / anim_speed)
+	st.tween_property(status, "position", home, 0.04 / anim_speed)
+	# floating number
+	var t := Label.new()
+	t.text = "-%d" % amount
+	UiKit.outline_label(t, 30)
+	t.add_theme_color_override("font_color", Color("ff6b6b"))
+	t.position = Vector2(status.size.x * 0.5 - 20, status.size.y - 20)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	status.add_child(t)
+	var nt := create_tween().set_parallel(true)
+	nt.tween_property(t, "position:y", t.position.y + 34, 0.9 / anim_speed).set_ease(Tween.EASE_OUT)
+	nt.tween_property(t, "modulate:a", 0.0, 0.4 / anim_speed).set_delay(0.5 / anim_speed)
+	nt.chain().tween_callback(t.queue_free)
 
 
 func _plain_label(parent: Control, expand: bool) -> Label:
@@ -839,9 +894,13 @@ func _build_ui() -> void:
 	var hb := _status_pill(status, "res://assets/ui/avatar_hero.png", true, "heart", Color("4cc24a"))
 	hero_bar = hb.bar
 	hero_bar_label = hb.label
+	hero_ghost = hb.ghost
+	hero_status = hb.root
 	var eb := _status_pill(status, "res://assets/ui/avatar_enemy.png", false, "skull", Color("e5524a"))
 	enemy_bar = eb.bar
 	enemy_bar_label = eb.label
+	enemy_ghost = eb.ghost
+	enemy_status = eb.root
 
 	banner = Label.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -1180,6 +1239,7 @@ func refresh() -> void:
 	dust_label.text = str(s.sundust)
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	_update_bars()
+	_update_unlock_hint()
 
 	for t in pads:
 		var pad: Dictionary = s.pads[t]
@@ -1266,10 +1326,48 @@ func _tint_button(b: Button, color: Color) -> void:
 	b.add_theme_constant_override("outline_size", 5)
 
 
+## When the hero stands on a locked weapon tile, make that pad pulse and say "tap to unlock".
+func _update_unlock_hint() -> void:
+	if unlock_hint == null:
+		unlock_hint = Node3D.new()
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.95
+		tm.outer_radius = 1.08
+		ring.mesh = tm
+		ring.material_override = vfx.glow(Color("ffd23f"), 0.9)
+		unlock_hint.add_child(ring)
+		var l := Label3D.new()
+		l.text = "TAP TO UNLOCK"
+		l.font_size = 40
+		l.pixel_size = 0.01
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.outline_size = 14
+		l.modulate = Color("fff3c4")
+		l.position = Vector3(0, 2.3, 0)
+		unlock_hint.add_child(l)
+		add_child(unlock_hint)
+		var tw := create_tween().set_loops()
+		tw.tween_property(ring, "scale", Vector3(1.12, 1.0, 1.12), 0.5)
+		tw.tween_property(ring, "scale", Vector3(0.94, 1.0, 0.94), 0.5)
+		unlock_hint.visible = false
+	var here: int = engine.state.hero.pos
+	var show: bool = engine.state.status == "playing" and engine.state.pads.has(here) and not engine.state.pads[here].unlocked \
+		and pads.has(here) and not busy
+	unlock_hint.visible = show
+	if show:
+		unlock_hint.position = pads[here].area.position + Vector3(0, 0.25, 0)
+		var afford: bool = engine.state.gold >= engine.pad_unlock_cost(here)
+		(unlock_hint.get_child(1) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
+
+
 func _update_bars() -> void:
 	var s := engine.state
 	hero_bar.max_value = engine.max_life()
 	hero_bar.value = s.hero.life
+	hero_ghost.max_value = hero_bar.max_value
+	hero_ghost.value = s.hero.life
 	hero_bar_label.text = "%d / %d" % [s.hero.life, engine.max_life()]
 	var target := {}
 	for e in s.enemies:
@@ -1280,6 +1378,8 @@ func _update_bars() -> void:
 		target = s.enemies[s.enemies.size() - 1]
 	enemy_bar.max_value = target.max_life
 	enemy_bar.value = target.life
+	enemy_ghost.max_value = enemy_bar.max_value
+	enemy_ghost.value = target.life
 	enemy_bar_label.text = "%d / %d" % [target.life, target.max_life]
 
 
@@ -1365,6 +1465,13 @@ func _on_pad_input(_cam: Node, event: InputEvent, _pos: Vector3, _normal: Vector
 
 func press_pad(tile: int) -> void:
 	if not engine.state.pads.has(tile):
+		return
+	if not engine.state.pads[tile].unlocked and engine.state.hero.pos != tile:
+		# weapons can only be unlocked by landing on their tile: show where the hero has to land
+		_say("Land on this tile to unlock the weapon.")
+		var np: Vector3 = pads[tile].area.position
+		vfx.ring(np + Vector3(0, 0.3, 0), Color("ffd23f"), 1.4, 0.4)
+		vfx.float_text(np + Vector3(0, 1.6, 0), "Land here to unlock", Color("fff3c4"), 34)
 		return
 	var ev: Array = engine.upgrade_pad(tile) if engine.state.pads[tile].unlocked else engine.unlock_pad(tile)
 	_report_prepare(ev)
@@ -1469,6 +1576,23 @@ func _play(events: Array) -> void:
 			"mini_game":
 				_say("Mini-game corner (placeholder): +%d gold." % e.reward)
 				await _wait(0.4)
+			"hazard_hit":
+				await _play_hazard_hit(e)
+			"weapon_fire":
+				await _play_fire(e)
+			"enemy_hit":
+				await _play_enemy_hit(e)
+			"enemy_defeated":
+				await _play_defeated(e)
+				dust_label.text = str(engine.state.sundust)
+			"enemy_stunned":
+				_say("%s is stunned and skips its attack." % engine.state.enemies[e.enemy].name)
+			"enemy_attack":
+				await _play_enemy_attack(e)
+			"hazard_expired":
+				_remove_hazard(e.tile)
+			"game_won", "game_lost":
+				pass
 
 
 # --- enemy throws hazards onto the board
@@ -1525,8 +1649,9 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	vfx.flash(pos, col, 4.0, 0.35)
 	vfx.hit_flash(hero_body, 5.0)
 	if e.kind == "damage":
-		hero_bar.value = e.life
-		hero_bar_label.text = "%d / %d" % [e.life, engine.max_life()]
+		wfx.hero_hurt(hero, e.element)
+	if e.kind == "damage":
+		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
 		_say("Landed on a %s hazard! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
 		vfx.camera_shake(cam, 0.3, 0.3)
@@ -1534,7 +1659,7 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		_say("Landed on a %s hazard: slowed!" % e.element)
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "SLOWED", col, 52)
 		vfx.ring(pos, col, 1.2, 0.9)
-	await _wait(0.55)
+	await _wait(0.85)
 
 
 # --- the hero lands on an unlocked weapon tile and the weapon attacks
@@ -1545,7 +1670,7 @@ func _play_fire(e: Dictionary) -> void:
 	var col := vfx.color_of(e.element)
 	var tpos := tile_pos(tile)
 	var ppos := pad_node.position + Vector3(0, 0.7, 0)
-	last_fire = {"element": e.element, "double": e.double}
+	last_fire = {"element": e.element, "double": e.double, "weapon": e.weapon, "prev": e.prev_element}
 
 	# 1. landing: a ring and a column of light on the tile
 	vfx.ring(tpos + Vector3(0, 0.05, 0), col, 1.5, 0.45)
@@ -1556,7 +1681,7 @@ func _play_fire(e: Dictionary) -> void:
 	await _wait(0.25)
 
 	# 2. the weapon pad charges up
-	vfx.pulse(pads[tile].weapon if pads[tile].weapon != null else pad_node, 1.35, 0.35)
+	wfx.weapon_anim(pads[tile].weapon, e.weapon)
 	vfx.ring(ppos, col, 1.3, 0.4)
 	vfx.burst(ppos, e.element, 0.8)
 	_say("%s fires!" % engine.weapon_def(e.weapon).name)
@@ -1578,10 +1703,10 @@ func _play_fire(e: Dictionary) -> void:
 	for ti in e.targets:
 		var to: Vector3 = enemy_nodes[ti].node.position + Vector3(0, 1.0, 0)
 		pending.n += 1
-		vfx.launch(from, to, e.element, 0.5 if e.double else 0.32, 0.45, 2.4, func(): pending.n -= 1)
+		wfx.shoot(e.weapon, from, to, func(): pending.n -= 1)
 		if e.double:
 			pending.n += 1
-			vfx.launch(from, to, e.prev_element, 0.4, 0.55, 3.6, func(): pending.n -= 1)
+			wfx.shoot(WeaponFx.DEFAULT_WEAPON[e.prev_element], from, to, func(): pending.n -= 1)
 	var guard := 0
 	while pending.n > 0 and guard < 900:
 		guard += 1
@@ -1597,18 +1722,17 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	var big: bool = last_fire.double
 	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
 
-	vfx.burst(pos, elem, 1.8 if big else 1.2)
-	vfx.ring(en.node.position + Vector3(0, 0.2, 0), col, 2.6 if big else 2.0, 0.45)
-	vfx.flash(pos, col, 5.0 if big else 3.5, 0.3)
-	vfx.hit_flash(en.mesh, 6.0)
+	wfx.impact(last_fire.weapon, pos, big)
+	if big:
+		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
+	vfx.hit_flash(en.mesh, 2.5)
 	vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffffff"), 64 if big else 56)
 	if e.effect == "strong":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "STRONG!", Color("7dff7d"), 40)
 	elif e.effect == "weak":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
 	vfx.camera_shake(cam, 0.35 if big else 0.18, 0.3)
-	enemy_bar.value = e.life
-	enemy_bar_label.text = "%d / %d" % [e.life, enemy.max_life]
+	_life_hit(enemy_bar, enemy_ghost, enemy_bar_label, enemy_status, e.life, enemy.max_life, e.damage)
 	_say("Hit for %d!" % e.damage)
 	await _shake(en.node)
 
