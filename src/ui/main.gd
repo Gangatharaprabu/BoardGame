@@ -157,7 +157,7 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Models.soft(Color("5fb8d8"))
+	e.background_color = Models.soft(Color("6cc4ea"))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("fff1d6")
 	e.ambient_light_energy = 0.3
@@ -184,22 +184,22 @@ func _make_hero() -> Node3D:
 func _build_island() -> void:
 	var half := 7.3
 	# earth and stone under the grass, like a floating island
-	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(Color("8a5a2b")), Vector3(0, -1.2, 0))
+	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(Color("85705a")), Vector3(0, -1.2, 0))
 	earth.name = "earth"
-	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(Color("6b4a2a")), Vector3(0, -2.0, 0))
-	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("62b83c")), Vector3(0, -0.45, 0))
+	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(Color("5d5448")), Vector3(0, -2.0, 0))
+	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("3d9a5e")), Vector3(0, -0.45, 0))
 	# the sand road under the ring, and a lawn inside it
-	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("d2b878")), Vector3(0, -0.13, 0))
-	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("7fc04a")), Vector3(0, -0.12, 0))
-	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("c4a870")), Vector3(0, -0.09, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("dcc08a")), Vector3(0, -0.13, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("52b06c")), Vector3(0, -0.12, 0))
+	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("d2b47c")), Vector3(0, -0.09, 0))
 	arena.name = "arena"
-	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("b59a62")), Vector3(0, -0.04, 0))
+	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("c4aa72")), Vector3(0, -0.04, 0))
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
-		var col := Color("c07a36")
+		var col := Color("c88f4a")
 		if kind == "start":
-			col = Color("3ecf6a")
+			col = Color("2fb37a")
 		elif kind == "mini_game":
 			col = Color("a45be8")
 		var t := Models.tile_block(self, TILE * 0.92, col, tile_pos(i) + Vector3(0, -0.07, 0))
@@ -229,7 +229,7 @@ func _build_island() -> void:
 
 func _build_sky() -> void:
 	# open water around the island and a few drifting clouds
-	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("4aa6cf"), 0.12, 0.2), Vector3(0, -3.2, 0))
+	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("34a4dc"), 0.12, 0.2), Vector3(0, -3.2, 0))
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 6:
 		var c := Models.cloud(1.1 + randf() * 0.8)
@@ -259,7 +259,7 @@ func _build_pads() -> void:
 		rim.name = "rim"
 		var price := _flat_label("", 62, Color("ffffff"))
 		price.outline_size = 16
-		price.outline_modulate = Color(0.1, 0.35, 0.18)
+		price.outline_modulate = Color(0.05, 0.25, 0.14)
 		# pads on the left and right sides read along -Z, pads on the top and bottom sides along +X
 		var along_z: bool = absf(out.x) > 0.5
 		price.rotation_degrees = Vector3(-90, 90 if along_z else 0, 0)
@@ -811,7 +811,7 @@ func refresh() -> void:
 			p.badge_text.text = "MAX" if maxed else str(engine.pad_upgrade_cost(t))
 			p.badge_arrow.visible = not maxed
 		else:
-			base.material_override = Models.mat(Color("4aa860"), 0.0, 0.9)
+			base.material_override = Models.mat(Color("1f7a4a"), 0.0, 0.9)
 			p.brackets.visible = true
 			p.rim.visible = false
 			p.price.visible = true

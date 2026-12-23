@@ -14,7 +14,7 @@ const ELEMENT_COLORS := {
 # ------------------------------------------------------------------ small helpers
 
 ## Every material colour goes through this, so the whole world can be made calmer in one place.
-const SATURATION := 0.72
+const SATURATION := 0.92
 
 
 static func soft(c: Color, k := SATURATION) -> Color:
@@ -410,9 +410,9 @@ static func die_rotation(value: int) -> Vector3:
 static func tree(size := 1.0) -> Node3D:
 	var root := Node3D.new()
 	add(root, cyl(0.12, 0.18, 0.7, 8), mat(Color("7a4a24")), Vector3(0, 0.35, 0))
-	add(root, sphere(0.7), mat(Color("5fae3a")), Vector3(0, 1.2, 0))
-	add(root, sphere(0.5), mat(Color("78c24a")), Vector3(0.3, 1.65, 0.1))
-	add(root, sphere(0.42), mat(Color("4f9a32")), Vector3(-0.3, 1.5, -0.2))
+	add(root, sphere(0.7), mat(Color("2f8a52")), Vector3(0, 1.2, 0))
+	add(root, sphere(0.5), mat(Color("45a566")), Vector3(0.3, 1.65, 0.1))
+	add(root, sphere(0.42), mat(Color("267a48")), Vector3(-0.3, 1.5, -0.2))
 	root.scale = Vector3.ONE * size
 	return root
 
