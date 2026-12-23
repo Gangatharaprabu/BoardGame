@@ -277,23 +277,12 @@ func _build_pads() -> void:
 			"brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
-## The small icons under the price: a gold coin and a padlock disc, both lying flat.
+## The small gold coin under the price, lying flat.
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
 	var c := Models.coin(0.16)
-	c.position = Vector3(-0.2, 0, 0.3)
+	c.position = Vector3(0, 0, 0.3)
 	n.add_child(c)
-	var d := Node3D.new()
-	d.position = Vector3(0.2, 0, 0.3)
-	d.scale = Vector3.ONE * 0.5
-	n.add_child(d)
-	d.add_child(Models.coin(0.36))
-	var dark := Models.mat(Color("6b3d12"))
-	var icon := Node3D.new()
-	icon.position = Vector3(0, 0.08, 0.04)
-	d.add_child(icon)
-	Models.add(icon, Models.box(Vector3(0.24, 0.035, 0.18)), dark, Vector3(0, 0, 0.02))
-	Models.add(icon, Models.torus(0.035, 0.085), dark, Vector3(0, 0, -0.13))
 	n.position = Vector3(0, 0.08, 0)
 	return n
 
