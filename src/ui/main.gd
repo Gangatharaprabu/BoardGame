@@ -127,7 +127,7 @@ func _flat_label(text: String, size: int, color: Color) -> Label3D:
 	l.modulate = color
 	l.outline_size = 10
 	l.outline_modulate = Color(0.1, 0.05, 0.0, 0.9)
-	l.rotation_degrees = Vector3(-90, 45, 0)
+	l.rotation_degrees = Vector3(-90, 0, 0)
 	return l
 
 
@@ -281,17 +281,16 @@ func _build_pads() -> void:
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
 	var c := Models.coin(0.16)
-	c.position = Vector3(0.05, 0, 0.35)
+	c.position = Vector3(-0.2, 0, 0.3)
 	n.add_child(c)
 	var d := Node3D.new()
-	d.position = Vector3(0.35, 0, 0.05)
+	d.position = Vector3(0.2, 0, 0.3)
 	d.scale = Vector3.ONE * 0.5
 	n.add_child(d)
 	d.add_child(Models.coin(0.36))
 	var dark := Models.mat(Color("6b3d12"))
 	var icon := Node3D.new()
 	icon.position = Vector3(0, 0.08, 0.04)
-	icon.rotation_degrees = Vector3(0, 45, 0)
 	d.add_child(icon)
 	Models.add(icon, Models.box(Vector3(0.24, 0.035, 0.18)), dark, Vector3(0, 0, 0.02))
 	Models.add(icon, Models.torus(0.035, 0.085), dark, Vector3(0, 0, -0.13))
@@ -798,7 +797,7 @@ func refresh() -> void:
 			p.rim.visible = false
 			p.price.visible = true
 			p.price.text = "%d" % engine.pad_unlock_cost(t)
-			p.price.position = Vector3(-0.1, 0.14, -0.1)
+			p.price.position = Vector3(0.0, 0.14, -0.14)
 			p.lock.visible = true
 			p.badge.visible = false
 
