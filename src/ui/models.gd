@@ -248,19 +248,109 @@ static func enemy(element: String) -> Dictionary:
 
 # ------------------------------------------------------------------ weapons
 
+# ------------------------------------------------------------------ painted textures
+
+static var _tex_cache := {}
+
+
+## A material that uses one of the small procedural textures below.
+static func tex_mat(kind: String, uv := Vector2.ONE, tint := Color.WHITE) -> StandardMaterial3D:
+	if not _tex_cache.has(kind):
+		_tex_cache[kind] = _make_texture(kind)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _tex_cache[kind]
+	m.albedo_color = tint
+	m.uv1_scale = Vector3(uv.x, uv.y, 1.0)
+	m.roughness = 0.9
+	m.metallic_specular = 0.1
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return m
+
+
+static func _make_texture(kind: String) -> ImageTexture:
+	const N := 128
+	var img := Image.create(N, N, false, Image.FORMAT_RGB8)
+	var nz := FastNoiseLite.new()
+	nz.seed = 3
+	nz.frequency = 0.07
+	var fine := FastNoiseLite.new()
+	fine.seed = 8
+	fine.frequency = 0.35
+	for y in N:
+		for x in N:
+			var n1 := nz.get_noise_2d(x, y)
+			var n2 := fine.get_noise_2d(x, y)
+			var c := Color.WHITE
+			match kind:
+				"stone":  # grey-blue blocks with dark mortar joints, laid in staggered rows
+					var row := y / 32
+					var xo := (x + (16 if row % 2 == 1 else 0)) % 32
+					var yo := y % 32
+					c = Color("8d99a8").lightened(0.10 * n1 + 0.06 * n2)
+					if xo < 2 or yo < 2:
+						c = Color("57616f")
+					elif xo < 4 or yo < 4:
+						c = c.lightened(0.12)  # lit top-left bevel of each block
+				"wood":  # warm vertical planks with grain
+					var plank := x / 32
+					var px := x % 32
+					c = Color("8a5a34").lightened(0.10 * nz.get_noise_2d(x * 0.15, y * 1.5 + plank * 40.0) + 0.05 * n2)
+					if px < 2:
+						c = Color("5e3b20")
+				"shingle":  # rows of overlapping teal scales, like the roofs in the reference
+					var sw := 24
+					var rowh := 12
+					var r := y / rowh
+					var xx := (x + (sw / 2 if r % 2 == 1 else 0)) % sw
+					var yy := y % rowh
+					var d := Vector2(xx - sw / 2.0, yy - 2.0).length()
+					c = Color("2f7478").lightened(0.06 * n1 + 0.04 * n2)
+					if d > sw * 0.5 - 1.0 and yy > 3:
+						c = Color("173d44")
+					elif yy < 3:
+						c = c.lightened(0.14)
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## The shared platform under every weapon: stone blocks, a plank deck, gold caps, a blue pennant and a tiny
+## teal-roofed crate, after the fortress look in the style reference.
+static func _weapon_base(root: Node3D) -> void:
+	var stone := tex_mat("stone", Vector2(2.0, 1.0))
+	var wood := tex_mat("wood", Vector2(1.5, 1.0))
+	var gold := mat(Color("e6b23a"), 0.0, 0.35)
+	add(root, box(Vector3(1.12, 0.26, 1.12)), stone, Vector3(0, 0.13, 0))
+	add(root, box(Vector3(0.92, 0.06, 0.92)), wood, Vector3(0, 0.29, 0))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			add(root, box(Vector3(0.14, 0.1, 0.14)), stone, Vector3(sx * 0.52, 0.31, sz * 0.52))
+			add(root, box(Vector3(0.1, 0.04, 0.1)), gold, Vector3(sx * 0.52, 0.38, sz * 0.52))
+	# a blue pennant on a short post
+	add(root, cyl(0.025, 0.03, 0.8, 6), wood, Vector3(-0.46, 0.7, -0.46))
+	var flag := add(root, box(Vector3(0.34, 0.16, 0.02)), mat(Color("2e62b0"), 0.0, 0.8), Vector3(-0.3, 1.0, -0.46))
+	loop_prop(flag, "rotation_degrees:y", -14.0, 14.0, 1.3)
+	# a little crate with a teal shingle roof
+	add(root, box(Vector3(0.24, 0.2, 0.24)), wood, Vector3(0.4, 0.42, 0.4))
+	var roof := tex_mat("shingle", Vector2(1.0, 1.0))
+	for side in [-1, 1]:
+		add(root, box(Vector3(0.3, 0.04, 0.17)), roof, Vector3(0.4, 0.58, 0.4 + side * 0.07), Vector3(side * -28, 0, 0))
+
+
 ## A weapon standing on its pad. Each element has its own shape and idle animation.
 static func weapon(element: String) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
-	var stone := mat(Color("b8a47c"))
-	root.add_child(shadow(0.7, 0.3))
-	add(root, cyl(0.5, 0.58, 0.2), stone, Vector3(0, 0.1, 0))
-	add(root, torus(0.46, 0.54), mat(Color("8c7a5c")), Vector3(0, 0.2, 0))
+	root.add_child(shadow(0.8, 0.3))
+	_weapon_base(root)
+	var top := Node3D.new()  # everything the weapon itself is made of sits on the deck
+	top.position = Vector3(0, 0.12, 0)
+	root.add_child(top)
 	match element:
 		"water":  # a brass cannon with a glowing water orb
 			var gun := Node3D.new()
 			gun.position = Vector3(0, 0.55, 0)
-			root.add_child(gun)
+			top.add_child(gun)
 			var barrel := add(gun, cyl(0.17, 0.22, 0.9, 16), mat(Color("c79a4e"), 0.0, 0.35), Vector3(0, 0, 0), Vector3(-90, 0, 0))
 			barrel.position = Vector3(0, 0, -0.05)
 			gun.rotation_degrees = Vector3(35, 0, 0)
@@ -268,12 +358,12 @@ static func weapon(element: String) -> Node3D:
 			var orb := add(gun, sphere(0.2), mat(col, 1.2, 0.2), Vector3(0, 0, -0.62))
 			loop_prop(orb, "scale", Vector3.ONE * 0.8, Vector3.ONE * 1.2, 0.7)
 			loop_prop(gun, "rotation_degrees:y", -18.0, 18.0, 1.6)
-			add(root, box(Vector3(0.6, 0.16, 0.5)), mat(Color("6b4a2a")), Vector3(0, 0.3, 0))
+			add(top, box(Vector3(0.6, 0.16, 0.5)), tex_mat("wood"), Vector3(0, 0.12, 0))
 		"air":  # a spinning wind turbine
-			add(root, cyl(0.06, 0.09, 0.75, 8), mat(Color("8c7a5c")), Vector3(0, 0.55, 0))
+			add(top, cyl(0.06, 0.09, 0.75, 8), tex_mat("wood"), Vector3(0, 0.45, 0))
 			var fan := Node3D.new()
 			fan.position = Vector3(0, 0.95, 0)
-			root.add_child(fan)
+			top.add_child(fan)
 			for i in 3:
 				var blade := Node3D.new()
 				blade.rotation_degrees = Vector3(0, i * 120, 0)
@@ -281,30 +371,30 @@ static func weapon(element: String) -> Node3D:
 				add(blade, box(Vector3(0.62, 0.05, 0.2)), mat(col, 0.8, 0.3), Vector3(0.34, 0, 0), Vector3(12, 0, 0))
 			add(fan, sphere(0.12), mat(Color("f6e9cf")), Vector3.ZERO)
 			spin(fan, 1.4)
-			var halo := add(root, torus(0.5, 0.56), mat(col, 1.0), Vector3(0, 0.95, 0))
+			var halo := add(top, torus(0.5, 0.56), mat(col, 1.0), Vector3(0, 0.95, 0))
 			loop_prop(halo, "scale", Vector3.ONE * 0.9, Vector3.ONE * 1.15, 0.9)
 		"shock":  # a hovering storm spear
 			var sp := Node3D.new()
 			sp.position = Vector3(0, 1.0, 0)
-			root.add_child(sp)
+			top.add_child(sp)
 			add(sp, cyl(0.045, 0.045, 1.5, 8), mat(Color("c79a4e"), 0.2, 0.3))
 			add(sp, cyl(0.0, 0.14, 0.5, 8), mat(col, 1.6, 0.2), Vector3(0, 1.0, 0))
 			for y in [-0.3, 0.2]:
 				add(sp, torus(0.08, 0.13), mat(col, 1.2), Vector3(0, y, 0), Vector3(90, 0, 0))
-			var ring := add(root, torus(0.42, 0.47), mat(col, 1.3), Vector3(0, 1.0, 0), Vector3(75, 0, 0))
+			var ring := add(top, torus(0.42, 0.47), mat(col, 1.3), Vector3(0, 1.0, 0), Vector3(75, 0, 0))
 			spin(ring, 2.2, Vector3(0, 0, 1))
 			var l := OmniLight3D.new()
 			l.light_color = col
 			l.omni_range = 3.0
 			l.position = Vector3(0, 1.2, 0)
-			root.add_child(l)
+			top.add_child(l)
 			flicker(l, 0.4, 1.6)
 			loop_prop(sp, "position:y", 0.9, 1.12, 1.1)
 			spin(sp, 5.0)
 		"fire":  # an iron brazier with real flames
-			add(root, cyl(0.08, 0.1, 0.5, 8), mat(Color("3a3a40")), Vector3(0, 0.45, 0))
-			add(root, cyl(0.42, 0.2, 0.28, 12), mat(Color("3a3a40"), 0.0, 0.5), Vector3(0, 0.82, 0))
-			add(root, torus(0.38, 0.44), mat(Color("c79a4e")), Vector3(0, 0.96, 0))
+			add(top, cyl(0.08, 0.1, 0.5, 8), mat(Color("3d4a5c")), Vector3(0, 0.45, 0))
+			add(top, cyl(0.42, 0.2, 0.28, 12), mat(Color("3d4a5c"), 0.0, 0.5), Vector3(0, 0.82, 0))
+			add(top, torus(0.38, 0.44), mat(Color("c79a4e")), Vector3(0, 0.96, 0))
 			var fl := CPUParticles3D.new()
 			fl.amount = 22
 			fl.lifetime = 0.8
@@ -321,14 +411,14 @@ static func weapon(element: String) -> Node3D:
 			fl.mesh = fm
 			fl.scale_amount_min = 0.5
 			fl.scale_amount_max = 1.1
-			root.add_child(fl)
-			var core := add(root, sphere(0.2), mat(Color("ffd070"), 2.2), Vector3(0, 1.05, 0))
+			top.add_child(fl)
+			var core := add(top, sphere(0.2), mat(Color("ffd070"), 2.2), Vector3(0, 1.05, 0))
 			loop_prop(core, "scale", Vector3(0.8, 0.9, 0.8), Vector3(1.2, 1.5, 1.2), 0.25)
 			var l2 := OmniLight3D.new()
 			l2.light_color = Color("ff8a2a")
 			l2.omni_range = 3.5
 			l2.position = Vector3(0, 1.4, 0)
-			root.add_child(l2)
+			top.add_child(l2)
 			flicker(l2, 0.6, 1.8)
 	return root
 
