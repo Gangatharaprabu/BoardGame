@@ -11,6 +11,24 @@ const ELEMENT_COLORS := {
 }
 
 
+## Shades of an element's splash on the board: darker and calmer than the bright element colour so it
+## reads against the light tiles. For damage splashes the shade tells how hard it hits (index = tier).
+const HAZARD_SHADES := {
+	"water": [Color("4f86b0"), Color("336a96"), Color("1d4a72")],
+	"fire": [Color("b8643f"), Color("93402a"), Color("6a2619")],
+	"shock": [Color("b59a30"), Color("8c7621"), Color("62510f")],
+	"air": [Color("7ea3b6"), Color("5b8499"), Color("3d6578")],
+}
+const WEAKEN_COLOR := Color("6a3f8f")
+
+
+static func hazard_color(element: String, kind: String, tier: int) -> Color:
+	if kind == "weaken":
+		return WEAKEN_COLOR
+	var shades: Array = HAZARD_SHADES.get(element, HAZARD_SHADES.water)
+	return shades[clampi(tier, 0, shades.size() - 1)]
+
+
 # ------------------------------------------------------------------ small helpers
 
 ## Every material colour goes through this, so the whole world can be made calmer in one place.
@@ -292,7 +310,7 @@ static func enemy(element: String) -> Dictionary:
 	var rig := Node3D.new()
 	root.add_child(rig)
 	var col: Color = ELEMENT_COLORS[element]
-	var body_mat := mat(col.darkened(0.15), 0.7, 0.4)
+	var body_mat := mat(col.darkened(0.42), 0.7, 0.4)
 	var body := add(rig, sphere(0.95), body_mat, Vector3(0, 1.05, 0))
 	body.scale = Vector3(1.0, 1.05, 0.95)
 	var horn_mat := mat(col.lightened(0.55), 0.35, 0.3)

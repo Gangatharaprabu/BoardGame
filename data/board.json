@@ -3,7 +3,6 @@
   "goldPerStepTile": 10,
   "startGold": 60,
   "miniGamePlaceholderReward": 25,
-  "maxSlow": 3,
   "dice": {
     "count": 1,
     "faces": 6
@@ -21,5 +20,10 @@
   "startScrolls": 2,
   "scrollChance": 0.3,
   "gearScrollCost": 1,
-  "sundustPerKill": 5
+  "sundustPerKill": 5,
+  "hazardTierMultipliers": [
+    0.7,
+    1.0,
+    1.5
+  ]
 }

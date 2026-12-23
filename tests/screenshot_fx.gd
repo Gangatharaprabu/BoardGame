@@ -21,7 +21,13 @@ func _init() -> void:
 			e.life = 9999
 			e.max_life = 9999
 		if item.begins_with("hazard:"):
-			eng.state.hazards[3] = {"kind": "damage", "element": item.substr(7), "damage": 20}
+			var parts: PackedStringArray = item.substr(7).split(":")  # element[:tier|weaken]
+			var wk: bool = parts.size() > 1 and parts[1] == "weaken"
+			eng.state.hazards[3] = {"kind": "weaken" if wk else "damage", "element": parts[0], "damage": 20, "weaken": 0.5,
+				"tier": int(parts[1]) if parts.size() > 1 and not wk else 0, "remaining": 3}
+			for h in [1, 2]:
+				eng.state.hazards[h + 6] = {"kind": "damage", "element": parts[0], "damage": 20, "tier": h, "remaining": 3}
+			eng.state.hazards[9] = {"kind": "weaken", "element": parts[0], "damage": 0, "weaken": 0.5, "tier": 0, "remaining": 3}
 			eng.state.hero.pos = 0
 			main.refresh()
 		else:

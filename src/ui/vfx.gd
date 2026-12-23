@@ -11,6 +11,8 @@ const COLORS := {
 }
 
 var host: Node3D
+## When true, effects use normal (not additive) blending so dark colours stay dark and show up on bright tiles.
+var dark := false
 
 
 func _init(h: Node3D) -> void:
@@ -31,7 +33,7 @@ func glow(color: Color, alpha := 1.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(color.r, color.g, color.b, alpha)
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX if dark else BaseMaterial3D.BLEND_MODE_ADD
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.disable_receive_shadows = true
@@ -114,9 +116,14 @@ func burst(pos: Vector3, element: String, scale := 1.0) -> void:
 
 
 ## A soft, always-on effect that sits on a hazard tile.
-func ambient(element: String) -> CPUParticles3D:
-	var c := color_of(element)
-	var p := particles(c, 10, 1.1, 0.07, false)
+## `tint` (alpha > 0) overrides the element colour; `lift` raises the emitter so it sits above a splat on the tile.
+func ambient(element: String, tint := Color(0, 0, 0, 0), lift := 0.0) -> CPUParticles3D:
+	var c := tint if tint.a > 0.0 else color_of(element)
+	var was := dark
+	dark = tint.a > 0.0
+	var p := particles(c.lightened(0.35) if dark else c, 18 if dark else 10, 1.1, 0.11 if dark else 0.07, false)
+	dark = was
+	p.position = Vector3(0, lift, 0)
 	p.direction = Vector3.UP
 	p.spread = 20.0
 	p.initial_velocity_min = 0.4
@@ -240,8 +247,10 @@ func camera_shake(cam: Camera3D, strength := 0.25, seconds := 0.3) -> void:
 
 ## Fire a glowing ball on an arc with a particle trail. Calls `done` when it lands.
 ## Returns immediately so several can fly at once.
-func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: float, arc: float, done: Callable) -> void:
-	var c := color_of(element)
+func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: float, arc: float, done: Callable, tint := Color(0, 0, 0, 0)) -> void:
+	var c := tint if tint.a > 0.0 else color_of(element)
+	var was := dark
+	dark = tint.a > 0.0
 	var ball := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = size
@@ -249,7 +258,7 @@ func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: f
 	s.radial_segments = 10
 	s.rings = 5
 	ball.mesh = s
-	ball.material_override = glow(c.lightened(0.35), 1.0)
+	ball.material_override = glow(c if dark else c.lightened(0.35), 1.0)
 	ball.position = from
 	host.add_child(ball)
 
@@ -262,6 +271,7 @@ func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: f
 	trail.gravity = Vector3.ZERO
 	trail.emitting = true
 	ball.add_child(trail)
+	dark = was
 
 	var tw := host.create_tween()
 	tw.tween_method(func(t: float):

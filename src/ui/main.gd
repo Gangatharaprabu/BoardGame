@@ -43,6 +43,7 @@ var enemy_ghost: ProgressBar
 var hero_status: Control
 var enemy_status: Control
 var unlock_hint: Node3D
+var weak_tag: Label3D
 var last_fire := {"element": "", "double": false, "weapon": ""}
 
 var gold_label: Label
@@ -1286,7 +1287,8 @@ func refresh() -> void:
 			b.text = "%s\n%s  Lv%d  MAX" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level]
 		else:
 			b.text = "%s\n%s  Lv%d\n%dg + %d scroll" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level, engine.gear_upgrade_cost(slot), int(data.board.gearScrollCost)]
-	hero_info.text = "Life %d / %d%s" % [s.hero.life, engine.max_life(), "   (slowed -%d)" % s.hero.slow if s.hero.slow > 0 else ""]
+	hero_info.text = "Life %d / %d%s" % [s.hero.life, engine.max_life(), "   (weakened: next weapon hit -%d%%)" % int(round((1.0 - s.hero.weak) * 100.0)) if s.hero.weak > 0.0 else ""]
+	_update_weak_tag()
 
 	for i in enemy_nodes.size():
 		enemy_nodes[i].node.visible = s.enemies[i].life > 0
@@ -1297,7 +1299,7 @@ func refresh() -> void:
 			hazard_nodes.erase(t)
 	for t in s.hazards:
 		if not hazard_nodes.has(t):
-			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind)
+			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind, false, int(s.hazards[t].get("tier", 0)))
 	_sync_scroll(false)
 
 	var locked: bool = busy or s.status != "playing"
@@ -1362,6 +1364,16 @@ func _update_unlock_hint() -> void:
 		(unlock_hint.get_child(1) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
 
 
+## A purple tag over the hero while a weakening splash is in effect for the next roll.
+func _update_weak_tag() -> void:
+	if weak_tag == null:
+		weak_tag = _label3d("WEAKENED", 30)
+		weak_tag.modulate = Color("d2b3ff")
+		weak_tag.position = Vector3(0, 2.7, 0)
+		hero.add_child(weak_tag)
+	weak_tag.visible = engine.state.hero.weak > 0.0
+
+
 func _update_bars() -> void:
 	var s := engine.state
 	hero_bar.max_value = engine.max_life()
@@ -1398,14 +1410,14 @@ func _sync_scroll(pop: bool) -> void:
 			create_tween().tween_property(scroll_node, "scale", Vector3.ONE, 0.4 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-func _add_hazard_node(tile: int, element: String, kind: String, pop := false) -> void:
+func _add_hazard_node(tile: int, element: String, kind: String, pop := false, tier := 0) -> void:
 	_remove_hazard(tile)
 	var node := Node3D.new()
 	# an irregular splat on the tile, like a blob that landed and splashed: a dark layer under a lighter one
 	var tex: Texture2D = load("res://assets/ui/splat.png")
 	var m := MeshInstance3D.new()
 	var edge := MeshInstance3D.new()
-	var base_col: Color = ELEMENT_COLORS[element]
+	var base_col: Color = Models.hazard_color(element, kind, tier)
 	var spin := randf() * TAU
 	for layer in 2:
 		var q := QuadMesh.new()
@@ -1413,20 +1425,21 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false) ->
 		q.orientation = PlaneMesh.FACE_Y
 		var sm := StandardMaterial3D.new()
 		sm.albedo_texture = tex
-		sm.albedo_color = base_col.darkened(0.2) if layer == 0 else base_col.lightened(0.25)
+		sm.albedo_color = base_col.darkened(0.12) if layer == 0 else base_col.lightened(0.12)
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.roughness = 0.3
 		sm.emission_enabled = true
 		sm.emission = base_col
-		sm.emission_energy_multiplier = 0.25 if layer == 0 else 0.5
+		sm.emission_energy_multiplier = 0.1 if layer == 0 else 0.2
 		var mi := m if layer == 0 else edge
 		mi.mesh = q
 		mi.material_override = sm
 		mi.rotation.y = spin + (0.0 if layer == 0 else 1.9)
 		mi.position.y = 0.0 if layer == 0 else 0.015
 		node.add_child(mi)
-	node.add_child(vfx.ambient(element))
-	var l := _label3d("SLOW" if kind == "slow" else "DMG", 26)
+	# the sparkle sits above the splat, in a lighter shade of it, so the splat does not hide it
+	node.add_child(vfx.ambient(element, base_col, 0.45))
+	var l := _label3d("WEAKEN" if kind == "weaken" else "DMG", 26)
 	l.position = Vector3(0, 1.0, 0)
 	node.add_child(l)
 	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
@@ -1553,11 +1566,10 @@ func _play(events: Array) -> void:
 	for e in events:
 		match e.type:
 			"roll":
-				var extra := "  (slowed -%d)" % e.slow if e.slow > 0 else ""
-				_say("Rolled %d%s, moving %d." % [e.value, extra, e.move])
+				_say("Rolled %d, moving %d." % [e.value, e.move])
 				await _roll_dice(e.value)
-				if e.slow > 0:
-					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "SLOWED -%d" % e.slow, Color("9fe8ff"), 44)
+				if e.weakened:
+					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "WEAKENED: weapons hit softer", Color("c9a6ff"), 34)
 				await _wait(0.35)
 			"step":
 				var target := tile_pos(e.tile)
@@ -1611,16 +1623,17 @@ func _play_enemy_attack(e: Dictionary) -> void:
 		return
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var enemy: Dictionary = engine.state.enemies[e.enemy]
-	var col := vfx.color_of(enemy.element)
+	var col := Models.hazard_color(enemy.element, "damage", 1)
 	_say("%s attacks the board!" % enemy.name)
 
 	# wind-up: the enemy swells, glows and gathers energy
 	var base: Vector3 = en.node.position
 	vfx.pulse(en.node, 1.4, 0.4)
 	vfx.hit_flash(en.mesh, 5.0)
-	vfx.ring(base + Vector3(0, 0.1, 0), col, 2.4, 0.5)
+	vfx.dark = true
+	vfx.ring(base + Vector3(0, 0.1, 0), col, 2.4, 0.5, 0.2)
+	vfx.dark = false
 	vfx.burst(base + Vector3(0, 1.2, 0), enemy.element, 0.9)
-	vfx.flash(base + Vector3(0, 1.5, 0), col, 3.0, 0.4)
 	await _wait(0.4)
 
 	# throw one glowing ball per hazard, in a high arc
@@ -1628,9 +1641,10 @@ func _play_enemy_attack(e: Dictionary) -> void:
 	var pending := {"n": e.hazards.size()}
 	for h in e.hazards:
 		var landing := tile_pos(h.tile) + Vector3(0, 0.2, 0)
-		vfx.launch(from, landing, enemy.element, 0.3, 0.6, 3.4, func():
+		var shade := Models.hazard_color(h.element, h.kind, int(h.get("tier", 0)))
+		vfx.launch(from, landing, enemy.element, 0.34, 0.6, 3.4, func():
 			_hazard_impact(h)
-			pending.n -= 1)
+			pending.n -= 1, shade)
 		await _wait(0.15)
 	var guard := 0
 	while pending.n > 0 and guard < 900:
@@ -1639,36 +1653,88 @@ func _play_enemy_attack(e: Dictionary) -> void:
 
 
 func _hazard_impact(h: Dictionary) -> void:
-	var col := vfx.color_of(h.element)
+	var col := Models.hazard_color(h.element, h.kind, int(h.get("tier", 0)))
 	var pos := tile_pos(h.tile) + Vector3(0, 0.2, 0)
-	vfx.burst(pos, h.element, 1.0)
-	vfx.ring(pos, col, 1.3, 0.5)
-	vfx.flash(pos + Vector3(0, 0.8, 0), col, 2.5, 0.3)
-	_add_hazard_node(h.tile, h.element, h.kind, true)
+	vfx.dark = true
+	vfx.ring(pos + Vector3(0, 0.1, 0), col, 1.5, 0.5, 0.22)
+	vfx.ring(pos + Vector3(0, 0.1, 0), col.lightened(0.3), 0.9, 0.4, 0.3)
+	var p := vfx.particles(col.lightened(0.2), 22, 0.7, 0.12, true)  # a splash of droplets
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 4.0
+	p.gravity = Vector3(0, -9.0, 0)
+	p.position = pos
+	add_child(p)
+	p.emitting = true
+	vfx._free_later(p, 1.0)
+	vfx.dark = false
+	_add_hazard_node(h.tile, h.element, h.kind, true, int(h.get("tier", 0)))
 
 
 # --- the hero lands on a hazard tile (crossing one does nothing)
 
 func _play_hazard_hit(e: Dictionary) -> void:
-	var col := vfx.color_of(e.element)
+	var tier: int = int(e.get("tier", 0))
+	var col := Models.hazard_color(e.element, e.kind, tier)
 	var pos: Vector3 = hero_chest()
 	_remove_hazard(e.tile)
-	vfx.burst(pos, e.element, 1.5)
-	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col, 1.8, 0.5)
-	vfx.flash(pos, col, 4.0, 0.35)
-	vfx.hit_flash(hero_body, 5.0)
+	# darker, solid-blended effects so they show up on the light tiles; stronger tiers get bigger effects
+	vfx.dark = true
+	var k := 1.0 + 0.35 * tier
+	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col, 2.2 * k, 0.55, 0.22)
+	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col.lightened(0.3), 1.4 * k, 0.45, 0.3)
+	vfx.beam(tile_pos(e.tile), col, 3.0 * k, 0.6)
+	var burst := vfx.particles(col.lightened(0.25), int(36 * k), 0.8, 0.14, true)
+	burst.direction = Vector3.UP
+	burst.spread = 80.0
+	burst.initial_velocity_min = 2.5
+	burst.initial_velocity_max = 5.5 * k
+	burst.gravity = Vector3(0, -8.0, 0)
+	burst.position = pos
+	add_child(burst)
+	burst.emitting = true
+	vfx._free_later(burst, 1.2)
 	if e.kind == "damage":
-		wfx.hero_hurt(hero, e.element)
+		wfx.hero_hurt(hero, e.element, col)
+	vfx.dark = false
+	vfx.hit_flash(hero_body, 3.0)
 	if e.kind == "damage":
 		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
-		_say("Landed on a %s hazard! -%d life." % [e.element, e.amount])
+		_say("Landed on a %s splash! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
-		vfx.camera_shake(cam, 0.3, 0.3)
+		vfx.camera_shake(cam, 0.25 + 0.1 * tier, 0.3)
 	else:
-		_say("Landed on a %s hazard: slowed!" % e.element)
-		vfx.float_text(pos + Vector3(0, 1.0, 0), "SLOWED", col, 52)
-		vfx.ring(pos, col, 1.2, 0.9)
+		_say("Landed on a weakening splash: your next weapon hit is %d%% weaker." % int(round((1.0 - e.factor) * 100.0)))
+		vfx.float_text(pos + Vector3(0, 1.0, 0), "WEAKENED", Color("c9a6ff"), 52)
+		vfx.float_text(pos + Vector3(0, 1.9, 0), "next weapon hit -%d%%" % int(round((1.0 - e.factor) * 100.0)), Color("e3d3ff"), 30)
+		_weak_swirl()
+		hero_tag_pop()
 	await _wait(0.85)
+
+
+## Purple wisps that spiral up around the hero when they are weakened.
+func _weak_swirl() -> void:
+	vfx.dark = true
+	for i in 3:
+		vfx.ring(hero.position + Vector3(0, 0.2 + 0.5 * i, 0), Models.WEAKEN_COLOR.lightened(0.2), 1.3 - 0.15 * i, 0.7, 0.1)
+	var p := vfx.particles(Models.WEAKEN_COLOR.lightened(0.3), 24, 1.0, 0.1, true)
+	p.direction = Vector3.UP
+	p.spread = 20.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.5
+	p.gravity = Vector3.ZERO
+	p.position = hero.position + Vector3(0, 0.3, 0)
+	add_child(p)
+	p.emitting = true
+	vfx._free_later(p, 1.3)
+	vfx.dark = false
+	vfx.hit_flash(hero_body, 2.0)
+
+
+func hero_tag_pop() -> void:
+	_update_weak_tag()
+	vfx.pulse(weak_tag, 1.3, 0.3)
 
 
 # --- the hero lands on an unlocked weapon tile and the weapon attacks
@@ -1694,6 +1760,8 @@ func _play_fire(e: Dictionary) -> void:
 	vfx.ring(ppos, col, 1.3, 0.4)
 	vfx.burst(ppos, e.element, 0.8)
 	_say("%s fires!" % engine.weapon_def(e.weapon).name)
+	if e.weakened:
+		vfx.float_text(ppos + Vector3(0, 1.6, 0), "WEAKENED", Color("c9a6ff"), 40)
 	if e.double:
 		var col2 := vfx.color_of(e.prev_element)
 		_flash_banner("DOUBLE!\n" + e.combo, col)

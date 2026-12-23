@@ -128,11 +128,12 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"scrolls": int(carry.get("scrolls", data.board.startScrolls)),
 		"sundust": int(carry.get("sundust", 0)),
 		"scroll_tile": -1,
-		"hero": {"pos": 0, "life": 0, "slow": 0, "gear": gear},
+		"hero": {"pos": 0, "life": 0, "weak": 0.0, "gear": gear},
 		"pads": pads,
 		"enemies": enemies,
 		"hazards": {},
 		"last_weapon_element": "",
+		"weak_now": 0.0,
 	}
 	state.hero.life = max_life()
 
@@ -274,11 +275,12 @@ func roll(forced: int = 0) -> Array:
 		r = 0
 		for i in int(data.board.dice.count):
 			r += rng.randi_range(1, int(data.board.dice.faces))
-	var slow: int = hero.slow
-	hero.slow = 0
-	var move := maxi(1, r - slow)
+	# A weakening splash only lasts for the next roll: weapons that fire during it deal less damage.
+	state.weak_now = float(hero.weak)
+	hero.weak = 0.0
+	var move := r
 	state.rolls_used += 1
-	ev.append({"type": "roll", "value": r, "slow": slow, "move": move})
+	ev.append({"type": "roll", "value": r, "move": move, "weakened": state.weak_now > 0.0})
 
 	# Move one tile at a time. Gold is paid on every step tile crossed or landed on.
 	# Hazards do NOT trigger while crossing: only when the hero lands on the tile (see _land).
@@ -366,11 +368,14 @@ func _fire(tile: int, ev: Array) -> void:
 		combo = _combo_for(prev, element)
 
 	var base := weapon_damage(tile) + gear_attack_bonus(element)
+	var weakened: bool = state.get("weak_now", 0.0) > 0.0
+	if weakened:
+		base *= float(state.weak_now)
 	var alive := _alive_enemies()
 	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
 
 	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element,
-		"double": double, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
+		"double": double, "weakened": weakened, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
 
 	for t in targets:
 		var mult := matchup(element, t.element)
@@ -423,10 +428,14 @@ func _enemy_phase(ev: Array) -> void:
 			var tile: int = free[rng.randi_range(0, free.size() - 1)]
 			var kinds: Array = atk.kinds
 			var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
-			state.hazards[tile] = {"element": e.element, "kind": kind,
-				"damage": int(atk.damage), "slow": int(atk.slow),
+			# damage splashes come in three strengths: the darker the shade, the harder it hits
+			var mults: Array = data.board.hazardTierMultipliers
+			var tier := rng.randi_range(0, mults.size() - 1) if kind == "damage" else 0
+			state.hazards[tile] = {"element": e.element, "kind": kind, "tier": tier,
+				"damage": int(round(float(atk.damage) * float(mults[tier]))),
+				"weaken": float(atk.get("weakenFactor", 0.5)),
 				"remaining": int(atk.durationRolls)}
-			placed.append({"tile": tile, "kind": kind, "element": e.element})
+			placed.append({"tile": tile, "kind": kind, "element": e.element, "tier": tier})
 		ev.append({"type": "enemy_attack", "enemy": i, "hazards": placed})
 
 
@@ -437,11 +446,11 @@ func _trigger_hazard(tile: int, ev: Array) -> void:
 		var dmg := maxi(1, int(round(float(h.damage) - gear_resist(h.element))))
 		state.hero.life = maxi(0, state.hero.life - dmg)
 		ev.append({"type": "hazard_hit", "tile": tile, "kind": "damage", "element": h.element,
-			"amount": dmg, "life": state.hero.life})
+			"tier": int(h.get("tier", 0)), "amount": dmg, "life": state.hero.life})
 	else:
-		state.hero.slow = mini(int(data.board.maxSlow), state.hero.slow + int(h.slow))
-		ev.append({"type": "hazard_hit", "tile": tile, "kind": "slow", "element": h.element,
-			"amount": int(h.slow), "life": state.hero.life})
+		state.hero.weak = float(h.weaken)
+		ev.append({"type": "hazard_hit", "tile": tile, "kind": "weaken", "element": h.element,
+			"tier": 0, "amount": 0, "factor": float(h.weaken), "life": state.hero.life})
 
 
 func _lose(reason: String, ev: Array) -> void:

@@ -47,8 +47,8 @@
           "damage"
         ],
         "damage": 16,
-        "slow": 0,
-        "durationRolls": 4
+        "durationRolls": 4,
+        "weakenFactor": 0.5
       }
     },
     {
@@ -59,12 +59,12 @@
       "attack": {
         "tilesPerRoll": 2,
         "kinds": [
-          "slow",
+          "weaken",
           "damage"
         ],
         "damage": 12,
-        "slow": 2,
-        "durationRolls": 4
+        "durationRolls": 4,
+        "weakenFactor": 0.5
       }
     },
     {
@@ -76,11 +76,11 @@
         "tilesPerRoll": 2,
         "kinds": [
           "damage",
-          "slow"
+          "weaken"
         ],
         "damage": 14,
-        "slow": 2,
-        "durationRolls": 4
+        "durationRolls": 4,
+        "weakenFactor": 0.5
       }
     }
   ]

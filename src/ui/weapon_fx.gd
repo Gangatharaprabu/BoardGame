@@ -336,8 +336,8 @@ func weapon_anim(node: Node3D, weapon: String) -> void:
 
 # ------------------------------------------------------------------ the hero lands on a hazard
 
-func hero_hurt(hero: Node3D, element: String) -> void:
-	var c := _col(element)
+func hero_hurt(hero: Node3D, element: String, tint := Color(0, 0, 0, 0)) -> void:
+	var c := tint if tint.a > 0.0 else _col(element)
 	var chest := hero.position + Vector3(0, 0.9, 0)
 	var home_y := hero.position.y
 	var home_rot := hero.rotation.y

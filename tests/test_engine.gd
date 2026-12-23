@@ -155,32 +155,51 @@ func test_double_activation() -> void:
 
 func test_hazards() -> void:
 	var e := fresh()
-	e.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "slow": 0, "remaining": 3}
+	e.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "remaining": 3}
 	var life_before: int = e.state.hero.life
 	e.roll(3)  # crosses tile 2 and lands on 3
 	check(e.state.hero.life == life_before, "crossing a hazard tile does not hurt")
 	check(e.state.hazards.has(2), "a crossed hazard stays on the board")
 
 	var e2 := fresh()
-	e2.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "slow": 0, "remaining": 3}
+	e2.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "remaining": 3}
 	var life2: int = e2.state.hero.life
 	var resist := e2.gear_resist("fire")
 	e2.roll(2)  # lands on tile 2
 	check(life2 - e2.state.hero.life == int(round(20.0 - resist)), "landing on a damage hazard hurts, reduced by matching-element defence")
 	check(not e2.state.hazards.has(2), "hazard is consumed when triggered")
 
-	var f := fresh()
-	f.state.hazards[1] = {"element": "water", "kind": "slow", "damage": 0, "slow": 2, "remaining": 3}
+	var f := GameEngine.new(GameEngine.load_data())
+	f.new_game("level_01", 1)
+	_no_enemy_attacks(f)
+	f.state.gold = 500
+	f.state.hero.pos = 0
+	f.unlock_pad(4, true)
+	var clean_enemy: Dictionary = f.state.enemies[0]
+	var full_dmg := int(round((f.weapon_damage(4) + f.gear_attack_bonus(f.weapon_def(f.state.pads[4].weapon).element)) * f.matchup(f.weapon_def(f.state.pads[4].weapon).element, clean_enemy.element)))
+	f.state.hazards[1] = {"element": "water", "kind": "weaken", "tier": 0, "damage": 0, "weaken": 0.5, "remaining": 3}
 	f.roll(1)
-	check(f.state.hero.slow == 2, "landing on a slow hazard slows the next roll")
-	var ev := f.roll(5)
-	check(ev[0].move == 3, "slowed movement is roll minus slow")
-	check(f.state.hero.slow == 0, "slow wears off")
+	check(is_equal_approx(f.state.hero.weak, 0.5), "landing on a weakening splash weakens the next roll")
+	var life_before_fire: int = clean_enemy.life
+	f.state.hero.pos = 0
+	var ev := f.roll(4)  # lands on the unlocked weapon tile
+	var fired := ev.filter(func(x): return x.type == "weapon_fire")
+	check(fired.size() == 1 and fired[0].weakened, "weapon fire is flagged as weakened")
+	check(life_before_fire - clean_enemy.life < full_dmg, "weakened weapon deals less damage")
+	check(f.state.hero.weak == 0.0, "weakness wears off after one roll")
+	f.state.hero.pos = 0
+	var ev2 := f.roll(4)
+	check(not ev2.filter(func(x): return x.type == "weapon_fire")[0].weakened, "next roll is back to normal")
 
 	var h := fresh()
-	h.state.hazards[1] = {"element": "water", "kind": "slow", "damage": 0, "slow": 2, "remaining": 3}
+	h.state.hazards[1] = {"element": "water", "kind": "weaken", "tier": 0, "damage": 0, "weaken": 0.5, "remaining": 3}
 	h.roll(3)
-	check(h.state.hero.slow == 0, "crossing a slow hazard does not slow")
+	check(h.state.hero.weak == 0.0, "crossing a weakening splash does nothing")
+
+	# damage splashes come in tiers: stronger tiers hit harder
+	var t0 := GameEngine.new(GameEngine.load_data())
+	var mults: Array = t0.data.board.hazardTierMultipliers
+	check(mults.size() == 3 and mults[0] < mults[1] and mults[1] < mults[2], "three damage tiers, increasing")
 
 	var g := fresh()
 	g.roll(1)
@@ -253,7 +272,7 @@ func test_win_and_lose() -> void:
 
 	var f := fresh()
 	f.state.hero.life = 1
-	f.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 50, "slow": 0, "remaining": 3}
+	f.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 50, "remaining": 3}
 	f.roll(2)
 	check(f.state.status == "lost", "hero life 0 loses")
 
