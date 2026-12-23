@@ -189,10 +189,10 @@ func _build_island() -> void:
 	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(Color("85705a")), Vector3(0, -1.2, 0))
 	earth.name = "earth"
 	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(Color("5d5448")), Vector3(0, -2.0, 0))
-	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("3d9a5e")), Vector3(0, -0.45, 0))
+	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("1f7a4a")), Vector3(0, -0.45, 0))
 	# the sand road under the ring, and a lawn inside it
 	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("dcc08a")), Vector3(0, -0.13, 0))
-	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("52b06c")), Vector3(0, -0.12, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("1f7a4a")), Vector3(0, -0.12, 0))
 	# the central sand is a patchy, irregular area made of overlapping blobs, not a perfect circle
 	var arena := Node3D.new()
 	arena.name = "arena"
@@ -202,7 +202,7 @@ func _build_island() -> void:
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
-		var col := Color("c88f4a")
+		var col := Color("b8a592")
 		if kind == "start":
 			col = Color("2fb37a")
 		elif kind == "mini_game":
