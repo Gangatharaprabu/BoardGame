@@ -526,15 +526,9 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 62)
+	var ic := UiKit.Icon.new(icon, 70)  # icon only, no label (the text argument is kept for readability)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
-	var l := Label.new()
-	l.text = text
-	UiKit.outline_label(l, 20)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(l)
 	b.add_child(v)
 	return b
 
@@ -663,8 +657,8 @@ func _build_ui() -> void:
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_left = 8
 	row.offset_right = -8
-	row.offset_top = -102
-	row.offset_bottom = -20
+	row.offset_top = -94
+	row.offset_bottom = -6
 	row.add_theme_constant_override("separation", 0)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
