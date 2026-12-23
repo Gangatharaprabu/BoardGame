@@ -157,7 +157,7 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("5fb8d8")
+	e.background_color = Models.soft(Color("5fb8d8"))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("fff1d6")
 	e.ambient_light_energy = 0.3

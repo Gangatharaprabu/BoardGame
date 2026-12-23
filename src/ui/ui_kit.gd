@@ -71,13 +71,13 @@ static func _plate_texture(top: Color, bottom: Color, edge: Color, trim: Color, 
 			var n := Vector2(_rrect_sdf(px + 1, py, radius) - _rrect_sdf(px - 1, py, radius), _rrect_sdf(px, py + 1, radius) - _rrect_sdf(px, py - 1, radius))
 			n = n.normalized() if n.length() > 0.001 else Vector2.ZERO
 			var facing := n.dot(light)
-			var col := top.lerp(bottom, clampf(py / PLATE_SIZE, 0.0, 1.0))
+			var col := Models.soft(top.lerp(bottom, clampf(py / PLATE_SIZE, 0.0, 1.0)), 0.8)
 			if grain > 0.0:
 				col = col.lightened(noise.get_noise_2d(px, py) * grain)
 			if depth < 3.0:
-				col = edge
+				col = Models.soft(edge, 0.8)
 			elif depth < 5.5:
-				col = trim.lightened(0.15 * maxf(facing, 0.0)).darkened(0.25 * maxf(-facing, 0.0))
+				col = Models.soft(trim, 0.85).lightened(0.15 * maxf(facing, 0.0)).darkened(0.25 * maxf(-facing, 0.0))
 			elif depth < 11.0:
 				var k := 1.0 - (depth - 5.5) / 5.5
 				col = col.lightened(0.28 * k * maxf(facing, 0.0)).darkened(0.34 * k * maxf(-facing, 0.0))

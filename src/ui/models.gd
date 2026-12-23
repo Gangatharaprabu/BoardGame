@@ -13,21 +13,32 @@ const ELEMENT_COLORS := {
 
 # ------------------------------------------------------------------ small helpers
 
+## Every material colour goes through this, so the whole world can be made calmer in one place.
+const SATURATION := 0.72
+
+
+static func soft(c: Color, k := SATURATION) -> Color:
+	var o := c
+	o.s *= k
+	return o
+
+
+
 static func mat(c: Color, glow := 0.0, rough := 0.75) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = c
+	m.albedo_color = soft(c)
 	m.roughness = rough
 	m.metallic_specular = 0.15
 	if glow > 0.0:
 		m.emission_enabled = true
-		m.emission = c
+		m.emission = soft(c)
 		m.emission_energy_multiplier = glow
 	return m
 
 
 static func unshaded(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.albedo_color = c
+	m.albedo_color = soft(c)
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
