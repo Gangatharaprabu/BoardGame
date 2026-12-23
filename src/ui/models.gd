@@ -600,10 +600,12 @@ static func tree(size := 1.0) -> Node3D:
 
 static func pillar(height := 1.8) -> Node3D:
 	var root := Node3D.new()
-	var stone := mat(Color("cdb88f"))
-	add(root, box(Vector3(0.9, 0.25, 0.9)), mat(Color("b5a07a")), Vector3(0, 0.12, 0))
-	add(root, cyl(0.3, 0.34, height, 10), stone, Vector3(0, 0.25 + height / 2.0, 0))
-	add(root, box(Vector3(0.8, 0.2, 0.8)), mat(Color("b5a07a")), Vector3(0, 0.35 + height, 0))
+	# wooden posts: a dark brown plinth and cap around a lighter grained trunk
+	var dark := mat(Color("6b4426"), 0.0, 0.7)
+	var trunk := tex_mat("wood", Vector2(1.0, maxf(1.0, height)), Color("c79a6a"))
+	add(root, box(Vector3(0.9, 0.25, 0.9)), dark, Vector3(0, 0.12, 0))
+	add(root, cyl(0.3, 0.34, height, 12), trunk, Vector3(0, 0.25 + height / 2.0, 0))
+	add(root, box(Vector3(0.8, 0.2, 0.8)), dark, Vector3(0, 0.35 + height, 0))
 	return root
 
 

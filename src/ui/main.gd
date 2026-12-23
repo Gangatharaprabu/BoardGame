@@ -44,6 +44,19 @@ var hero_status: Control
 var enemy_status: Control
 var unlock_hint: Node3D
 var weak_tag: Label3D
+var hint_tile := -1
+var hint_tween: Tween
+# camera pan and zoom
+const ZOOM_MAX := 1.25
+const PAN_LIMIT := 4.5
+var zoom := 1.0
+var pan := 0.0                 # sideways offset in world units along the screen's horizontal axis
+var pan_drag := false
+var pan_moved := 0.0
+var pending_pad := -1
+var touches := {}
+var pinch_start := 0.0
+var pinch_zoom := 1.0
 var last_fire := {"element": "", "double": false, "weapon": ""}
 
 var gold_label: Label
@@ -586,10 +599,10 @@ func _fit_camera() -> void:
 	cam.v_offset = -BOARD_LIFT  # negative moves the board up the screen
 	if vs.x / vs.y > phone_ratio:
 		cam.keep_aspect = Camera3D.KEEP_HEIGHT
-		cam.size = VIEW_WIDTH / phone_ratio
+		cam.size = VIEW_WIDTH / phone_ratio / zoom
 	else:
 		cam.keep_aspect = Camera3D.KEEP_WIDTH
-		cam.size = VIEW_WIDTH
+		cam.size = VIEW_WIDTH / zoom
 
 
 func _process(delta: float) -> void:
@@ -604,6 +617,10 @@ func _process(delta: float) -> void:
 	if d.length() > ENEMY_LEASH:
 		f = enemy_c + d.normalized() * ENEMY_LEASH
 	f.y = 0.0
+	# the player's sideways pan is added on top, along the camera's horizontal axis
+	var right := cam.global_transform.basis.x
+	right.y = 0.0
+	f += right.normalized() * pan
 	rig.position = rig.position.lerp(f, 1.0 - exp(-3.5 * delta * minf(anim_speed, 8.0)))
 
 
@@ -1185,7 +1202,8 @@ func _start_level(index: int, carry_in: Dictionary) -> void:
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
 	banner.text = ""
-	log_label.text = "Tap a weapon pad beside the board to unlock it, then roll."
+	log_label.text = "Land on a weapon tile, then tap its pad to unlock it."
+	log_label.visible = false
 	for n in hazard_nodes.values():
 		n.queue_free()
 	hazard_nodes.clear()
@@ -1332,13 +1350,6 @@ func _tint_button(b: Button, color: Color) -> void:
 func _update_unlock_hint() -> void:
 	if unlock_hint == null:
 		unlock_hint = Node3D.new()
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.95
-		tm.outer_radius = 1.08
-		ring.mesh = tm
-		ring.material_override = vfx.glow(Color("ffd23f"), 0.9)
-		unlock_hint.add_child(ring)
 		var l := Label3D.new()
 		l.text = "TAP TO UNLOCK"
 		l.font_size = 40
@@ -1350,18 +1361,29 @@ func _update_unlock_hint() -> void:
 		l.position = Vector3(0, 2.3, 0)
 		unlock_hint.add_child(l)
 		add_child(unlock_hint)
-		var tw := create_tween().set_loops()
-		tw.tween_property(ring, "scale", Vector3(1.12, 1.0, 1.12), 0.5)
-		tw.tween_property(ring, "scale", Vector3(0.94, 1.0, 0.94), 0.5)
 		unlock_hint.visible = false
 	var here: int = engine.state.hero.pos
 	var show: bool = engine.state.status == "playing" and engine.state.pads.has(here) and not engine.state.pads[here].unlocked \
 		and pads.has(here) and not busy
 	unlock_hint.visible = show
+	# the white corner brackets around the coin and price pulse while the hero stands on the pad
+	var want: int = here if show else -1
+	if want != hint_tile:
+		if hint_tween != null:
+			hint_tween.kill()
+			hint_tween = null
+		if hint_tile >= 0 and pads.has(hint_tile):
+			pads[hint_tile].brackets.scale = Vector3.ONE
+		hint_tile = want
+		if want >= 0:
+			var br: Node3D = pads[want].brackets
+			hint_tween = create_tween().set_loops()
+			hint_tween.tween_property(br, "scale", Vector3(1.22, 1.0, 1.22), 0.45).set_trans(Tween.TRANS_SINE)
+			hint_tween.tween_property(br, "scale", Vector3(0.92, 1.0, 0.92), 0.45).set_trans(Tween.TRANS_SINE)
 	if show:
 		unlock_hint.position = pads[here].area.position + Vector3(0, 0.25, 0)
 		var afford: bool = engine.state.gold >= engine.pad_unlock_cost(here)
-		(unlock_hint.get_child(1) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
+		(unlock_hint.get_child(0) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
 
 
 ## A purple tag over the hero while a weakening splash is in effect for the next roll.
@@ -1482,7 +1504,64 @@ func _on_pad_input(_cam: Node, event: InputEvent, _pos: Vector3, _normal: Vector
 	if busy or panel != "board" or engine.state.status != "playing":
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		press_pad(tile)
+		pending_pad = tile  # acted on at release, unless the finger turned out to be dragging the board
+
+
+## Drag sideways to pan the board; wheel, trackpad pinch or a two-finger pinch zooms in by up to 25%.
+func _unhandled_input(event: InputEvent) -> void:
+	if panel != "board":
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			touches[event.index] = event.position
+		else:
+			touches.erase(event.index)
+		if touches.size() == 2:
+			pinch_start = _pinch_dist()
+			pinch_zoom = zoom
+			pan_drag = false
+		return
+	if event is InputEventScreenDrag:
+		touches[event.index] = event.position
+		if touches.size() >= 2 and pinch_start > 1.0:
+			zoom = clampf(pinch_zoom * _pinch_dist() / pinch_start, 1.0, ZOOM_MAX)
+			pending_pad = -1
+		return
+	if event is InputEventMagnifyGesture:
+		zoom = clampf(zoom * event.factor, 1.0, ZOOM_MAX)
+		return
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			zoom = minf(zoom + 0.05, ZOOM_MAX)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			zoom = maxf(zoom - 0.05, 1.0)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				pan_drag = touches.size() < 2
+				pan_moved = 0.0
+			else:
+				pan_drag = false
+				_release_pad()
+	elif event is InputEventMouseMotion and pan_drag and touches.size() < 2:
+		pan_moved += absf(event.relative.x) + absf(event.relative.y)
+		if pan_moved > 12.0 and not busy:
+			pending_pad = -1  # it is a drag, not a tap on a pad
+			var vs := get_viewport().get_visible_rect().size
+			var per_px := cam.size / (vs.y if cam.keep_aspect == Camera3D.KEEP_HEIGHT else vs.x)
+			pan = clampf(pan - event.relative.x * per_px, -PAN_LIMIT, PAN_LIMIT)
+
+
+func _pinch_dist() -> float:
+	var pts := touches.values()
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2) if pts.size() >= 2 else 0.0
+
+
+## The pad that was pressed is activated when the press ends, if the pointer did not drag.
+func _release_pad() -> void:
+	var t := pending_pad
+	pending_pad = -1
+	if t >= 0 and pan_moved <= 12.0 and not busy and panel == "board" and engine.state.status == "playing":
+		press_pad(t)
 
 
 func press_pad(tile: int) -> void:
@@ -1539,6 +1618,7 @@ func _on_roll_pressed() -> void:
 
 func do_roll(forced := 0) -> void:
 	busy = true
+	pan = 0.0  # the camera goes back to following the hero
 	banner.text = ""
 	refresh()
 	await _play(engine.roll(forced))
