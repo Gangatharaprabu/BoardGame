@@ -42,7 +42,7 @@ var gold_label: Label
 var scroll_label: Label
 var dust_label: Label
 var node_label: Label
-var rolls_label: Label
+var rolls_label: Label  # rolls left, shown under the roll button
 var hero_bar: ProgressBar
 var hero_bar_label: Label
 var enemy_bar: ProgressBar
@@ -569,7 +569,7 @@ func _parchment_panel() -> PanelContainer:
 	p.offset_left = 14
 	p.offset_right = -14
 	p.offset_top = 200
-	p.offset_bottom = -256
+	p.offset_bottom = -276
 	p.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	p.visible = false
 	return p
@@ -615,8 +615,6 @@ func _build_ui() -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip2.add_child(info)
 	node_label = _plain_label(info, true)
-	_strip_divider(info)
-	rolls_label = _plain_label(info, false)
 	var bars := HBoxContainer.new()
 	bars.add_theme_constant_override("separation", 8)
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -639,8 +637,8 @@ func _build_ui() -> void:
 
 	log_label = Label.new()
 	log_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	log_label.offset_top = -310
-	log_label.offset_bottom = -252
+	log_label.offset_top = -330
+	log_label.offset_bottom = -272
 	log_label.offset_left = 16
 	log_label.offset_right = -16
 	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -692,18 +690,72 @@ func _build_ui() -> void:
 	roll_button.offset_top = -244
 	roll_button.offset_bottom = -118
 	roll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	roll_button.add_theme_stylebox_override("normal", UiKit.plate("gold", 30.0))
-	roll_button.add_theme_stylebox_override("hover", UiKit.plate_shaded("gold", Color(1.06, 1.06, 1.06), 30.0))
-	roll_button.add_theme_stylebox_override("pressed", UiKit.plate_shaded("gold", Color(0.82, 0.78, 0.74), 30.0))
-	roll_button.add_theme_stylebox_override("disabled", UiKit.plate_shaded("gold", Color(0.7, 0.7, 0.7, 0.9), 30.0))
-	roll_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	# a big round glossy red button with a pale rim, like a arcade "roll" button
+	roll_button.offset_left = -60
+	roll_button.offset_right = 60
+	roll_button.offset_top = -262
+	roll_button.offset_bottom = -142
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("df4a32")
+		if st == "hover":
+			sb.bg_color = Color("ea5a40")
+		elif st == "pressed":
+			sb.bg_color = Color("b93a26")
+		elif st == "disabled":
+			sb.bg_color = Color("b4584a")
+		sb.set_corner_radius_all(60)
+		sb.border_width_left = 8
+		sb.border_width_right = 8
+		sb.border_width_top = 8
+		sb.border_width_bottom = 12
+		sb.border_color = Color("dce9f6")
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 10
+		sb.shadow_offset = Vector2(0, 5)
+		roll_button.add_theme_stylebox_override(st, sb)
+	# glossy highlight on the red dome
+	var gloss := Panel.new()
+	var gs := StyleBoxFlat.new()
+	gs.bg_color = Color(1, 1, 1, 0.20)
+	gs.set_corner_radius_all(40)
+	gloss.add_theme_stylebox_override("panel", gs)
+	gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	gloss.offset_left = 22
+	gloss.offset_right = -22
+	gloss.offset_top = 12
+	gloss.offset_bottom = 46
+	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	roll_button.add_child(gloss)
 	roll_button.pressed.connect(_on_roll_pressed)
-	roll_icon = UiKit.Icon.new("dice", 96)
+	roll_icon = UiKit.Icon.new("cube", 74)
 	roll_icon.set_anchors_preset(Control.PRESET_CENTER)
 	roll_icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	roll_button.add_child(roll_icon)
 	root.add_child(roll_button)
+	# the rolls left, in a blue pill tucked under the button
+	var pill := PanelContainer.new()
+	pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	pill.offset_left = -70
+	pill.offset_right = 70
+	pill.offset_top = -146
+	pill.offset_bottom = -110
+	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	pill.add_theme_stylebox_override("panel", UiKit.plate("tint", 18.0, Color("56b8f0")))
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pill)
+	var ph := HBoxContainer.new()
+	ph.alignment = BoxContainer.ALIGNMENT_CENTER
+	ph.add_theme_constant_override("separation", 6)
+	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(ph)
+	var bolt := UiKit.Icon.new("bolt", 24)
+	bolt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ph.add_child(bolt)
+	rolls_label = Label.new()
+	UiKit.outline_label(rolls_label, 22)
+	ph.add_child(rolls_label)
 
 	# win / lose panel
 	end_panel = PanelContainer.new()
@@ -831,7 +883,7 @@ func _show_panel(which: String) -> void:
 	shop_panel.visible = which == "shop"
 	hero_panel.visible = which == "hero"
 	map_panel.visible = which == "map"
-	roll_icon.set_kind("dice" if which == "board" else "board")
+	roll_icon.set_kind("cube" if which == "board" else "board")
 	if which == "map":
 		_select_node(selected_node)
 	refresh()
@@ -901,7 +953,7 @@ func refresh() -> void:
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
-	rolls_label.text = "Roll %d / %d" % [s.rolls_used, s.round_limit]
+	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	_update_bars()
 
 	for t in pads:

@@ -257,6 +257,26 @@ class Icon extends Control:
 				draw_style_box(UiKit.style(Color("fffaf0"), Color("6b3d12"), int(s * 0.22), 3), rect)
 				for p in [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]]:
 					draw_circle(c + Vector2(p[0], p[1]) * s * 0.25, s * 0.09, Color("a8362e"))
+			"cube":
+				# a white isometric die with soft shaded faces, like the big round roll button
+				var k := r * 0.95
+				var top := c + Vector2(0, -k)
+				var ur := c + Vector2(k * 0.87, -k * 0.5)
+				var lr := c + Vector2(k * 0.87, k * 0.5)
+				var bot := c + Vector2(0, k)
+				var ll := c + Vector2(-k * 0.87, k * 0.5)
+				var ul := c + Vector2(-k * 0.87, -k * 0.5)
+				draw_colored_polygon(PackedVector2Array([top, ur, c, ul]), Color("ffffff"))
+				draw_colored_polygon(PackedVector2Array([ul, c, bot, ll]), Color("f1e4dc"))
+				draw_colored_polygon(PackedVector2Array([c, ur, lr, bot]), Color("e2cfc4"))
+				var edge := Color("d9674f")
+				for seg in [[top, ur], [ur, lr], [lr, bot], [bot, ll], [ll, ul], [ul, top], [ul, c], [ur, c], [c, bot]]:
+					draw_line(seg[0], seg[1], edge, 2.0)
+			"bolt":
+				var bp := PackedVector2Array([c + Vector2(r * 0.15, -r), c + Vector2(-r * 0.6, r * 0.1), c + Vector2(-r * 0.05, r * 0.1), c + Vector2(-r * 0.2, r), c + Vector2(r * 0.6, -r * 0.2), c + Vector2(r * 0.05, -r * 0.2)])
+				draw_colored_polygon(bp, Color("ffe14a"))
+				bp.append(bp[0])
+				draw_polyline(bp, Color("a8731a"), 1.5)
 			"hero":
 				var pts := PackedVector2Array()
 				for i in 13:
