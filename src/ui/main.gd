@@ -10,7 +10,7 @@ const ELEMENT_COLORS := {
 const SLOT_NAMES := {"helmet": "Helmet", "gloves": "Gloves", "shoes": "Shoes", "armor": "Armor"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
-const VIEW_WIDTH := 12.5              # world units visible across the screen
+const VIEW_WIDTH := 13.75             # world units visible across the screen
 const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
@@ -569,7 +569,7 @@ func _parchment_panel() -> PanelContainer:
 	p.offset_left = 14
 	p.offset_right = -14
 	p.offset_top = 200
-	p.offset_bottom = -276
+	p.offset_bottom = -322
 	p.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	p.visible = false
 	return p
@@ -693,8 +693,8 @@ func _build_ui() -> void:
 	# a big round glossy red button with a pale rim, like a arcade "roll" button
 	roll_button.offset_left = -60
 	roll_button.offset_right = 60
-	roll_button.offset_top = -262
-	roll_button.offset_bottom = -142
+	roll_button.offset_top = -306
+	roll_button.offset_bottom = -186
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("df4a32")
@@ -739,8 +739,8 @@ func _build_ui() -> void:
 	pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	pill.offset_left = -70
 	pill.offset_right = 70
-	pill.offset_top = -146
-	pill.offset_bottom = -110
+	pill.offset_top = -190
+	pill.offset_bottom = -154
 	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	pill.add_theme_stylebox_override("panel", UiKit.plate("tint", 18.0, Color("56b8f0")))
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1119,7 +1119,9 @@ func _wait(t: float) -> void:
 
 
 func _say(text: String) -> void:
+	# the line of text above the roll button was removed from the design; keep the text for tests only
 	log_label.text = text
+	log_label.visible = false
 
 
 func _flash_banner(text: String, color := Color.WHITE) -> void:
