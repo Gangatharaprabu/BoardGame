@@ -278,10 +278,23 @@ func _build_pads() -> void:
 
 
 ## The small gold coin under the price, lying flat.
+## Put the coin and the number side by side on one line, centred on the pad, whatever the digit count.
+func _layout_price(p: Dictionary) -> void:
+	var digits: int = p.price.text.length()
+	var num_w := 0.32 * digits
+	var coin_w := 0.34
+	var gap := 0.1
+	var total := coin_w + gap + num_w
+	var left := -total / 2.0
+	p.lock.get_node("coin").position = Vector3(left + coin_w / 2.0, 0.0, 0.0)
+	p.price.position = Vector3(left + coin_w + gap + num_w / 2.0, 0.14 - 0.08, 0.0)
+	p.price.position.y = 0.14
+
+
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
 	var c := Models.coin(0.16)
-	c.position = Vector3(0, 0, 0.3)
+	c.name = "coin"
 	n.add_child(c)
 	n.position = Vector3(0, 0.08, 0)
 	return n
@@ -773,7 +786,7 @@ func refresh() -> void:
 				p.weapon = wn
 				wn.scale = Vector3.ONE * 0.05
 				create_tween().tween_property(wn, "scale", Vector3.ONE, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			var k := 0.9 + 0.08 * float(pad.level - 1)
+			var k := 0.9 + 0.08 * float(pad.level - 1) + (0.22 if int(w.get("tier", 1)) > 1 else 0.0)
 			if p.weapon.scale.x > 0.5:
 				p.weapon.scale = Vector3.ONE * k
 			p.badge.visible = true
@@ -786,7 +799,7 @@ func refresh() -> void:
 			p.rim.visible = false
 			p.price.visible = true
 			p.price.text = "%d" % engine.pad_unlock_cost(t)
-			p.price.position = Vector3(0.0, 0.14, -0.14)
+			_layout_price(p)
 			p.lock.visible = true
 			p.badge.visible = false
 

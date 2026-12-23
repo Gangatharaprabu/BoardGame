@@ -1,22 +1,197 @@
 {
   "_note": "Placeholder values. damage = base + perLevel x (level - 1). upgradeCost = base x growth^(level - 1).",
   "weapons": [
-    { "id": "w_water", "name": "Water Cannon", "element": "water", "unlockCost": 50, "maxLevel": 5,
-      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "w_air", "name": "Gale Bow", "element": "air", "unlockCost": 50, "maxLevel": 5,
-      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "w_shock", "name": "Storm Spear", "element": "shock", "unlockCost": 50, "maxLevel": 5,
-      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "w_fire", "name": "Flame Brazier", "element": "fire", "unlockCost": 50, "maxLevel": 5,
-      "damage": { "base": 20, "perLevel": 10 }, "upgradeCost": { "base": 40, "growth": 1.6 } }
+    {
+      "id": "w_water",
+      "name": "Water Cannon",
+      "element": "water",
+      "unlockCost": 50,
+      "maxLevel": 5,
+      "damage": {
+        "base": 20,
+        "perLevel": 10
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_air",
+      "name": "Gale Bow",
+      "element": "air",
+      "unlockCost": 50,
+      "maxLevel": 5,
+      "damage": {
+        "base": 20,
+        "perLevel": 10
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_shock",
+      "name": "Storm Spear",
+      "element": "shock",
+      "unlockCost": 50,
+      "maxLevel": 5,
+      "damage": {
+        "base": 20,
+        "perLevel": 10
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_fire",
+      "name": "Flame Brazier",
+      "element": "fire",
+      "unlockCost": 50,
+      "maxLevel": 5,
+      "damage": {
+        "base": 20,
+        "perLevel": 10
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_water2",
+      "name": "Tidal Cannon",
+      "element": "water",
+      "tier": 2,
+      "unlockCost": 120,
+      "maxLevel": 5,
+      "damage": {
+        "base": 36,
+        "perLevel": 16
+      },
+      "upgradeCost": {
+        "base": 70,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_air2",
+      "name": "Cyclone Bow",
+      "element": "air",
+      "tier": 2,
+      "unlockCost": 120,
+      "maxLevel": 5,
+      "damage": {
+        "base": 36,
+        "perLevel": 16
+      },
+      "upgradeCost": {
+        "base": 70,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_shock2",
+      "name": "Thunder Spear",
+      "element": "shock",
+      "tier": 2,
+      "unlockCost": 120,
+      "maxLevel": 5,
+      "damage": {
+        "base": 36,
+        "perLevel": 16
+      },
+      "upgradeCost": {
+        "base": 70,
+        "growth": 1.6
+      }
+    },
+    {
+      "id": "w_fire2",
+      "name": "Inferno Brazier",
+      "element": "fire",
+      "tier": 2,
+      "unlockCost": 120,
+      "maxLevel": 5,
+      "damage": {
+        "base": 36,
+        "perLevel": 16
+      },
+      "upgradeCost": {
+        "base": 70,
+        "growth": 1.6
+      }
+    }
   ],
   "combos": [
-    { "pair": ["water", "shock"], "name": "Thunder Surge", "damageMultiplier": 2.0, "hitsAll": false, "stunRolls": 0 },
-    { "pair": ["fire", "air"], "name": "Firestorm", "damageMultiplier": 1.5, "hitsAll": true, "stunRolls": 0 },
-    { "pair": ["water", "air"], "name": "Frost Mist", "damageMultiplier": 1.5, "hitsAll": false, "stunRolls": 1 },
-    { "pair": ["fire", "water"], "name": "Steam Blast", "damageMultiplier": 1.75, "hitsAll": true, "stunRolls": 0 },
-    { "pair": ["shock", "air"], "name": "Chain Lightning", "damageMultiplier": 1.5, "hitsAll": true, "stunRolls": 0 },
-    { "pair": ["fire", "shock"], "name": "Plasma Bolt", "damageMultiplier": 2.0, "hitsAll": false, "stunRolls": 0 }
+    {
+      "pair": [
+        "water",
+        "shock"
+      ],
+      "name": "Thunder Surge",
+      "damageMultiplier": 2.0,
+      "hitsAll": false,
+      "stunRolls": 0
+    },
+    {
+      "pair": [
+        "fire",
+        "air"
+      ],
+      "name": "Firestorm",
+      "damageMultiplier": 1.5,
+      "hitsAll": true,
+      "stunRolls": 0
+    },
+    {
+      "pair": [
+        "water",
+        "air"
+      ],
+      "name": "Frost Mist",
+      "damageMultiplier": 1.5,
+      "hitsAll": false,
+      "stunRolls": 1
+    },
+    {
+      "pair": [
+        "fire",
+        "water"
+      ],
+      "name": "Steam Blast",
+      "damageMultiplier": 1.75,
+      "hitsAll": true,
+      "stunRolls": 0
+    },
+    {
+      "pair": [
+        "shock",
+        "air"
+      ],
+      "name": "Chain Lightning",
+      "damageMultiplier": 1.5,
+      "hitsAll": true,
+      "stunRolls": 0
+    },
+    {
+      "pair": [
+        "fire",
+        "shock"
+      ],
+      "name": "Plasma Bolt",
+      "damageMultiplier": 2.0,
+      "hitsAll": false,
+      "stunRolls": 0
+    }
   ],
-  "defaultCombo": { "name": "Double Strike", "damageMultiplier": 1.5, "hitsAll": false, "stunRolls": 0 }
+  "defaultCombo": {
+    "name": "Double Strike",
+    "damageMultiplier": 1.5,
+    "hitsAll": false,
+    "stunRolls": 0
+  }
 }

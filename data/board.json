@@ -11,11 +11,11 @@
   "padWeapons": [
     "w_water",
     "w_shock",
-    "w_air",
+    "w_air2",
     "w_fire",
-    "w_water",
+    "w_water2",
     "w_shock",
-    "w_fire",
+    "w_fire2",
     "w_air"
   ],
   "startScrolls": 2,

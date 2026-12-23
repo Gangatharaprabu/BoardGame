@@ -25,7 +25,7 @@
     {
       "id": "level_03",
       "name": "The Demon Trio",
-      "roundLimit": 26,
+      "roundLimit": 29,
       "enemies": [
         "e_fire",
         "e_water",
