@@ -260,6 +260,9 @@ func _build_pads() -> void:
 		var price := _flat_label("", 62, Color("ffffff"))
 		price.outline_size = 16
 		price.outline_modulate = Color(0.1, 0.35, 0.18)
+		# pads on the left and right sides read along -Z, pads on the top and bottom sides along +X
+		var along_z: bool = absf(out.x) > 0.5
+		price.rotation_degrees = Vector3(-90, 90 if along_z else 0, 0)
 		price.position = Vector3(0, 0.11, 0)
 		area.add_child(price)
 		var lock := _build_lock()
@@ -274,7 +277,7 @@ func _build_pads() -> void:
 		area.input_event.connect(_on_pad_input.bind(t))
 		add_child(area)
 		pads[t] = {"area": area, "base": base, "price": price, "lock": lock, "weapon": null,
-			"brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
+			"along_z": along_z, "brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
 ## The small gold coin under the price, lying flat.
@@ -287,8 +290,14 @@ func _layout_price(p: Dictionary) -> void:
 	var total := coin_w + gap + num_w
 	var left := -total / 2.0
 	# the text reads along -Z, so a position t along the line is z = -t
-	p.lock.get_node("coin").position = Vector3(0.0, 0.0, -(left + coin_w / 2.0))
-	p.price.position = Vector3(0.0, 0.14, -(left + coin_w + gap + num_w / 2.0))
+	var coin_t: float = left + coin_w / 2.0
+	var num_t: float = left + coin_w + gap + num_w / 2.0
+	if p.along_z:
+		p.lock.get_node("coin").position = Vector3(0.0, 0.0, -coin_t)
+		p.price.position = Vector3(0.0, 0.14, -num_t)
+	else:
+		p.lock.get_node("coin").position = Vector3(coin_t, 0.0, 0.0)
+		p.price.position = Vector3(num_t, 0.14, 0.0)
 
 
 func _build_lock() -> Node3D:
