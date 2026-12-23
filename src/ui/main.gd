@@ -166,6 +166,7 @@ func _build_world() -> void:
 	add_child(env)
 
 	_build_island()
+	_build_sky()
 
 	hero = _make_hero()
 	dice = Models.die()
@@ -201,7 +202,7 @@ func _build_island() -> void:
 			col = Color("3ecf6a")
 		elif kind == "mini_game":
 			col = Color("a45be8")
-		var t := Models.add(self, Models.box(Vector3(TILE * 0.9, 0.3, TILE * 0.9)), Models.mat(col, 0.0, 0.6), tile_pos(i) + Vector3(0, -0.07, 0))
+		var t := Models.tile_block(self, TILE * 0.92, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step":
 			Models.add(self, Models.cyl(0.13, 0.13, 0.04, 14), Models.mat(Color("ffc83d"), 0.5, 0.3), tile_pos(i) + Vector3(0, 0.1, 0))
@@ -222,6 +223,18 @@ func _build_island() -> void:
 	var tr2 := Models.tree(0.9)
 	tr2.position = Vector3(0, 0, 6.5)
 	add_child(tr2)
+
+
+func _build_sky() -> void:
+	# open water around the island and a few drifting clouds
+	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("4aa6cf"), 0.12, 0.2), Vector3(0, -3.2, 0))
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 6:
+		var c := Models.cloud(1.1 + randf() * 0.8)
+		var a := TAU * float(i) / 6.0 + 0.4
+		c.position = Vector3(cos(a), 0, sin(a)) * (9.5 + randf() * 3.0) + Vector3(0, -1.0 + randf() * 3.0, 0)
+		add_child(c)
+		Models.loop_prop(c, "position:x", c.position.x - 0.8, c.position.x + 0.8, 7.0 + randf() * 4.0)
 
 
 func _build_pads() -> void:
@@ -826,18 +839,18 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false) ->
 	c.bottom_radius = 0.6
 	c.height = 0.1
 	m.mesh = c
-	m.material_override = vfx.glow(ELEMENT_COLORS[element], 0.8)
+	m.material_override = Models.mat(ELEMENT_COLORS[element].darkened(0.1), 0.9, 0.4)
 	node.add_child(m)
 	var edge := MeshInstance3D.new()
 	var t := TorusMesh.new()
 	t.inner_radius = 0.58
 	t.outer_radius = 0.7
 	edge.mesh = t
-	edge.material_override = vfx.glow(ELEMENT_COLORS[element].lightened(0.4), 1.0)
+	edge.material_override = Models.mat(ELEMENT_COLORS[element].lightened(0.5), 1.4, 0.3)
 	node.add_child(edge)
 	node.add_child(vfx.ambient(element))
-	var l := _label3d("SLOW" if kind == "slow" else "DMG", 30)
-	l.position = Vector3(0, 0.9, 0)
+	var l := _label3d("SLOW" if kind == "slow" else "DMG", 26)
+	l.position = Vector3(0, 1.0, 0)
 	node.add_child(l)
 	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
 	add_child(node)

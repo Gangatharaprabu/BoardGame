@@ -76,6 +76,40 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 	return t
 
 
+## A soft dark blob under an object so it sits on the ground instead of floating.
+static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.05, 0.1, 0.0, strength)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.disable_receive_shadows = true
+	var mi := MeshInstance3D.new()
+	mi.mesh = cyl(radius, radius, 0.01, 24)
+	mi.material_override = m
+	mi.position = Vector3(0, 0.03, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+
+## A tile with a darker base and a lighter, slightly inset top: reads as a chunky bevelled block.
+static func tile_block(parent: Node3D, size: float, color: Color, pos: Vector3) -> MeshInstance3D:
+	var base := add(parent, box(Vector3(size, 0.3, size)), mat(color.darkened(0.3), 0.0, 0.8), pos)
+	add(base, box(Vector3(size - 0.14, 0.1, size - 0.14)), mat(color.lightened(0.08), 0.0, 0.7), Vector3(0, 0.12, 0))
+	return base
+
+
+## A fluffy cloud made of a few spheres.
+static func cloud(size := 1.0) -> Node3D:
+	var root := Node3D.new()
+	var white := mat(Color("ffffff"), 0.4, 1.0)
+	for p in [Vector3(0, 0, 0), Vector3(0.9, -0.1, 0.1), Vector3(-0.9, -0.1, -0.1), Vector3(0.4, 0.25, 0), Vector3(-0.4, 0.2, 0.1)]:
+		var b := add(root, sphere(0.7), white, p)
+		b.scale = Vector3(1.0, 0.7, 1.0)
+		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.scale = Vector3.ONE * size
+	return root
+
+
 ## Run `build` once the node is in the scene tree, so tweens can be created safely.
 static func _when_ready(node: Node, build: Callable) -> void:
 	if node.is_inside_tree():
@@ -153,6 +187,7 @@ static func hero() -> Dictionary:
 	add(spear, cyl(0.0, 0.09, 0.28, 8), mat(Color("dfe3ea"), 0.1, 0.3), Vector3(0, 1.34, 0))
 	loop_prop(rig, "position:y", 0.0, 0.07, 0.6)
 	loop_prop(cape, "rotation_degrees:x", 6.0, 16.0, 0.9)
+	root.add_child(shadow(0.45))
 	root.scale = Vector3.ONE * 0.95
 	return {"node": root, "body": head}
 
@@ -183,6 +218,7 @@ static func enemy(element: String) -> Dictionary:
 			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 2.05 + (1 - abs(i - 1)) * 0.2, -0.35))
 	elif element == "water":
 		add(rig, torus(0.9, 1.0), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
+	root.add_child(shadow(1.05, 0.3))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
 	return {"node": root, "body": body}
@@ -195,6 +231,7 @@ static func weapon(element: String) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
 	var stone := mat(Color("b8a47c"))
+	root.add_child(shadow(0.7, 0.3))
 	add(root, cyl(0.5, 0.58, 0.2), stone, Vector3(0, 0.1, 0))
 	add(root, torus(0.46, 0.54), mat(Color("8c7a5c")), Vector3(0, 0.2, 0))
 	match element:
@@ -317,6 +354,7 @@ static func die() -> Node3D:
 	var root := Node3D.new()
 	var s := 0.9
 	var body := add(root, box(Vector3(s, s, s)), mat(Color("fff6e0"), 0.0, 0.35))
+	body.name = "cube"
 	body.name = "cube"
 	var faces := {
 		1: [Vector3.UP, Vector3.RIGHT, Vector3.BACK], 6: [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
