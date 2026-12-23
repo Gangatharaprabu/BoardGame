@@ -127,7 +127,7 @@ func _flat_label(text: String, size: int, color: Color) -> Label3D:
 	l.modulate = color
 	l.outline_size = 10
 	l.outline_modulate = Color(0.1, 0.05, 0.0, 0.9)
-	l.rotation_degrees = Vector3(-90, 0, 0)
+	l.rotation_degrees = Vector3(-90, 90, 0)  # reads along -Z, rising to the right on screen
 	return l
 
 
@@ -286,9 +286,9 @@ func _layout_price(p: Dictionary) -> void:
 	var gap := 0.1
 	var total := coin_w + gap + num_w
 	var left := -total / 2.0
-	p.lock.get_node("coin").position = Vector3(left + coin_w / 2.0, 0.0, 0.0)
-	p.price.position = Vector3(left + coin_w + gap + num_w / 2.0, 0.14 - 0.08, 0.0)
-	p.price.position.y = 0.14
+	# the text reads along -Z, so a position t along the line is z = -t
+	p.lock.get_node("coin").position = Vector3(0.0, 0.0, -(left + coin_w / 2.0))
+	p.price.position = Vector3(0.0, 0.14, -(left + coin_w + gap + num_w / 2.0))
 
 
 func _build_lock() -> Node3D:
