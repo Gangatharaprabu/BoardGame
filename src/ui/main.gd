@@ -210,9 +210,14 @@ func _build_island() -> void:
 		var t := Models.tile_block(self, TILE * 0.92, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step":
-			var cn := Models.coin(0.36)
-			cn.position = tile_pos(i) + Vector3(0, 0.08, 0)
-			add_child(cn)
+			var emblem := MeshInstance3D.new()
+			var quad := PlaneMesh.new()
+			quad.size = Vector2(1.15, 1.15)
+			emblem.mesh = quad
+			emblem.material_override = _emblem_material()
+			emblem.position = tile_pos(i) + Vector3(0, 0.115, 0)
+			emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(emblem)
 		else:
 			var l := _flat_label("START" if kind == "start" else "?", 44 if kind == "start" else 80, Color.WHITE)
 			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
@@ -223,6 +228,69 @@ func _build_island() -> void:
 		var pl := Models.pillar(1.1 + absf(p.x) * 0.05)
 		pl.position = p
 		add_child(pl)
+
+
+var _emblem_mat: StandardMaterial3D
+
+
+## The sun emblem printed on every step tile: cream fill with a tan outline, an inner ring, a centre
+## disc and eight curved rays. Drawn once into a texture and shared by all tiles.
+func _emblem_material() -> StandardMaterial3D:
+	if _emblem_mat:
+		return _emblem_mat
+	const N := 128
+	var cream := Color("f6eed8")
+	var tan := Color("5e4a34")
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	# polygons in unit space, centred on 0, outer radius 1
+	var rays: Array = []
+	for k in 8:
+		var pts := PackedVector2Array()
+		var top: Array = []
+		var bottom: Array = []
+		for j in 9:
+			var t := float(j) / 8.0
+			var x := lerpf(0.34, 0.74, t)
+			var half := 0.13 * pow(sin(PI * clampf(t * 0.95 + 0.02, 0.0, 1.0)), 0.8)
+			var bend := 0.10 * t * t
+			top.append(Vector2(x, bend - half))
+			bottom.append(Vector2(x, bend + half))
+		bottom.reverse()
+		for q in top + bottom:
+			pts.append(q.rotated(TAU * float(k) / 8.0))
+		rays.append(pts)
+	var ray_outlines: Array = []
+	for pg in rays:
+		ray_outlines.append(Geometry2D.offset_polygon(pg, 0.05)[0])
+	for y in N:
+		for x in N:
+			var u := Vector2((float(x) + 0.5) / N - 0.5, (float(y) + 0.5) / N - 0.5) * 2.2
+			var r := u.length()
+			var col := Color(0, 0, 0, 0)
+			if r < 1.0:
+				col = tan if r > 0.88 else cream            # outer rim
+				if r > 0.74 and r < 0.80:
+					col = tan                                  # inner ring
+				if r > 0.23 and r < 0.30:
+					col = tan                                  # centre disc outline
+				if r < 0.76:
+					for ri in rays.size():
+						if Geometry2D.is_point_in_polygon(u, rays[ri]):
+							col = cream
+							break
+						if Geometry2D.is_point_in_polygon(u, ray_outlines[ri]):
+							col = tan
+							break
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	_emblem_mat = StandardMaterial3D.new()
+	_emblem_mat.albedo_texture = ImageTexture.create_from_image(img)
+	_emblem_mat.albedo_color = Color(0.95, 0.93, 0.9)
+	_emblem_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_emblem_mat.roughness = 1.0
+	_emblem_mat.metallic_specular = 0.0
+	_emblem_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	return _emblem_mat
 
 
 func _build_sky() -> void:
