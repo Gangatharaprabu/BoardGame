@@ -193,10 +193,12 @@ func _build_island() -> void:
 	# the sand road under the ring, and a lawn inside it
 	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("dcc08a")), Vector3(0, -0.13, 0))
 	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("52b06c")), Vector3(0, -0.12, 0))
-	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("b4915a"), 0.0, 1.0), Vector3(0, -0.09, 0))
+	# the central sand is a patchy, irregular area made of overlapping blobs, not a perfect circle
+	var arena := Node3D.new()
 	arena.name = "arena"
-	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("b8975a")), Vector3(0, -0.04, 0))
-	_sprinkle_sand(arena)
+	arena.position = Vector3(0, -0.09, 0)
+	add_child(arena)
+	_build_sand_patch(arena)
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
@@ -242,18 +244,54 @@ func _build_sky() -> void:
 		Models.loop_prop(c, "position:x", c.position.x - 0.8, c.position.x + 0.8, 7.0 + randf() * 4.0)
 
 
-## Pebbles, grains and soft ripples on the arena so it reads as sand, not a flat disc.
-func _sprinkle_sand(arena: Node3D) -> void:
+## Overlapping flat blobs give the sand an uneven, hand-painted outline, with a darker edge underneath.
+func _build_sand_patch(arena: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var blobs: Array = [[Vector2.ZERO, TILE * 1.6]]
+	for i in 11:
+		var ang := TAU * float(i) / 11.0 + rng.randf_range(-0.2, 0.2)
+		var rad := rng.randf_range(0.8, 1.7)
+		var dist := minf(rng.randf_range(TILE * 1.1, TILE * 1.6), TILE * 1.95 - rad)
+		blobs.append([Vector2(cos(ang), sin(ang)) * dist, rad])
+	var edge := Models.mat(Color("8a6c3a"), 0.0, 1.0)
+	var tones := [Models.mat(Color("b4915a"), 0.0, 1.0), Models.mat(Color("b8955d"), 0.0, 1.0), Models.mat(Color("b08f58"), 0.0, 1.0)]
+	var n := 0
+	for bl in blobs:
+		var c: Vector2 = bl[0]
+		var r: float = bl[1]
+		var rim := Models.add(arena, Models.cyl(r + 0.1, r + 0.1, 0.06, 24), edge, Vector3(c.x, -0.01 + n * 0.0004, c.y))
+		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n += 1
+	n = 0
+	for bl in blobs:
+		var c2: Vector2 = bl[0]
+		var r2: float = bl[1]
+		var top := Models.add(arena, Models.cyl(r2, r2, 0.08, 24), tones[n % 3], Vector3(c2.x, 0.0 + n * 0.0006, c2.y))
+		top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n += 1
+	_sprinkle_sand(arena, blobs)
+
+
+## Pebbles and grains, only where there is sand.
+func _sprinkle_sand(arena: Node3D, blobs: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
 	var dark := Models.mat(Color("96763f"), 0.0, 1.0)
 	var light := Models.mat(Color("c9a870"), 0.0, 1.0)
 	var stone := Models.mat(Color("a89572"), 0.0, 0.9)
-	var r := TILE * 1.9
-	for i in 170:
-		var ang := rng.randf() * TAU
-		var dist := sqrt(rng.randf()) * (r - 0.25)
-		var pos := Vector3(cos(ang) * dist, 0.06, sin(ang) * dist)
+	var count := 0
+	while count < 170:
+		var pos2 := Vector2(rng.randf_range(-3.3, 3.3), rng.randf_range(-3.3, 3.3))
+		var inside := false
+		for bl in blobs:
+			if pos2.distance_to(bl[0]) < float(bl[1]) - 0.2:
+				inside = true
+				break
+		if not inside:
+			continue
+		count += 1
+		var pos := Vector3(pos2.x, 0.065, pos2.y)
 		var kind := rng.randf()
 		var m: MeshInstance3D
 		if kind < 0.55:
