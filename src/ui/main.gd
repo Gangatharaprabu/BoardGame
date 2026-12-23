@@ -402,7 +402,7 @@ func _process(delta: float) -> void:
 
 func _pill(parent: Control, kind: String) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.style(UiKit.SLATE, Color("f1dfb8"), 20, 3, 4))
+	p.add_theme_stylebox_override("panel", UiKit.plate("slate", 20.0))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
 	var h := HBoxContainer.new()
@@ -415,7 +415,7 @@ func _pill(parent: Control, kind: String) -> Label:
 	UiKit.outline_label(l, 24)
 	h.add_child(l)
 	var plus := PanelContainer.new()
-	plus.add_theme_stylebox_override("panel", UiKit.style(Color("55b83a"), Color("f1dfb8"), 7, 2))
+	plus.add_theme_stylebox_override("panel", UiKit.plate("green", 12.0))
 	plus.custom_minimum_size = Vector2(26, 26)
 	plus.add_child(UiKit.Icon.new("plus", 22))
 	h.add_child(plus)
@@ -424,14 +424,17 @@ func _pill(parent: Control, kind: String) -> Label:
 
 func _bar(parent: Control, fill: Color) -> Dictionary:
 	var root := Control.new()
-	root.custom_minimum_size = Vector2(0, 32)
+	root.custom_minimum_size = Vector2(0, 36)
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(root)
 	var b := ProgressBar.new()
 	b.set_anchors_preset(Control.PRESET_FULL_RECT)
 	b.show_percentage = false
-	b.add_theme_stylebox_override("background", UiKit.style(Color("4a2a1a"), UiKit.BORDER, 16, 3))
-	var f := UiKit.style(fill, fill.darkened(0.3), 14, 0)
+	b.add_theme_stylebox_override("background", UiKit.plate("dark", 20.0))
+	var f := UiKit.plate("green" if fill.g > fill.r else "red", 16.0)
+	f.set_texture_margin_all(20)
+	f.content_margin_left = 0
+	f.content_margin_right = 0
 	b.add_theme_stylebox_override("fill", f)
 	root.add_child(b)
 	var l := Label.new()
@@ -445,7 +448,7 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 
 func _plaque(parent: Control, expand := true) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.style(Color("e8c887"), UiKit.BORDER, 10, 3, 3))
+	p.add_theme_stylebox_override("panel", UiKit.plate("sand", 18.0))
 	if expand:
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
@@ -487,7 +490,7 @@ func _parchment_panel() -> PanelContainer:
 	p.offset_right = -14
 	p.offset_top = 200
 	p.offset_bottom = -138
-	p.add_theme_stylebox_override("panel", UiKit.style(Color("f2dba6"), UiKit.BORDER, 18, 4, 6))
+	p.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	p.visible = false
 	return p
 
@@ -560,8 +563,11 @@ func _build_ui() -> void:
 	# bottom menu: a stone bar with Hero, the big dice button, and Map
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -112
-	bar.add_theme_stylebox_override("panel", UiKit.style(Color("c9a066"), UiKit.BORDER, 0, 4, 8))
+	bar.offset_top = -116
+	bar.offset_left = -14
+	bar.offset_right = 14
+	bar.offset_bottom = 14
+	bar.add_theme_stylebox_override("panel", UiKit.plate("stone", 22.0))
 	root.add_child(bar)
 	hero_nav = _nav_button("Hero", "hero")
 	hero_nav.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -586,11 +592,11 @@ func _build_ui() -> void:
 	roll_button.offset_top = -148
 	roll_button.offset_bottom = -22
 	roll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	var rs := UiKit.style(Color("ffc53a"), Color("8a5a2b"), 28, 5, 8)
-	roll_button.add_theme_stylebox_override("normal", rs)
-	roll_button.add_theme_stylebox_override("hover", UiKit.style(Color("ffd35a"), Color("8a5a2b"), 28, 5, 8))
-	roll_button.add_theme_stylebox_override("pressed", UiKit.style(Color("e0a526"), Color("8a5a2b"), 28, 5, 0))
-	roll_button.add_theme_stylebox_override("disabled", UiKit.style(Color("cdbd98"), Color("8c7a5c"), 28, 5, 0))
+	roll_button.add_theme_stylebox_override("normal", UiKit.plate("gold", 30.0))
+	roll_button.add_theme_stylebox_override("hover", UiKit.plate_shaded("gold", Color(1.06, 1.06, 1.06), 30.0))
+	roll_button.add_theme_stylebox_override("pressed", UiKit.plate_shaded("gold", Color(0.82, 0.78, 0.74), 30.0))
+	roll_button.add_theme_stylebox_override("disabled", UiKit.plate_shaded("gold", Color(0.7, 0.7, 0.7, 0.9), 30.0))
+	roll_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	roll_button.pressed.connect(_on_roll_pressed)
 	roll_icon = UiKit.Icon.new("dice", 84)
 	roll_icon.set_anchors_preset(Control.PRESET_CENTER)
@@ -605,7 +611,7 @@ func _build_ui() -> void:
 	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	end_panel.custom_minimum_size = Vector2(420, 0)
-	end_panel.add_theme_stylebox_override("panel", UiKit.style(Color("f2dba6"), UiKit.BORDER, 18, 5, 8))
+	end_panel.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	end_panel.visible = false
 	root.add_child(end_panel)
 	var box := VBoxContainer.new()
@@ -700,6 +706,8 @@ func engine_level_count() -> int:
 
 func _show_panel(which: String) -> void:
 	panel = which
+	UiKit.sand_button(hero_nav, 20, which == "hero")
+	UiKit.sand_button(map_nav, 20, which == "map")
 	hero_panel.visible = which == "hero"
 	map_panel.visible = which == "map"
 	roll_icon.kind = "dice" if which == "board" else "board"
@@ -816,6 +824,7 @@ func refresh() -> void:
 		var piece: Dictionary = s.hero.gear[slot]
 		var g := engine.gear_def(piece.id)
 		var b: Button = gear_buttons[slot]
+		_tint_button(b, ELEMENT_COLORS[g.element].darkened(0.1))
 		if piece.level >= engine.gear_max_level(slot):
 			b.text = "%s\n%s  Lv%d  MAX" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level]
 		else:
@@ -839,6 +848,25 @@ func refresh() -> void:
 	roll_button.modulate = Color(1, 1, 1, 0.65) if roll_button.disabled else Color.WHITE
 	for b in gear_buttons.values():
 		b.disabled = busy
+
+
+func _tint_button(b: Button, color: Color) -> void:
+	b.add_theme_stylebox_override("normal", UiKit.plate("tint", 22.0, color))
+	var hv := UiKit.plate("tint", 22.0, color)
+	hv.modulate_color = Color(1.08, 1.08, 1.08)
+	b.add_theme_stylebox_override("hover", hv)
+	var pr := UiKit.plate("tint", 22.0, color)
+	pr.modulate_color = Color(0.8, 0.78, 0.75)
+	b.add_theme_stylebox_override("pressed", pr)
+	var ds := UiKit.plate("tint", 22.0, color)
+	ds.modulate_color = Color(0.7, 0.7, 0.7)
+	b.add_theme_stylebox_override("disabled", ds)
+	b.add_theme_color_override("font_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_pressed_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color("e8e0d0"))
+	b.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.0, 0.85))
+	b.add_theme_constant_override("outline_size", 5)
 
 
 func _update_bars() -> void:

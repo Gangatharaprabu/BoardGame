@@ -27,13 +27,100 @@ static func style(bg: Color, border: Color, radius := 12, width := 3, shadow := 
 	return s
 
 
+# ------------------------------------------------------------------ 3D-looking plates
+# Plates are drawn once into small textures (bevel, trim, gloss, grain) and used as 9-slice
+# style boxes, so buttons and panels look like carved stone and gold instead of flat colour.
+
+const PLATE_SIZE := 96
+const PLATE_MARGIN := 30
+const PLATES := {
+	"stone": ["dcbf8c", "b99058", "4a2c14", "f0d894", 0.05],
+	"gold": ["ffe58a", "f0a52a", "6b3d12", "fff3c0", 0.0],
+	"sand": ["f7e2ae", "dcb878", "6b4220", "fff0c8", 0.03],
+	"slate": ["5d6a94", "343d5c", "1f2540", "f1dfb8", 0.0],
+	"dark": ["5a3a26", "36200f", "1d0f06", "a9742f", 0.02],
+	"green": ["9ae884", "3f9a2a", "1d5e26", "dcffd0", 0.0],
+	"red": ["ff8f80", "c93030", "5e1010", "ffd0c8", 0.0],
+	"parchment": ["f9e9bf", "e6cb8c", "6b4220", "c79a4e", 0.04],
+}
+static var _plate_cache := {}
+
+
+static func _rrect_sdf(x: float, y: float, r: float) -> float:
+	var half := PLATE_SIZE / 2.0 - 1.0
+	var qx := absf(x - PLATE_SIZE / 2.0) - (half - r)
+	var qy := absf(y - PLATE_SIZE / 2.0) - (half - r)
+	return Vector2(maxf(qx, 0.0), maxf(qy, 0.0)).length() + minf(maxf(qx, qy), 0.0) - r
+
+
+static func _plate_texture(top: Color, bottom: Color, edge: Color, trim: Color, grain: float, radius: float) -> ImageTexture:
+	var img := Image.create(PLATE_SIZE, PLATE_SIZE, false, Image.FORMAT_RGBA8)
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.22
+	var light := Vector2(-0.6, -0.8)
+	for y in PLATE_SIZE:
+		for x in PLATE_SIZE:
+			var px := x + 0.5
+			var py := y + 0.5
+			var d := _rrect_sdf(px, py, radius)
+			if d > 0.5:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var alpha := clampf(0.5 - d, 0.0, 1.0)
+			var depth := -d
+			var n := Vector2(_rrect_sdf(px + 1, py, radius) - _rrect_sdf(px - 1, py, radius), _rrect_sdf(px, py + 1, radius) - _rrect_sdf(px, py - 1, radius))
+			n = n.normalized() if n.length() > 0.001 else Vector2.ZERO
+			var facing := n.dot(light)
+			var col := top.lerp(bottom, clampf(py / PLATE_SIZE, 0.0, 1.0))
+			if grain > 0.0:
+				col = col.lightened(noise.get_noise_2d(px, py) * grain)
+			if depth < 3.0:
+				col = edge
+			elif depth < 5.5:
+				col = trim.lightened(0.15 * maxf(facing, 0.0)).darkened(0.25 * maxf(-facing, 0.0))
+			elif depth < 11.0:
+				var k := 1.0 - (depth - 5.5) / 5.5
+				col = col.lightened(0.28 * k * maxf(facing, 0.0)).darkened(0.34 * k * maxf(-facing, 0.0))
+			elif py < PLATE_SIZE * 0.5:
+				col = col.lightened(0.09 * (1.0 - py / (PLATE_SIZE * 0.5)))
+			col.a = alpha
+			img.set_pixel(x, y, col)
+	return ImageTexture.create_from_image(img)
+
+
+## A bevelled, trimmed plate as a 9-slice style box. `kind` is a key of PLATES, or "tint" with a colour.
+static func plate(kind: String, radius := 24.0, tint := Color.WHITE) -> StyleBoxTexture:
+	var key := "%s_%d_%s" % [kind, int(radius), tint.to_html()]
+	if not _plate_cache.has(key):
+		var spec: Array
+		if kind == "tint":
+			spec = [tint.lightened(0.3).to_html(false), tint.darkened(0.2).to_html(false), tint.darkened(0.65).to_html(false), tint.lightened(0.55).to_html(false), 0.03]
+		else:
+			spec = PLATES[kind]
+		_plate_cache[key] = _plate_texture(Color(spec[0]), Color(spec[1]), Color(spec[2]), Color(spec[3]), float(spec[4]), radius)
+	var sb := StyleBoxTexture.new()
+	sb.texture = _plate_cache[key]
+	sb.set_texture_margin_all(PLATE_MARGIN)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+
+static func plate_shaded(kind: String, shade: Color, radius := 24.0) -> StyleBoxTexture:
+	var sb := plate(kind, radius)
+	sb.modulate_color = shade
+	return sb
+
+
 static func sand_button(b: Button, font := 22, active := false) -> void:
-	var base := Color("ffe08a") if active else Color("f2d9a0")
-	var edge := Color("a8362e") if active else BORDER
-	b.add_theme_stylebox_override("normal", style(base, edge, 14, 3, 4))
-	b.add_theme_stylebox_override("hover", style(base.lightened(0.08), edge, 14, 3, 4))
-	b.add_theme_stylebox_override("pressed", style(base.darkened(0.12), edge, 14, 3, 0))
-	b.add_theme_stylebox_override("disabled", style(Color("cdbd98"), Color("8c7a5c"), 14, 3, 0))
+	var kind := "gold" if active else "sand"
+	b.add_theme_stylebox_override("normal", plate(kind, 22.0))
+	b.add_theme_stylebox_override("hover", plate_shaded(kind, Color(1.06, 1.06, 1.06), 22.0))
+	b.add_theme_stylebox_override("pressed", plate_shaded(kind, Color(0.82, 0.78, 0.74), 22.0))
+	b.add_theme_stylebox_override("disabled", plate_shaded(kind, Color(0.7, 0.7, 0.7, 0.9), 22.0))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
