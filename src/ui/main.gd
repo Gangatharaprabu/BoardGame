@@ -10,7 +10,8 @@ const ELEMENT_COLORS := {
 const SLOT_NAMES := {"helmet": "Helmet", "gloves": "Gloves", "shoes": "Shoes", "armor": "Armor"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
-const VIEW_WIDTH := 13.2              # world units visible across the screen
+const BOARD_LIFT := 1.0               # world units the board is nudged up the screen
+const VIEW_WIDTH := 12.0              # world units visible across the screen
 const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
@@ -574,6 +575,7 @@ func _fit_camera() -> void:
 	if vs.y <= 0.0:
 		return
 	var phone_ratio := 540.0 / 1170.0
+	cam.v_offset = -BOARD_LIFT  # negative moves the board up the screen
 	if vs.x / vs.y > phone_ratio:
 		cam.keep_aspect = Camera3D.KEEP_HEIGHT
 		cam.size = VIEW_WIDTH / phone_ratio
