@@ -166,7 +166,8 @@ static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 ## An icon. The ones in ICONS_3D are small 3D models rendered once on a transparent background;
 ## the rest ("plus") are drawn as vectors.
 class Icon extends Control:
-	const ICONS_3D := ["coin", "scroll", "dust", "hero", "map", "shop"]
+	const ICONS_3D := ["coin", "scroll", "dust"]
+	const ICONS_PNG := ["hero", "shop", "map"]  # flat cream-and-brown icons in assets/ui
 	var kind := "coin"
 	var _view: SubViewport
 	var _tex: TextureRect
@@ -189,6 +190,17 @@ class Icon extends Control:
 			_view.queue_free()
 			_tex.queue_free()
 			_view = null
+		if ICONS_PNG.has(kind):
+			_view = SubViewport.new()  # unused placeholder so the next rebuild frees the texture node
+			_tex = TextureRect.new()
+			_tex.texture = load("res://assets/ui/icon_%s.png" % kind)
+			_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+			_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(_view)
+			add_child(_tex)
+			return
 		if not ICONS_3D.has(kind):
 			return
 		_view = SubViewport.new()
@@ -226,6 +238,8 @@ class Icon extends Control:
 		add_child(_tex)
 
 	func _draw() -> void:
+		if ICONS_PNG.has(kind) or ICONS_3D.has(kind):
+			return
 		var c := size / 2.0
 		var r := minf(size.x, size.y) / 2.0 - 1.0
 		match kind:
