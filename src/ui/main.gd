@@ -416,7 +416,7 @@ func _fit_camera() -> void:
 	var vs := get_viewport().get_visible_rect().size
 	if vs.y <= 0.0:
 		return
-	var phone_ratio := 540.0 / 960.0
+	var phone_ratio := 540.0 / 1170.0
 	if vs.x / vs.y > phone_ratio:
 		cam.keep_aspect = Camera3D.KEEP_HEIGHT
 		cam.size = VIEW_WIDTH / phone_ratio
