@@ -229,12 +229,12 @@ func _build_island() -> void:
 			col = Color("2fb37a")
 		elif kind == "mini_game":
 			col = Color("a45be8")
-		var t := Models.tile_block(self, TILE * 0.92, col, tile_pos(i) + Vector3(0, -0.07, 0))
+		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step":
 			var emblem := MeshInstance3D.new()
 			var quad := PlaneMesh.new()
-			quad.size = Vector2(1.15, 1.15)
+			quad.size = Vector2(1.22, 1.22)
 			emblem.mesh = quad
 			emblem.material_override = _emblem_material()
 			emblem.position = tile_pos(i) + Vector3(0, 0.115, 0)
