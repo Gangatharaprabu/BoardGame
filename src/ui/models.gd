@@ -76,6 +76,16 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 	return t
 
 
+## A gold coin embossed flat on a tile.
+static func coin(radius := 0.34) -> Node3D:
+	var root := Node3D.new()
+	var gold := mat(Color("ffc83d"), 0.25, 0.35)
+	add(root, cyl(radius, radius * 1.04, 0.05, 28), gold, Vector3(0, 0.025, 0))
+	add(root, torus(radius * 0.82, radius * 0.94), mat(Color("e09a1a"), 0.2, 0.4), Vector3(0, 0.055, 0))
+	add(root, cyl(radius * 0.55, radius * 0.55, 0.03, 20), mat(Color("ffe27a"), 0.3, 0.3), Vector3(0, 0.06, 0))
+	return root
+
+
 ## A soft dark blob under an object so it sits on the ground instead of floating.
 static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
 	var m := StandardMaterial3D.new()

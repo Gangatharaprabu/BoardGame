@@ -205,7 +205,9 @@ func _build_island() -> void:
 		var t := Models.tile_block(self, TILE * 0.92, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step":
-			Models.add(self, Models.cyl(0.13, 0.13, 0.04, 14), Models.mat(Color("ffc83d"), 0.5, 0.3), tile_pos(i) + Vector3(0, 0.1, 0))
+			var cn := Models.coin(0.36)
+			cn.position = tile_pos(i) + Vector3(0, 0.08, 0)
+			add_child(cn)
 		else:
 			var l := _flat_label("START" if kind == "start" else "?", 44 if kind == "start" else 80, Color.WHITE)
 			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
@@ -271,22 +273,19 @@ func _build_pads() -> void:
 			"badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
-## A padlock standing on the pad, turned to face the camera, above the price.
+## A gold disc embossed on the pad with a padlock on it, like the coins on the tiles.
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
-	var gold := Models.mat(Color("ffd25a"), 0.35, 0.35)
-	var dark := Models.mat(Color("3a2410"))
-	var body := Models.add(n, Models.box(Vector3(0.46, 0.38, 0.16)), gold, Vector3(0, 0.22, 0))
-	body.name = "body"
-	# the U-shaped shackle: a ring standing in the same plane as the body, mostly above it
-	var ring := Models.add(n, Models.torus(0.085, 0.17), gold, Vector3(0, 0.46, 0), Vector3(90, 0, 0))
-	ring.scale = Vector3(1.0, 1.0, 1.15)
-	# keyhole
-	Models.add(n, Models.cyl(0.05, 0.05, 0.03, 10), dark, Vector3(0, 0.25, 0.085), Vector3(90, 0, 0))
-	Models.add(n, Models.box(Vector3(0.035, 0.12, 0.03)), dark, Vector3(0, 0.17, 0.085))
-	n.rotation_degrees = Vector3(0, 45, 0)
-	n.position = Vector3(0, 0.1, -0.2)
-	n.scale = Vector3.ONE * 1.25
+	n.add_child(Models.coin(0.36))
+	var dark := Models.mat(Color("6b3d12"))
+	var icon := Node3D.new()
+	icon.position = Vector3(0, 0.08, 0.04)
+	icon.rotation_degrees = Vector3(0, 45, 0)
+	n.add_child(icon)
+	Models.add(icon, Models.box(Vector3(0.24, 0.035, 0.18)), dark, Vector3(0, 0, 0.02))
+	Models.add(icon, Models.torus(0.035, 0.085), dark, Vector3(0, 0, -0.13))
+	Models.add(icon, Models.cyl(0.03, 0.03, 0.04, 8), Models.mat(Color("ffe27a")), Vector3(0, 0.01, 0.02))
+	n.position = Vector3(-0.27, 0.08, -0.27)
 	return n
 
 
@@ -771,7 +770,7 @@ func refresh() -> void:
 			base.material_override = Models.mat(col.darkened(0.55).lerp(Color("8c7a5c"), 0.5), 0.0, 0.8)
 			p.price.visible = true
 			p.price.text = "%d" % engine.pad_unlock_cost(t)
-			p.price.position = Vector3(0.0, 0.11, 0.28)
+			p.price.position = Vector3(0.3, 0.14, 0.3)
 			p.lock.visible = true
 			p.badge.visible = false
 
