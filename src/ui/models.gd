@@ -483,6 +483,19 @@ static func icon_model(kind: String) -> Node3D:
 			add(m, box(Vector3(0.4, 0.04, 0.09)), red, Vector3(0.28, 0.08, 0.18), Vector3(0, 40, 0))
 			add(m, box(Vector3(0.4, 0.04, 0.09)), red, Vector3(0.28, 0.08, 0.18), Vector3(0, -40, 0))
 			add(m, box(Vector3(0.05, 0.03, 0.7)), mat(Color("4a9a64"), 0.0, 0.6), Vector3(-0.3, 0.07, -0.05))
+		"shop":
+			var sk := Node3D.new()
+			sk.rotation_degrees = Vector3(10, 0, 0)
+			root.add_child(sk)
+			var bag := add(sk, sphere(0.55), mat(Color("b8803c"), 0.0, 0.8), Vector3(0, -0.1, 0))
+			bag.scale = Vector3(1.0, 0.9, 1.0)
+			add(sk, cyl(0.22, 0.3, 0.3, 14), mat(Color("b8803c"), 0.0, 0.8), Vector3(0, 0.42, 0))
+			add(sk, torus(0.2, 0.3), mat(Color("c23b2e"), 0.0, 0.5), Vector3(0, 0.34, 0))
+			add(sk, cyl(0.34, 0.2, 0.2, 14), mat(Color("c9954a"), 0.0, 0.8), Vector3(0, 0.62, 0))
+			var cn := coin(0.26)
+			cn.position = Vector3(0, -0.1, 0.52)
+			cn.rotation_degrees = Vector3(90, 0, 0)
+			sk.add_child(cn)
 		"dice":
 			var d := die()
 			d.scale = Vector3.ONE * 1.25

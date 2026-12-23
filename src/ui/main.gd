@@ -55,6 +55,8 @@ var hero_nav: Button
 var map_nav: Button
 var gear_buttons := {}
 var hero_info: Label
+var shop_nav: Button
+var shop_panel: PanelContainer
 var hero_panel: PanelContainer
 var map_panel: PanelContainer
 var map_buttons := []
@@ -518,7 +520,7 @@ func _plaque(parent: Control, expand := true) -> Label:
 func _nav_button(text: String, icon: String) -> Button:
 	var b := Button.new()
 	_flat_nav(b, false)
-	b.custom_minimum_size = Vector2(150, 76)
+	b.custom_minimum_size = Vector2(0, 76)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -538,6 +540,14 @@ func _nav_button(text: String, icon: String) -> Button:
 
 
 ## Nav buttons are flat on the wooden bar; the open one gets a warm glow.
+func _nav_divider(parent: Control) -> void:
+	var d := ColorRect.new()
+	d.color = Color(0, 0, 0, 0.35)
+	d.custom_minimum_size = Vector2(2, 0)
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(d)
+
+
 func _flat_nav(b: Button, active: bool) -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(1.0, 0.78, 0.3, 0.30) if active else Color(0, 0, 0, 0)
@@ -559,7 +569,7 @@ func _parchment_panel() -> PanelContainer:
 	p.offset_left = 14
 	p.offset_right = -14
 	p.offset_top = 200
-	p.offset_bottom = -138
+	p.offset_bottom = -256
 	p.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	p.visible = false
 	return p
@@ -629,8 +639,8 @@ func _build_ui() -> void:
 
 	log_label = Label.new()
 	log_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	log_label.offset_top = -214
-	log_label.offset_bottom = -160
+	log_label.offset_top = -310
+	log_label.offset_bottom = -252
 	log_label.offset_left = 16
 	log_label.offset_right = -16
 	log_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -651,38 +661,36 @@ func _build_ui() -> void:
 	bar.offset_bottom = 8
 	bar.add_theme_stylebox_override("panel", UiKit.nav_bar())
 	root.add_child(bar)
-	for dx in [-62.0, 62.0]:
-		var div := ColorRect.new()
-		div.color = Color(0, 0, 0, 0.35)
-		div.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		div.offset_left = dx - 1
-		div.offset_right = dx + 1
-		div.offset_top = -88
-		div.offset_bottom = -26
-		div.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(div)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_left = 8
+	row.offset_right = -8
+	row.offset_top = -102
+	row.offset_bottom = -20
+	row.add_theme_constant_override("separation", 0)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(row)
+	shop_nav = _nav_button("Shop", "shop")
+	shop_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_nav.pressed.connect(func(): _show_panel("board" if panel == "shop" else "shop"))
+	row.add_child(shop_nav)
+	_nav_divider(row)
 	hero_nav = _nav_button("Hero", "hero")
-	hero_nav.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hero_nav.offset_left = 18
-	hero_nav.offset_right = 168
-	hero_nav.offset_top = -102
-	hero_nav.offset_bottom = -22
+	hero_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
-	root.add_child(hero_nav)
+	row.add_child(hero_nav)
+	_nav_divider(row)
 	map_nav = _nav_button("Map", "map")
-	map_nav.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	map_nav.offset_left = -168
-	map_nav.offset_right = -18
-	map_nav.offset_top = -102
-	map_nav.offset_bottom = -22
+	map_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_nav.pressed.connect(func(): _show_panel("board" if panel == "map" else "map"))
-	root.add_child(map_nav)
+	row.add_child(map_nav)
+	# the dice button floats above the bar
 	roll_button = Button.new()
 	roll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	roll_button.offset_left = -62
 	roll_button.offset_right = 62
-	roll_button.offset_top = -148
-	roll_button.offset_bottom = -22
+	roll_button.offset_top = -244
+	roll_button.offset_bottom = -118
 	roll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	roll_button.add_theme_stylebox_override("normal", UiKit.plate("gold", 30.0))
 	roll_button.add_theme_stylebox_override("hover", UiKit.plate_shaded("gold", Color(1.06, 1.06, 1.06), 30.0))
@@ -760,6 +768,25 @@ func _build_panels(root: Control) -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hv.add_child(hint)
 
+	# the Shop screen: a placeholder until the store is designed
+	shop_panel = _parchment_panel()
+	root.add_child(shop_panel)
+	var sv := VBoxContainer.new()
+	sv.add_theme_constant_override("separation", 14)
+	shop_panel.add_child(sv)
+	var st := Label.new()
+	st.text = "Shop"
+	st.add_theme_font_size_override("font_size", 34)
+	st.add_theme_color_override("font_color", UiKit.INK)
+	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sv.add_child(st)
+	var sn := Label.new()
+	sn.text = "Coming soon.\n\nThis is where players will be able to buy gold, scrolls and Sundust, and find special offers."
+	sn.add_theme_font_size_override("font_size", 21)
+	sn.add_theme_color_override("font_color", UiKit.INK)
+	sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(sn)
+
 	# the Map screen: pick the next node, see its story and enemy
 	map_panel = _parchment_panel()
 	root.add_child(map_panel)
@@ -798,8 +825,10 @@ func engine_level_count() -> int:
 
 func _show_panel(which: String) -> void:
 	panel = which
+	_flat_nav(shop_nav, which == "shop")
 	_flat_nav(hero_nav, which == "hero")
 	_flat_nav(map_nav, which == "map")
+	shop_panel.visible = which == "shop"
 	hero_panel.visible = which == "hero"
 	map_panel.visible = which == "map"
 	roll_icon.set_kind("dice" if which == "board" else "board")
