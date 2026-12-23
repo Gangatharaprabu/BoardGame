@@ -166,7 +166,7 @@ static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 ## An icon. The ones in ICONS_3D are small 3D models rendered once on a transparent background;
 ## the rest ("plus") are drawn as vectors.
 class Icon extends Control:
-	const ICONS_3D := ["coin", "scroll", "dust", "hero", "map", "dice", "board", "shop"]
+	const ICONS_3D := ["coin", "scroll", "dust", "hero", "map", "shop"]
 	var kind := "coin"
 	var _view: SubViewport
 	var _tex: TextureRect
