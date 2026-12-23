@@ -1401,21 +1401,30 @@ func _sync_scroll(pop: bool) -> void:
 func _add_hazard_node(tile: int, element: String, kind: String, pop := false) -> void:
 	_remove_hazard(tile)
 	var node := Node3D.new()
+	# an irregular splat on the tile, like a blob that landed and splashed: a dark layer under a lighter one
+	var tex: Texture2D = load("res://assets/ui/splat.png")
 	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.6
-	c.bottom_radius = 0.6
-	c.height = 0.1
-	m.mesh = c
-	m.material_override = Models.mat(ELEMENT_COLORS[element].darkened(0.1), 0.9, 0.4)
-	node.add_child(m)
 	var edge := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.58
-	t.outer_radius = 0.7
-	edge.mesh = t
-	edge.material_override = Models.mat(ELEMENT_COLORS[element].lightened(0.5), 1.4, 0.3)
-	node.add_child(edge)
+	var base_col: Color = ELEMENT_COLORS[element]
+	var spin := randf() * TAU
+	for layer in 2:
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE * (1.65 if layer == 0 else 1.2)
+		q.orientation = PlaneMesh.FACE_Y
+		var sm := StandardMaterial3D.new()
+		sm.albedo_texture = tex
+		sm.albedo_color = base_col.darkened(0.2) if layer == 0 else base_col.lightened(0.25)
+		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		sm.roughness = 0.3
+		sm.emission_enabled = true
+		sm.emission = base_col
+		sm.emission_energy_multiplier = 0.25 if layer == 0 else 0.5
+		var mi := m if layer == 0 else edge
+		mi.mesh = q
+		mi.material_override = sm
+		mi.rotation.y = spin + (0.0 if layer == 0 else 1.9)
+		mi.position.y = 0.0 if layer == 0 else 0.015
+		node.add_child(mi)
 	node.add_child(vfx.ambient(element))
 	var l := _label3d("SLOW" if kind == "slow" else "DMG", 26)
 	l.position = Vector3(0, 1.0, 0)
@@ -1425,8 +1434,8 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false) ->
 	hazard_nodes[tile] = node
 	# a gentle pulse so it reads as "live"
 	var loop := node.create_tween().set_loops()
-	loop.tween_property(m, "scale", Vector3(1.15, 1.0, 1.15), 0.6 / anim_speed).set_trans(Tween.TRANS_SINE)
-	loop.tween_property(m, "scale", Vector3(0.9, 1.0, 0.9), 0.6 / anim_speed).set_trans(Tween.TRANS_SINE)
+	loop.tween_property(edge, "scale", Vector3(1.1, 1.0, 1.1), 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
+	loop.tween_property(edge, "scale", Vector3(0.92, 1.0, 0.92), 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
 	if pop:
 		node.scale = Vector3.ONE * 0.05
 		create_tween().tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
