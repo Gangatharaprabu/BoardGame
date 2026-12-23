@@ -90,10 +90,11 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 ## A gold coin embossed flat on a tile.
 static func coin(radius := 0.34) -> Node3D:
 	var root := Node3D.new()
-	var gold := mat(Color("ffc83d"), 0.25, 0.35)
-	add(root, cyl(radius, radius * 1.04, 0.05, 28), gold, Vector3(0, 0.025, 0))
-	add(root, torus(radius * 0.82, radius * 0.94), mat(Color("e09a1a"), 0.2, 0.4), Vector3(0, 0.055, 0))
-	add(root, cyl(radius * 0.55, radius * 0.55, 0.03, 20), mat(Color("ffe27a"), 0.3, 0.3), Vector3(0, 0.06, 0))
+	# dark rim first, so the coin reads as a distinct embossed disc even on a light tile
+	add(root, cyl(radius * 1.12, radius * 1.12, 0.03, 28), mat(Color("5a3510"), 0.0, 0.8), Vector3(0, 0.015, 0))
+	add(root, cyl(radius, radius * 1.02, 0.06, 28), mat(Color("e0a21c"), 0.0, 0.4), Vector3(0, 0.05, 0))
+	add(root, torus(radius * 0.7, radius * 0.84), mat(Color("a8690c"), 0.0, 0.5), Vector3(0, 0.085, 0))
+	add(root, cyl(radius * 0.5, radius * 0.5, 0.03, 20), mat(Color("f2c23a"), 0.0, 0.35), Vector3(0, 0.095, 0))
 	return root
 
 
@@ -114,8 +115,8 @@ static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
 
 ## A tile with a darker base and a lighter, slightly inset top: reads as a chunky bevelled block.
 static func tile_block(parent: Node3D, size: float, color: Color, pos: Vector3) -> MeshInstance3D:
-	var base := add(parent, box(Vector3(size, 0.3, size)), mat(color.darkened(0.3), 0.0, 0.8), pos)
-	add(base, box(Vector3(size - 0.14, 0.1, size - 0.14)), mat(color.lightened(0.08), 0.0, 0.7), Vector3(0, 0.12, 0))
+	var base := add(parent, box(Vector3(size, 0.3, size)), mat(color.darkened(0.4), 0.0, 0.8), pos)
+	add(base, box(Vector3(size - 0.14, 0.1, size - 0.14)), mat(color.darkened(0.08), 0.0, 0.7), Vector3(0, 0.12, 0))
 	return base
 
 

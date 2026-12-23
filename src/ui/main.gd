@@ -197,7 +197,7 @@ func _build_island() -> void:
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
-		var col := Color("b9824a")
+		var col := Color("c07a36")
 		if kind == "start":
 			col = Color("3ecf6a")
 		elif kind == "mini_game":
