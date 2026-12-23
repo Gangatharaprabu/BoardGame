@@ -191,9 +191,10 @@ func _build_island() -> void:
 	# the sand road under the ring, and a lawn inside it
 	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("dcc08a")), Vector3(0, -0.13, 0))
 	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("52b06c")), Vector3(0, -0.12, 0))
-	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("d2b47c")), Vector3(0, -0.09, 0))
+	var arena := Models.add(self, Models.cyl(TILE * 1.9, TILE * 1.9, 0.08, 40), Models.mat(Color("b4915a"), 0.0, 1.0), Vector3(0, -0.09, 0))
 	arena.name = "arena"
-	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("c4aa72")), Vector3(0, -0.04, 0))
+	Models.add(self, Models.torus(TILE * 1.8, TILE * 1.95), Models.mat(Color("b8975a")), Vector3(0, -0.04, 0))
+	_sprinkle_sand(arena)
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
@@ -237,6 +238,31 @@ func _build_sky() -> void:
 		c.position = Vector3(cos(a), 0, sin(a)) * (9.5 + randf() * 3.0) + Vector3(0, -1.0 + randf() * 3.0, 0)
 		add_child(c)
 		Models.loop_prop(c, "position:x", c.position.x - 0.8, c.position.x + 0.8, 7.0 + randf() * 4.0)
+
+
+## Pebbles, grains and soft ripples on the arena so it reads as sand, not a flat disc.
+func _sprinkle_sand(arena: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var dark := Models.mat(Color("96763f"), 0.0, 1.0)
+	var light := Models.mat(Color("c9a870"), 0.0, 1.0)
+	var stone := Models.mat(Color("a89572"), 0.0, 0.9)
+	var r := TILE * 1.9
+	for i in 170:
+		var ang := rng.randf() * TAU
+		var dist := sqrt(rng.randf()) * (r - 0.25)
+		var pos := Vector3(cos(ang) * dist, 0.06, sin(ang) * dist)
+		var kind := rng.randf()
+		var m: MeshInstance3D
+		if kind < 0.55:
+			m = Models.add(arena, Models.cyl(0.05, 0.05, 0.02, 6), dark, pos)
+			m.scale = Vector3(rng.randf_range(0.8, 1.8), 1, rng.randf_range(0.8, 1.8))
+		elif kind < 0.85:
+			m = Models.add(arena, Models.cyl(0.045, 0.045, 0.02, 6), light, pos)
+		else:
+			m = Models.add(arena, Models.sphere(0.07), stone, pos + Vector3(0, 0.02, 0))
+			m.scale = Vector3(1.3, 0.55, 1.0)
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_pads() -> void:
