@@ -283,7 +283,9 @@ class Icon extends Control:
 				draw_colored_polygon(PackedVector2Array([c, ur, lr, bot]), Color("e2cfc4"))
 				var edge := Color("9b6b3a")
 				for seg in [[top, ur], [ur, lr], [lr, bot], [bot, ll], [ll, ul], [ul, top], [ul, c], [ur, c], [c, bot]]:
-					draw_line(seg[0], seg[1], edge, 2.0)
+					draw_line(seg[0], seg[1], edge, 3.0, true)
+				for corner in [top, ur, lr, bot, ll, ul, c]:
+					draw_circle(corner, 1.5, edge)  # round off the joints
 				var pip := Color("b8412a")
 				var pr := k * 0.1
 				draw_circle(c + Vector2(0, -k * 0.5), pr, pip)                                   # top: 1

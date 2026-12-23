@@ -53,10 +53,81 @@ static func add(parent: Node3D, mesh: Mesh, material: Material, pos := Vector3.Z
 	return mi
 
 
-static func box(size: Vector3) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = size
-	return b
+static var _rbox_cache := {}
+
+
+## A box with soft, rounded edges and corners and smooth shading. `rounding` is the radius as a fraction of the
+## thinnest side, capped so big slabs do not get blobby.
+static func box(size: Vector3, rounding := 0.45, max_radius := 0.18) -> ArrayMesh:
+	var r := minf(minf(size.x, minf(size.y, size.z)) * rounding, max_radius)
+	r = minf(r, minf(size.x, minf(size.y, size.z)) * 0.5 - 0.001)
+	var key := "%.3f_%.3f_%.3f_%.3f" % [size.x, size.y, size.z, r]
+	if _rbox_cache.has(key):
+		return _rbox_cache[key]
+	var h := size / 2.0
+	var inner := h - Vector3(r, r, r)
+	# grid coordinates along one axis: the flat middle plus a few steps through each rounded end
+	var steps := 4
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var faces := [
+		[Vector3.RIGHT, Vector3.UP, Vector3.BACK],       # normal +X: u=Y, v=Z  (u x v = +X)
+		[Vector3.LEFT, Vector3.BACK, Vector3.UP],        # -X
+		[Vector3.UP, Vector3.BACK, Vector3.RIGHT],       # +Y
+		[Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],     # -Y
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP],       # +Z
+		[Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],    # -Z
+	]
+	for f in faces:
+		var n: Vector3 = f[0]
+		var ua: Vector3 = f[1]
+		var va: Vector3 = f[2]
+		var uh: float = absf(ua.dot(h))
+		var vh: float = absf(va.dot(h))
+		var ui: float = absf(ua.dot(inner))
+		var vi: float = absf(va.dot(inner))
+		var us := _grid(uh, ui, steps)
+		var vs := _grid(vh, vi, steps)
+		var base := verts.size()
+		for vv in vs:
+			for uu in us:
+				var p: Vector3 = n * absf(n.dot(h)) + ua * uu + va * vv
+				var q := Vector3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
+				var d := p - q
+				var nn := d.normalized() if d.length() > 0.00001 else n
+				verts.append(q + nn * r)
+				norms.append(nn)
+				uvs.append(Vector2((uu + uh) / (2.0 * uh), (vv + vh) / (2.0 * vh)))
+		var w := us.size()
+		for j in vs.size() - 1:
+			for i in w - 1:
+				var a := base + j * w + i
+				var b := a + 1
+				var c := a + w
+				var d2 := c + 1
+				idx.append_array([a, c, b, b, c, d2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_rbox_cache[key] = mesh
+	return mesh
+
+
+## Sample positions from -half to +half: dense through the rounded ends, sparse across the flat middle.
+static func _grid(half: float, inner: float, steps: int) -> Array:
+	var out: Array = []
+	for i in steps + 1:
+		out.append(-half + (half - inner) * float(i) / steps)
+	for i in range(steps + 1):
+		out.append(inner + (half - inner) * float(i) / steps)
+	return out
 
 
 static func cyl(r_top: float, r_bottom: float, h: float, sides := 20) -> CylinderMesh:
@@ -467,7 +538,7 @@ const PIPS := {
 static func die() -> Node3D:
 	var root := Node3D.new()
 	var s := 0.9
-	var body := add(root, box(Vector3(s, s, s)), mat(Color("fff6e0"), 0.0, 0.35))
+	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("fff6e0"), 0.0, 0.35))
 	body.name = "cube"
 	body.name = "cube"
 	var faces := {
