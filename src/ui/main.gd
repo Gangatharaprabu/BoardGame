@@ -753,16 +753,9 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 56)
+	var ic := UiKit.Icon.new(icon, 70)  # icon only, no label
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
-	var lb := Label.new()
-	lb.text = text
-	lb.add_theme_font_size_override("font_size", 22)
-	lb.add_theme_color_override("font_color", Color("6a4a2e"))
-	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(lb)
 	b.add_child(v)
 	return b
 
