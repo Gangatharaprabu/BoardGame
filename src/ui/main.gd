@@ -257,8 +257,8 @@ func _build_pads() -> void:
 		var base := Models.add(area, Models.box(wide), _material(Color("9a8a6a")), Vector3(0, 0.0, 0))
 		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("5a3418")), Vector3(0, -0.04, 0))
 		rim.name = "rim"
-		var price := _flat_label("", 84, Color("ffffff"))
-		price.outline_size = 22
+		var price := _flat_label("", 62, Color("ffffff"))
+		price.outline_size = 16
 		price.outline_modulate = Color(0.1, 0.35, 0.18)
 		price.position = Vector3(0, 0.11, 0)
 		area.add_child(price)
