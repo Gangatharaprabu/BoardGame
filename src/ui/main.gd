@@ -268,7 +268,7 @@ func _build_sand_patch(arena: Node3D) -> void:
 	# pale flagstones around the middle, where the enemy stands
 	var slabs: Array = []
 	var slab_cores: Array = []  # each slab shrunk a little; the ring between is the dark joint
-	for i in 7:
+	for i in 0:  # flagstones removed
 		var ang := TAU * float(i) / 7.0 + 0.3
 		var c := Vector2.from_angle(ang) * rng.randf_range(0.5, 1.3)
 		var sl := PackedVector2Array()
@@ -351,7 +351,7 @@ func _build_sand_patch(arena: Node3D) -> void:
 	# a handful of small stones near the edge of the patch
 	var stone := Models.mat(Color("8c8070"), 0.0, 0.9)
 	var placed := 0
-	while placed < 14:
+	while placed < 0:  # small stones removed
 		var w2 := Vector2(rng.randf_range(-3.6, 3.6), rng.randf_range(-3.6, 3.6))
 		if not Geometry2D.is_point_in_polygon(w2, main) or w2.length() < 2.4:
 			continue
