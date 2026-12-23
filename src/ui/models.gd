@@ -428,13 +428,15 @@ static func weapon(element: String) -> Node3D:
 ## A folded scroll lying flat on the board, aligned with the tile grid.
 static func scroll() -> Node3D:
 	var root := Node3D.new()
-	var glow := add(root, cyl(0.62, 0.62, 0.02, 24), mat(Color("ffd86a"), 1.2), Vector3(0, 0.06, 0))
-	loop_prop(glow, "scale", Vector3.ONE * 0.85, Vector3.ONE * 1.1, 0.8)
+	# a deep blue pad with a gold rim, so the pale scroll stands out against the light tiles
+	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("2b4fb0"), 0.5, 0.5), Vector3(0, 0.06, 0))
+	add(root, torus(0.58, 0.68), mat(Color("ffd25a"), 0.9, 0.4), Vector3(0, 0.08, 0))
+	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
 	var body := Node3D.new()
 	body.position = Vector3(0, 0.35, 0)
 	root.add_child(body)
-	var paper := mat(Color("f3e2b3"))
-	var edge := mat(Color("d9a94e"))
+	var paper := mat(Color("fff6dc"))
+	var edge := mat(Color("c98a2a"))
 	# the folded sheet: three panels with creases
 	add(body, box(Vector3(0.62, 0.05, 0.46)), paper, Vector3(0, 0, 0))
 	for x in [-0.1, 0.12]:
