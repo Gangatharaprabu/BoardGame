@@ -244,65 +244,121 @@ func _build_sky() -> void:
 		Models.loop_prop(c, "position:x", c.position.x - 0.8, c.position.x + 0.8, 7.0 + randf() * 4.0)
 
 
-## Overlapping flat blobs give the sand an uneven, hand-painted outline, with a darker edge underneath.
+## The central ground: a soft, painterly pink-beige patch with irregular angular edges, a few pale
+## flagstones and mottled colour, drawn into one texture with a soft transparent edge.
 func _build_sand_patch(arena: Node3D) -> void:
+	const SIDE := 8.0   # world units covered by the texture
+	const N := 176      # texture resolution
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var blobs: Array = [[Vector2.ZERO, TILE * 1.6]]
+	# the patch outline: one big angular polygon plus a few smaller overlapping ones
+	var polys: Array = []
+	var main := PackedVector2Array()
 	for i in 11:
-		var ang := TAU * float(i) / 11.0 + rng.randf_range(-0.2, 0.2)
-		var rad := rng.randf_range(0.8, 1.7)
-		var dist := minf(rng.randf_range(TILE * 1.1, TILE * 1.6), TILE * 1.95 - rad)
-		blobs.append([Vector2(cos(ang), sin(ang)) * dist, rad])
-	var edge := Models.mat(Color("8a6c3a"), 0.0, 1.0)
-	var tones := [Models.mat(Color("b4915a"), 0.0, 1.0), Models.mat(Color("b8955d"), 0.0, 1.0), Models.mat(Color("b08f58"), 0.0, 1.0)]
-	var n := 0
-	for bl in blobs:
-		var c: Vector2 = bl[0]
-		var r: float = bl[1]
-		var rim := Models.add(arena, Models.cyl(r + 0.1, r + 0.1, 0.06, 24), edge, Vector3(c.x, -0.01 + n * 0.0004, c.y))
-		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n += 1
-	n = 0
-	for bl in blobs:
-		var c2: Vector2 = bl[0]
-		var r2: float = bl[1]
-		var top := Models.add(arena, Models.cyl(r2, r2, 0.08, 24), tones[n % 3], Vector3(c2.x, 0.0 + n * 0.0006, c2.y))
-		top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n += 1
-	_sprinkle_sand(arena, blobs)
-
-
-## Pebbles and grains, only where there is sand.
-func _sprinkle_sand(arena: Node3D, blobs: Array) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var dark := Models.mat(Color("96763f"), 0.0, 1.0)
-	var light := Models.mat(Color("c9a870"), 0.0, 1.0)
-	var stone := Models.mat(Color("a89572"), 0.0, 0.9)
-	var count := 0
-	while count < 170:
-		var pos2 := Vector2(rng.randf_range(-3.3, 3.3), rng.randf_range(-3.3, 3.3))
-		var inside := false
-		for bl in blobs:
-			if pos2.distance_to(bl[0]) < float(bl[1]) - 0.2:
-				inside = true
-				break
-		if not inside:
+		var ang := TAU * float(i) / 11.0 + rng.randf_range(-0.12, 0.12)
+		main.append(Vector2(cos(ang), sin(ang)) * rng.randf_range(2.9, 3.5))
+	polys.append(main)
+	for k in 4:
+		var c := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2.2, 3.0)
+		var pg := PackedVector2Array()
+		for i in 7:
+			var ang := TAU * float(i) / 7.0 + rng.randf_range(-0.2, 0.2)
+			pg.append(c + Vector2(cos(ang), sin(ang)) * rng.randf_range(0.8, 1.2))
+		polys.append(pg)
+	# pale flagstones around the middle, where the enemy stands
+	var slabs: Array = []
+	var slab_cores: Array = []  # each slab shrunk a little; the ring between is the dark joint
+	for i in 7:
+		var ang := TAU * float(i) / 7.0 + 0.3
+		var c := Vector2.from_angle(ang) * rng.randf_range(0.5, 1.3)
+		var sl := PackedVector2Array()
+		for j in 5:
+			var aj := TAU * float(j) / 5.0 + rng.randf_range(-0.25, 0.25)
+			sl.append(c + Vector2(cos(aj), sin(aj)) * rng.randf_range(0.6, 0.85))
+		slabs.append(sl)
+		slab_cores.append(Geometry2D.offset_polygon(sl, -0.07))
+	var noise := FastNoiseLite.new()
+	noise.seed = 5
+	noise.frequency = 0.9
+	var fine := FastNoiseLite.new()
+	fine.seed = 9
+	fine.frequency = 3.5
+	var mask: Array = []
+	mask.resize(N * N)
+	for y in N:
+		for x in N:
+			var w := Vector2((float(x) / N - 0.5) * SIDE, (float(y) / N - 0.5) * SIDE)
+			var inside := 0.0
+			for pg in polys:
+				if Geometry2D.is_point_in_polygon(w, pg):
+					inside = 1.0
+					break
+			mask[y * N + x] = inside
+	# soften the edge twice with a small box blur
+	for pass_i in 2:
+		var soft: Array = mask.duplicate()
+		for y in range(1, N - 1):
+			for x in range(1, N - 1):
+				var t := 0.0
+				for dy in [-1, 0, 1]:
+					for dx in [-1, 0, 1]:
+						t += mask[(y + dy) * N + x + dx]
+				soft[y * N + x] = t / 9.0
+		mask = soft
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var base := Color("ad927a")
+	for y in N:
+		for x in N:
+			var m: float = mask[y * N + x]
+			if m <= 0.01:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var w := Vector2((float(x) / N - 0.5) * SIDE, (float(y) / N - 0.5) * SIDE)
+			var n1 := noise.get_noise_2d(w.x * 2.0, w.y * 2.0)
+			var n2 := fine.get_noise_2d(w.x, w.y)
+			var col := base.lightened(0.10 * n1 + 0.05 * n2)
+			col = col.lerp(Color("9c8470"), clampf(n1 * 0.6, 0.0, 0.5))  # darker pinkish patches
+			# flagstones: a paler grey, with a darker joint near each edge
+			for si in slabs.size():
+				var sl: PackedVector2Array = slabs[si]
+				if Geometry2D.is_point_in_polygon(w, sl):
+					col = Color("b5ad9e").lightened(0.06 * n2)
+					var joint := true
+					for sp in slab_cores[si]:
+						if Geometry2D.is_point_in_polygon(w, sp):
+							joint = false
+							break
+					if joint:
+						col = Color("857b6c")
+					break
+			col.a = clampf(m * 1.4 - 0.15, 0.0, 1.0)
+			img.set_pixel(x, y, col)
+	var tex := ImageTexture.create_from_image(img)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = tex
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.roughness = 1.0
+	mat.metallic_specular = 0.0
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	var quad := PlaneMesh.new()
+	quad.size = Vector2(SIDE, SIDE)
+	var mi := MeshInstance3D.new()
+	mi.mesh = quad
+	mi.material_override = mat
+	mi.position = Vector3(0, 0.03, 0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arena.add_child(mi)
+	# a handful of small stones near the edge of the patch
+	var stone := Models.mat(Color("8c8070"), 0.0, 0.9)
+	var placed := 0
+	while placed < 14:
+		var w2 := Vector2(rng.randf_range(-3.6, 3.6), rng.randf_range(-3.6, 3.6))
+		if not Geometry2D.is_point_in_polygon(w2, main) or w2.length() < 2.4:
 			continue
-		count += 1
-		var pos := Vector3(pos2.x, 0.065, pos2.y)
-		var kind := rng.randf()
-		var m: MeshInstance3D
-		if kind < 0.55:
-			m = Models.add(arena, Models.cyl(0.05, 0.05, 0.02, 6), dark, pos)
-			m.scale = Vector3(rng.randf_range(0.8, 1.8), 1, rng.randf_range(0.8, 1.8))
-		elif kind < 0.85:
-			m = Models.add(arena, Models.cyl(0.045, 0.045, 0.02, 6), light, pos)
-		else:
-			m = Models.add(arena, Models.sphere(0.07), stone, pos + Vector3(0, 0.02, 0))
-			m.scale = Vector3(1.3, 0.55, 1.0)
-		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		placed += 1
+		var st := Models.add(arena, Models.sphere(rng.randf_range(0.06, 0.12)), stone, Vector3(w2.x, 0.06, w2.y))
+		st.scale = Vector3(1.3, 0.55, 1.0)
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_pads() -> void:
