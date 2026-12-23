@@ -410,9 +410,25 @@ func _build_enemies() -> void:
 
 # ------------------------------------------------------------------ camera
 
+## Keep the same amount of board on screen whatever the window shape: fit the width on tall
+## phones, and fit the height on wider or squarer windows so the board is not cropped.
+func _fit_camera() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	if vs.y <= 0.0:
+		return
+	var phone_ratio := 540.0 / 960.0
+	if vs.x / vs.y > phone_ratio:
+		cam.keep_aspect = Camera3D.KEEP_HEIGHT
+		cam.size = VIEW_WIDTH / phone_ratio
+	else:
+		cam.keep_aspect = Camera3D.KEEP_WIDTH
+		cam.size = VIEW_WIDTH
+
+
 func _process(delta: float) -> void:
 	if rig == null or hero == null:
 		return
+	_fit_camera()
 	# follow the hero, but never let the enemies leave the screen
 	var enemy_c := Vector3(0, 0, -0.5)
 	var f := hero.position.lerp(enemy_c, 0.5)
