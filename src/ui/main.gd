@@ -157,7 +157,7 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Models.soft(Color("6cc4ea"))
+	e.background_color = Color("4f7c96")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("fff1d6")
 	e.ambient_light_energy = 0.3
@@ -230,7 +230,7 @@ func _build_island() -> void:
 
 func _build_sky() -> void:
 	# open water around the island and a few drifting clouds
-	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("34a4dc"), 0.12, 0.2), Vector3(0, -3.2, 0))
+	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("3d7592"), 0.0, 0.5), Vector3(0, -3.2, 0))
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 6:
 		var c := Models.cloud(1.1 + randf() * 0.8)

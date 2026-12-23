@@ -123,7 +123,7 @@ static func tile_block(parent: Node3D, size: float, color: Color, pos: Vector3) 
 ## A fluffy cloud made of a few spheres.
 static func cloud(size := 1.0) -> Node3D:
 	var root := Node3D.new()
-	var white := mat(Color("ffffff"), 0.4, 1.0)
+	var white := mat(Color("7396ad"), 0.0, 1.0)  # a lighter shade of the sky, so clouds stand out gently
 	for p in [Vector3(0, 0, 0), Vector3(0.9, -0.1, 0.1), Vector3(-0.9, -0.1, -0.1), Vector3(0.4, 0.25, 0), Vector3(-0.4, 0.2, 0.1)]:
 		var b := add(root, sphere(0.7), white, p)
 		b.scale = Vector3(1.0, 0.7, 1.0)
