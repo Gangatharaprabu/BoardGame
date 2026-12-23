@@ -424,3 +424,77 @@ static func pillar(height := 1.8) -> Node3D:
 	add(root, cyl(0.3, 0.34, height, 10), stone, Vector3(0, 0.25 + height / 2.0, 0))
 	add(root, box(Vector3(0.8, 0.2, 0.8)), mat(Color("b5a07a")), Vector3(0, 0.35 + height, 0))
 	return root
+
+
+# ------------------------------------------------------------------ 3D icons (rendered into the UI)
+
+## Small chunky models for the HUD icons. Each fits roughly inside a 1.4 unit cube around the origin.
+static func icon_model(kind: String) -> Node3D:
+	var root := Node3D.new()
+	match kind:
+		"coin":
+			var stack := Node3D.new()
+			stack.rotation_degrees = Vector3(62, 0, 0)
+			for i in 3:
+				var c := coin(0.5)
+				c.position = Vector3(0.0, i * 0.11 - 0.1, 0.0)
+				stack.add_child(c)
+			root.add_child(stack)
+		"scroll":
+			var tilt := Node3D.new()
+			tilt.rotation_degrees = Vector3(18, 0, 14)
+			root.add_child(tilt)
+			add(tilt, cyl(0.3, 0.3, 1.1, 20), mat(Color("f6e4b4"), 0.0, 0.6), Vector3.ZERO, Vector3(0, 0, 90))
+			for sx in [-0.58, 0.58]:
+				add(tilt, cyl(0.37, 0.37, 0.16, 20), mat(Color("b4742c"), 0.0, 0.5), Vector3(sx, 0, 0), Vector3(0, 0, 90))
+				add(tilt, cyl(0.17, 0.17, 0.22, 12), mat(Color("e0a23a"), 0.1, 0.4), Vector3(sx * 1.2, 0, 0), Vector3(0, 0, 90))
+			add(tilt, cyl(0.32, 0.32, 0.14, 20), mat(Color("c23b2e"), 0.0, 0.5), Vector3.ZERO, Vector3(0, 0, 90))
+		"dust":
+			var g := Node3D.new()
+			g.rotation_degrees = Vector3(12, 25, 8)
+			root.add_child(g)
+			var gem := mat(Color("b46cff"), 0.5, 0.2)
+			add(g, cyl(0.0, 0.5, 0.55, 6), gem, Vector3(0, 0.27, 0))
+			add(g, cyl(0.5, 0.0, 0.55, 6), mat(Color("8a3fe0"), 0.4, 0.2), Vector3(0, -0.27, 0))
+			add(root, sphere(0.07), mat(Color("ffffff"), 1.0), Vector3(0.55, 0.5, 0.2))
+			add(root, sphere(0.05), mat(Color("ffffff"), 1.0), Vector3(-0.55, 0.15, 0.3))
+		"hero":
+			var h := Node3D.new()
+			root.add_child(h)
+			var steel := mat(Color("a9b4c8"), 0.0, 0.3)
+			var dome := add(h, sphere(0.55), steel, Vector3(0, 0.05, 0))
+			dome.scale = Vector3(1.0, 0.95, 1.0)
+			add(h, torus(0.5, 0.64), mat(Color("e0a23a"), 0.0, 0.35), Vector3(0, -0.2, 0))
+			add(h, box(Vector3(0.7, 0.14, 0.3)), mat(Color("2a2f3c"), 0.0, 0.6), Vector3(0, -0.02, 0.45))
+			add(h, box(Vector3(0.1, 0.1, 0.34)), mat(Color("2a2f3c"), 0.0, 0.6), Vector3(0, -0.2, 0.48))
+			var crest := add(h, box(Vector3(0.1, 0.36, 0.8)), mat(Color("d03a30"), 0.0, 0.5), Vector3(0, 0.55, 0))
+			crest.rotation_degrees.x = -8
+		"map":
+			var m := Node3D.new()
+			m.rotation_degrees = Vector3(58, 0, 0)
+			root.add_child(m)
+			var paper := mat(Color("f0d9a0"), 0.0, 0.8)
+			var paper2 := mat(Color("e0c27c"), 0.0, 0.8)
+			for i in 3:
+				var panel := add(m, box(Vector3(0.46, 0.05, 1.0)), paper if i != 1 else paper2, Vector3((i - 1) * 0.43, 0.02 if i == 1 else 0.0, 0))
+				panel.rotation_degrees.y = 0
+				panel.rotation_degrees.z = (6 if i != 1 else -6)
+			var red := mat(Color("d03a30"), 0.2, 0.5)
+			add(m, box(Vector3(0.4, 0.04, 0.09)), red, Vector3(0.28, 0.08, 0.18), Vector3(0, 40, 0))
+			add(m, box(Vector3(0.4, 0.04, 0.09)), red, Vector3(0.28, 0.08, 0.18), Vector3(0, -40, 0))
+			add(m, box(Vector3(0.05, 0.03, 0.7)), mat(Color("4a9a64"), 0.0, 0.6), Vector3(-0.3, 0.07, -0.05))
+		"dice":
+			var d := die()
+			d.scale = Vector3.ONE * 1.25
+			d.rotation_degrees = Vector3(24, 32, 0)
+			root.add_child(d)
+		"board":
+			var b := Node3D.new()
+			b.rotation_degrees = Vector3(16, 40, 0)
+			root.add_child(b)
+			add(b, box(Vector3(1.1, 0.3, 1.1)), mat(Color("8a6a4a"), 0.0, 0.8), Vector3(0, -0.2, 0))
+			add(b, box(Vector3(1.1, 0.14, 1.1)), mat(Color("4aa868"), 0.0, 0.8), Vector3(0, 0.02, 0))
+			var t := tree(0.5)
+			t.position = Vector3(0.0, 0.08, 0.0)
+			b.add_child(t)
+	return root

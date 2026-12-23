@@ -163,14 +163,67 @@ static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 	l.add_theme_constant_override("outline_size", maxi(4, size / 5))
 
 
-## A vector icon: coin, scroll, dust, dice, hero, map, board.
+## An icon. The ones in ICONS_3D are small 3D models rendered once on a transparent background;
+## the rest ("plus") are drawn as vectors.
 class Icon extends Control:
+	const ICONS_3D := ["coin", "scroll", "dust", "hero", "map", "dice", "board"]
 	var kind := "coin"
+	var _view: SubViewport
+	var _tex: TextureRect
 
 	func _init(k := "coin", px := 40) -> void:
 		kind = k
 		custom_minimum_size = Vector2(px, px)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		_rebuild()
+
+	func set_kind(k: String) -> void:
+		kind = k
+		_rebuild()
+		queue_redraw()
+
+	func _rebuild() -> void:
+		if _view:
+			_view.queue_free()
+			_tex.queue_free()
+			_view = null
+		if not ICONS_3D.has(kind):
+			return
+		_view = SubViewport.new()
+		_view.size = Vector2i(192, 192)
+		_view.own_world_3d = true
+		_view.transparent_bg = true
+		_view.msaa_3d = Viewport.MSAA_4X
+		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var cam := Camera3D.new()
+		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+		cam.size = 1.75
+		cam.position = Vector3(0, 0.55, 2.6)
+		cam.rotation_degrees = Vector3(-12, 0, 0)
+		_view.add_child(cam)
+		var sun := DirectionalLight3D.new()
+		sun.rotation_degrees = Vector3(-45, -30, 0)
+		sun.light_energy = 1.1
+		_view.add_child(sun)
+		var env := Environment.new()
+		env.background_mode = Environment.BG_CLEAR_COLOR
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(1, 0.96, 0.9)
+		env.ambient_light_energy = 0.55
+		var we := WorldEnvironment.new()
+		we.environment = env
+		_view.add_child(we)
+		_view.add_child(Models.icon_model(kind))
+		add_child(_view)
+		_tex = TextureRect.new()
+		_tex.texture = _view.get_texture()
+		_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_tex.stretch_mode = TextureRect.STRETCH_SCALE
+		_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_tex)
 
 	func _draw() -> void:
 		var c := size / 2.0

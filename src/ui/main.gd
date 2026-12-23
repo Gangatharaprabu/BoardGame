@@ -428,17 +428,17 @@ func _process(delta: float) -> void:
 
 func _pill(parent: Control, kind: String) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.glass(14))
+	p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	p.add_child(h)
-	h.add_child(UiKit.Icon.new(kind, 30))
+	h.add_child(UiKit.Icon.new(kind, 46))
 	var l := Label.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.outline_label(l, 22)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UiKit.outline_label(l, 24)
 	h.add_child(l)
 	var plus := PanelContainer.new()
 	plus.add_theme_stylebox_override("panel", UiKit.plate("green", 12.0))
@@ -494,7 +494,7 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 36)
+	var ic := UiKit.Icon.new(icon, 62)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var l := Label.new()
@@ -623,7 +623,7 @@ func _build_ui() -> void:
 	hero_nav.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hero_nav.offset_left = 18
 	hero_nav.offset_right = 168
-	hero_nav.offset_top = -98
+	hero_nav.offset_top = -102
 	hero_nav.offset_bottom = -22
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
 	root.add_child(hero_nav)
@@ -631,7 +631,7 @@ func _build_ui() -> void:
 	map_nav.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	map_nav.offset_left = -168
 	map_nav.offset_right = -18
-	map_nav.offset_top = -98
+	map_nav.offset_top = -102
 	map_nav.offset_bottom = -22
 	map_nav.pressed.connect(func(): _show_panel("board" if panel == "map" else "map"))
 	root.add_child(map_nav)
@@ -648,7 +648,7 @@ func _build_ui() -> void:
 	roll_button.add_theme_stylebox_override("disabled", UiKit.plate_shaded("gold", Color(0.7, 0.7, 0.7, 0.9), 30.0))
 	roll_button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	roll_button.pressed.connect(_on_roll_pressed)
-	roll_icon = UiKit.Icon.new("dice", 84)
+	roll_icon = UiKit.Icon.new("dice", 96)
 	roll_icon.set_anchors_preset(Control.PRESET_CENTER)
 	roll_icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -760,8 +760,7 @@ func _show_panel(which: String) -> void:
 	_flat_nav(map_nav, which == "map")
 	hero_panel.visible = which == "hero"
 	map_panel.visible = which == "map"
-	roll_icon.kind = "dice" if which == "board" else "board"
-	roll_icon.queue_redraw()
+	roll_icon.set_kind("dice" if which == "board" else "board")
 	if which == "map":
 		_select_node(selected_node)
 	refresh()
