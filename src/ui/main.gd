@@ -10,7 +10,7 @@ const ELEMENT_COLORS := {
 const SLOT_NAMES := {"helmet": "Helmet", "gloves": "Gloves", "shoes": "Shoes", "armor": "Armor"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
-const VIEW_WIDTH := 13.75             # world units visible across the screen
+const VIEW_WIDTH := 15.2              # world units visible across the screen
 const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
@@ -647,6 +647,78 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 	return {"bar": b, "label": l}
 
 
+## A portrait that overlaps one end of a dark rounded pill with a life bar and the numbers under it.
+func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_kind: String, fill: Color) -> Dictionary:
+	var root := Control.new()
+	root.custom_minimum_size = Vector2(0, 88)
+	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(root)
+	var pill := PanelContainer.new()
+	pill.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pill.offset_top = 12
+	pill.offset_bottom = -12
+	if avatar_left:
+		pill.offset_left = 40
+	else:
+		pill.offset_right = -40
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.13, 0.33, 0.42, 0.88)
+	sb.set_corner_radius_all(32)
+	sb.content_margin_left = 54.0 if avatar_left else 16.0
+	sb.content_margin_right = 16.0 if avatar_left else 54.0
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 6
+	pill.add_theme_stylebox_override("panel", sb)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(pill)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(v)
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.custom_minimum_size = Vector2(0, 16)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.35)
+	bg.set_corner_radius_all(8)
+	b.add_theme_stylebox_override("background", bg)
+	var fl := StyleBoxFlat.new()
+	fl.bg_color = fill
+	fl.set_corner_radius_all(8)
+	fl.border_width_bottom = 3
+	fl.border_color = fill.darkened(0.3)
+	b.add_theme_stylebox_override("fill", fl)
+	v.add_child(b)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 6)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(h)
+	h.add_child(UiKit.Icon.new(icon_kind, 24))
+	var l := Label.new()
+	UiKit.outline_label(l, 21)
+	h.add_child(l)
+	var av := TextureRect.new()
+	av.texture = load(avatar_path)
+	av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	av.stretch_mode = TextureRect.STRETCH_SCALE
+	av.custom_minimum_size = Vector2(84, 82)
+	av.size = Vector2(84, 82)
+	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if avatar_left:
+		av.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		av.position = Vector2(0, 3)
+	else:
+		av.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		av.offset_left = -84
+		av.offset_right = 0
+		av.offset_top = 3
+		av.offset_bottom = 85
+	root.add_child(av)
+	return {"bar": b, "label": l}
+
+
 func _plain_label(parent: Control, expand: bool) -> Label:
 	var l := Label.new()
 	UiKit.outline_label(l, 22)
@@ -681,9 +753,16 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 70)  # icon only, no label (the text argument is kept for readability)
+	var ic := UiKit.Icon.new(icon, 56)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
+	var lb := Label.new()
+	lb.text = text
+	lb.add_theme_font_size_override("font_size", 22)
+	lb.add_theme_color_override("font_color", Color("6a4a2e"))
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(lb)
 	b.add_child(v)
 	return b
 
@@ -691,7 +770,7 @@ func _nav_button(text: String, icon: String) -> Button:
 ## Nav buttons are flat on the wooden bar; the open one gets a warm glow.
 func _nav_divider(parent: Control) -> void:
 	var d := ColorRect.new()
-	d.color = Color(0, 0, 0, 0.35)
+	d.color = Color(0.45, 0.32, 0.18, 0.45)
 	d.custom_minimum_size = Vector2(2, 0)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(d)
@@ -699,11 +778,11 @@ func _nav_divider(parent: Control) -> void:
 
 func _flat_nav(b: Button, active: bool) -> void:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1.0, 0.78, 0.3, 0.30) if active else Color(0, 0, 0, 0)
+	sb.bg_color = Color(0.85, 0.62, 0.18, 0.28) if active else Color(0, 0, 0, 0)
 	sb.set_corner_radius_all(14)
 	if active:
 		sb.border_width_bottom = 4
-		sb.border_color = Color("ffcf5a")
+		sb.border_color = Color("d9a032")
 	for st in ["normal", "hover", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, sb)
 	var pr := StyleBoxFlat.new()
@@ -755,23 +834,17 @@ func _build_ui() -> void:
 	scroll_label = _pill(currencies, "scroll")
 	_strip_divider(currencies)
 	dust_label = _pill(currencies, "dust")
-	var strip2 := PanelContainer.new()
-	strip2.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
-	strip2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(strip2)
-	var info := HBoxContainer.new()
-	info.add_theme_constant_override("separation", 8)
-	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip2.add_child(info)
-	node_label = _plain_label(info, true)
-	var bars := HBoxContainer.new()
-	bars.add_theme_constant_override("separation", 8)
-	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(bars)
-	var hb := _bar(bars, Color("3aa845"))
+	# the node name now lives on the Map; keep the label so the rest of the code can still set it
+	node_label = Label.new()
+	# hero and enemy: a portrait with a dark pill holding the life bar and the numbers
+	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", 10)
+	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(status)
+	var hb := _status_pill(status, "res://assets/ui/avatar_hero.png", true, "heart", Color("4cc24a"))
 	hero_bar = hb.bar
 	hero_bar_label = hb.label
-	var eb := _bar(bars, Color("d63b3b"))
+	var eb := _status_pill(status, "res://assets/ui/avatar_enemy.png", false, "skull", Color("e5524a"))
 	enemy_bar = eb.bar
 	enemy_bar_label = eb.label
 
@@ -846,9 +919,9 @@ func _build_ui() -> void:
 	roll_button.offset_bottom = -186
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("df4a32")
+		sb.bg_color = Color("dc5230")
 		if st == "hover":
-			sb.bg_color = Color("ea5a40")
+			sb.bg_color = Color("e86238")
 		elif st == "pressed":
 			sb.bg_color = Color("b93a26")
 		elif st == "disabled":
@@ -858,7 +931,7 @@ func _build_ui() -> void:
 		sb.border_width_right = 8
 		sb.border_width_top = 8
 		sb.border_width_bottom = 12
-		sb.border_color = Color("dce9f6")
+		sb.border_color = Color("8f5226")
 		sb.shadow_color = Color(0, 0, 0, 0.35)
 		sb.shadow_size = 10
 		sb.shadow_offset = Vector2(0, 5)
@@ -891,7 +964,14 @@ func _build_ui() -> void:
 	pill.offset_top = -190
 	pill.offset_bottom = -154
 	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	pill.add_theme_stylebox_override("panel", UiKit.plate("tint", 18.0, Color("56b8f0")))
+	var pill_sb := StyleBoxFlat.new()
+	pill_sb.bg_color = Color("f0e0bd")
+	pill_sb.border_color = Color("b8955c")
+	pill_sb.set_border_width_all(3)
+	pill_sb.set_corner_radius_all(18)
+	pill_sb.content_margin_top = 2
+	pill_sb.content_margin_bottom = 2
+	pill.add_theme_stylebox_override("panel", pill_sb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(pill)
 	var ph := HBoxContainer.new()
@@ -903,7 +983,8 @@ func _build_ui() -> void:
 	bolt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ph.add_child(bolt)
 	rolls_label = Label.new()
-	UiKit.outline_label(rolls_label, 22)
+	rolls_label.add_theme_font_size_override("font_size", 24)
+	rolls_label.add_theme_color_override("font_color", Color("5a3d24"))
 	ph.add_child(rolls_label)
 
 	# win / lose panel
@@ -1194,7 +1275,7 @@ func _update_bars() -> void:
 	var s := engine.state
 	hero_bar.max_value = engine.max_life()
 	hero_bar.value = s.hero.life
-	hero_bar_label.text = "Hero  %d / %d" % [s.hero.life, engine.max_life()]
+	hero_bar_label.text = "%d / %d" % [s.hero.life, engine.max_life()]
 	var target := {}
 	for e in s.enemies:
 		if e.life > 0:
@@ -1204,7 +1285,7 @@ func _update_bars() -> void:
 		target = s.enemies[s.enemies.size() - 1]
 	enemy_bar.max_value = target.max_life
 	enemy_bar.value = target.life
-	enemy_bar_label.text = "%s  %d / %d%s" % [target.name, target.life, target.max_life, "  (stunned)" if target.stun > 0 else ""]
+	enemy_bar_label.text = "%d / %d" % [target.life, target.max_life]
 
 
 func _sync_scroll(pop: bool) -> void:
@@ -1450,7 +1531,7 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	vfx.hit_flash(hero_body, 5.0)
 	if e.kind == "damage":
 		hero_bar.value = e.life
-		hero_bar_label.text = "Hero  %d / %d" % [e.life, engine.max_life()]
+		hero_bar_label.text = "%d / %d" % [e.life, engine.max_life()]
 		_say("Landed on a %s hazard! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
 		vfx.camera_shake(cam, 0.3, 0.3)
@@ -1532,7 +1613,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
 	vfx.camera_shake(cam, 0.35 if big else 0.18, 0.3)
 	enemy_bar.value = e.life
-	enemy_bar_label.text = "%s  %d / %d" % [enemy.name, e.life, enemy.max_life]
+	enemy_bar_label.text = "%d / %d" % [e.life, enemy.max_life]
 	_say("Hit for %d!" % e.damage)
 	await _shake(en.node)
 

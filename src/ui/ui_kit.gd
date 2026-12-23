@@ -122,15 +122,13 @@ static func glass(radius := 12, alpha := 0.62) -> StyleBoxFlat:
 	return sb
 
 
-## The bottom nav: dark carved wood with a sandy lip along the top edge.
+## The bottom nav: a light parchment bar with a thin tan top edge.
 static func nav_bar() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("43362b")
-	sb.border_width_top = 7
-	sb.border_color = Color("c9ab78")
-	sb.corner_radius_top_left = 18
-	sb.corner_radius_top_right = 18
-	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.bg_color = Color("ecdcb8")
+	sb.border_width_top = 4
+	sb.border_color = Color("c4a56c")
+	sb.shadow_color = Color(0, 0, 0, 0.25)
 	sb.shadow_size = 8
 	sb.shadow_offset = Vector2(0, -3)
 	return sb
@@ -193,7 +191,7 @@ class Icon extends Control:
 		if ICONS_PNG.has(kind):
 			_view = SubViewport.new()  # unused placeholder so the next rebuild frees the texture node
 			_tex = TextureRect.new()
-			_tex.texture = load("res://assets/ui/icon_%s.png" % ("sundust" if kind == "dust" else kind))
+			_tex.texture = load("res://assets/ui/icon_%s.png" % {"dust": "sundust", "hero": "hero_line", "shop": "shop_line", "map": "map_line"}.get(kind, kind))
 			_tex.set_anchors_preset(Control.PRESET_FULL_RECT)
 			_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -283,9 +281,28 @@ class Icon extends Control:
 				draw_colored_polygon(PackedVector2Array([top, ur, c, ul]), Color("ffffff"))
 				draw_colored_polygon(PackedVector2Array([ul, c, bot, ll]), Color("f1e4dc"))
 				draw_colored_polygon(PackedVector2Array([c, ur, lr, bot]), Color("e2cfc4"))
-				var edge := Color("d9674f")
+				var edge := Color("9b6b3a")
 				for seg in [[top, ur], [ur, lr], [lr, bot], [bot, ll], [ll, ul], [ul, top], [ul, c], [ur, c], [c, bot]]:
 					draw_line(seg[0], seg[1], edge, 2.0)
+				var pip := Color("b8412a")
+				var pr := k * 0.1
+				draw_circle(c + Vector2(0, -k * 0.5), pr, pip)                                   # top: 1
+				for q in [-1.0, 1.0]:                                                           # left: 2
+					draw_circle(c + Vector2(-k * 0.435 + q * k * 0.2, k * 0.25 + q * k * 0.12), pr, pip)
+				for q in [-1.0, 0.0, 1.0]:                                                      # right: 3
+					draw_circle(c + Vector2(k * 0.435 + q * k * 0.22, k * 0.25 - q * k * 0.13), pr, pip)
+			"heart":
+				var hc := Color("f4f0ea")
+				draw_circle(c + Vector2(-r * 0.34, -r * 0.2), r * 0.42, hc)
+				draw_circle(c + Vector2(r * 0.34, -r * 0.2), r * 0.42, hc)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.74, -r * 0.05), c + Vector2(r * 0.74, -r * 0.05), c + Vector2(0, r * 0.85)]), hc)
+			"skull":
+				var sc := Color("f4f0ea")
+				draw_circle(c + Vector2(0, -r * 0.12), r * 0.72, sc)
+				draw_rect(Rect2(c.x - r * 0.4, c.y + r * 0.3, r * 0.8, r * 0.55), sc)
+				draw_circle(c + Vector2(-r * 0.3, -r * 0.05), r * 0.2, Color("2a3a44"))
+				draw_circle(c + Vector2(r * 0.3, -r * 0.05), r * 0.2, Color("2a3a44"))
+				draw_rect(Rect2(c.x - r * 0.08, c.y + r * 0.18, r * 0.16, r * 0.2), Color("2a3a44"))
 			"bolt":
 				var bp := PackedVector2Array([c + Vector2(r * 0.15, -r), c + Vector2(-r * 0.6, r * 0.1), c + Vector2(-r * 0.05, r * 0.1), c + Vector2(-r * 0.2, r), c + Vector2(r * 0.6, -r * 0.2), c + Vector2(r * 0.05, -r * 0.2)])
 				draw_colored_polygon(bp, Color("ffe14a"))
