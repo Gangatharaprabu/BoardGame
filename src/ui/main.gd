@@ -428,7 +428,7 @@ func _process(delta: float) -> void:
 
 func _pill(parent: Control, kind: String) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.plate("slate", 20.0))
+	p.add_theme_stylebox_override("panel", UiKit.glass(14))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
 	var h := HBoxContainer.new()
@@ -438,12 +438,12 @@ func _pill(parent: Control, kind: String) -> Label:
 	var l := Label.new()
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	UiKit.outline_label(l, 24)
+	UiKit.outline_label(l, 22)
 	h.add_child(l)
 	var plus := PanelContainer.new()
 	plus.add_theme_stylebox_override("panel", UiKit.plate("green", 12.0))
-	plus.custom_minimum_size = Vector2(26, 26)
-	plus.add_child(UiKit.Icon.new("plus", 22))
+	plus.custom_minimum_size = Vector2(24, 24)
+	plus.add_child(UiKit.Icon.new("plus", 20))
 	h.add_child(plus)
 	return l
 
@@ -456,7 +456,7 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 	var b := ProgressBar.new()
 	b.set_anchors_preset(Control.PRESET_FULL_RECT)
 	b.show_percentage = false
-	b.add_theme_stylebox_override("background", UiKit.plate("dark", 20.0))
+	b.add_theme_stylebox_override("background", UiKit.glass(14, 0.7))
 	var f := UiKit.plate("green" if fill.g > fill.r else "red", 16.0)
 	f.set_texture_margin_all(20)
 	f.content_margin_left = 0
@@ -474,13 +474,12 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 
 func _plaque(parent: Control, expand := true) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.plate("sand", 18.0))
+	p.add_theme_stylebox_override("panel", UiKit.glass(14))
 	if expand:
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(p)
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", UiKit.INK)
+	UiKit.outline_label(l, 20)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	p.add_child(l)
 	return l
@@ -488,7 +487,7 @@ func _plaque(parent: Control, expand := true) -> Label:
 
 func _nav_button(text: String, icon: String) -> Button:
 	var b := Button.new()
-	UiKit.sand_button(b, 20)
+	_flat_nav(b, false)
 	b.custom_minimum_size = Vector2(150, 76)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -500,13 +499,28 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.add_child(ic)
 	var l := Label.new()
 	l.text = text
-	l.add_theme_font_size_override("font_size", 20)
-	l.add_theme_color_override("font_color", UiKit.INK)
+	UiKit.outline_label(l, 20)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
 	b.add_child(v)
 	return b
+
+
+## Nav buttons are flat on the wooden bar; the open one gets a warm glow.
+func _flat_nav(b: Button, active: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1.0, 0.78, 0.3, 0.30) if active else Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(14)
+	if active:
+		sb.border_width_bottom = 4
+		sb.border_color = Color("ffcf5a")
+	for st in ["normal", "hover", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, sb)
+	var pr := StyleBoxFlat.new()
+	pr.bg_color = Color(1, 1, 1, 0.14)
+	pr.set_corner_radius_all(14)
+	b.add_theme_stylebox_override("pressed", pr)
 
 
 func _parchment_panel() -> PanelContainer:
@@ -589,12 +603,22 @@ func _build_ui() -> void:
 	# bottom menu: a stone bar with Hero, the big dice button, and Map
 	var bar := PanelContainer.new()
 	bar.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -116
-	bar.offset_left = -14
-	bar.offset_right = 14
-	bar.offset_bottom = 14
-	bar.add_theme_stylebox_override("panel", UiKit.plate("stone", 22.0))
+	bar.offset_top = -108
+	bar.offset_left = -4
+	bar.offset_right = 4
+	bar.offset_bottom = 8
+	bar.add_theme_stylebox_override("panel", UiKit.nav_bar())
 	root.add_child(bar)
+	for dx in [-62.0, 62.0]:
+		var div := ColorRect.new()
+		div.color = Color(0, 0, 0, 0.35)
+		div.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		div.offset_left = dx - 1
+		div.offset_right = dx + 1
+		div.offset_top = -88
+		div.offset_bottom = -26
+		div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(div)
 	hero_nav = _nav_button("Hero", "hero")
 	hero_nav.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hero_nav.offset_left = 18
@@ -732,8 +756,8 @@ func engine_level_count() -> int:
 
 func _show_panel(which: String) -> void:
 	panel = which
-	UiKit.sand_button(hero_nav, 20, which == "hero")
-	UiKit.sand_button(map_nav, 20, which == "map")
+	_flat_nav(hero_nav, which == "hero")
+	_flat_nav(map_nav, which == "map")
 	hero_panel.visible = which == "hero"
 	map_panel.visible = which == "map"
 	roll_icon.kind = "dice" if which == "board" else "board"

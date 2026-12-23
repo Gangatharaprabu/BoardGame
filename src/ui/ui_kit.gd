@@ -108,6 +108,34 @@ static func plate(kind: String, radius := 24.0, tint := Color.WHITE) -> StyleBox
 	return sb
 
 
+## A dark translucent strip, like the top bar in a strategy-game HUD.
+static func glass(radius := 12, alpha := 0.62) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.09, 0.13, 0.12, alpha)
+	sb.set_corner_radius_all(radius)
+	sb.border_width_bottom = 2
+	sb.border_color = Color(1, 1, 1, 0.10)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 10
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	return sb
+
+
+## The bottom nav: dark carved wood with a sandy lip along the top edge.
+static func nav_bar() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("43362b")
+	sb.border_width_top = 7
+	sb.border_color = Color("c9ab78")
+	sb.corner_radius_top_left = 18
+	sb.corner_radius_top_right = 18
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 8
+	sb.shadow_offset = Vector2(0, -3)
+	return sb
+
+
 static func plate_shaded(kind: String, shade: Color, radius := 24.0) -> StyleBoxTexture:
 	var sb := plate(kind, radius)
 	sb.modulate_color = shade
