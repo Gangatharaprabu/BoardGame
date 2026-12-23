@@ -283,8 +283,8 @@ func _build_pads() -> void:
 		var base := Models.add(area, Models.box(wide), _material(Color("9a8a6a")), Vector3(0, 0.0, 0))
 		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("5a3418")), Vector3(0, -0.04, 0))
 		rim.name = "rim"
-		var price := _flat_label("", 62, Color("ffffff"))
-		price.outline_size = 16
+		var price := _flat_label("", 46, Color("ffffff"))
+		price.outline_size = 12
 		price.outline_modulate = Color(0.05, 0.25, 0.14)
 		# pads on the left and right sides read along -Z, pads on the top and bottom sides along +X
 		var along_z: bool = absf(out.x) > 0.5
@@ -310,9 +310,9 @@ func _build_pads() -> void:
 ## Put the coin and the number side by side on one line, centred on the pad, whatever the digit count.
 func _layout_price(p: Dictionary) -> void:
 	var digits: int = p.price.text.length()
-	var num_w := 0.32 * digits
-	var coin_w := 0.34
-	var gap := 0.1
+	var num_w := 0.24 * digits
+	var coin_w := 0.3
+	var gap := 0.08
 	var total := coin_w + gap + num_w
 	var left := -total / 2.0
 	# the text reads along -Z, so a position t along the line is z = -t
@@ -328,7 +328,7 @@ func _layout_price(p: Dictionary) -> void:
 
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
-	var c := Models.coin(0.16)
+	var c := Models.coin(0.13)
 	c.name = "coin"
 	n.add_child(c)
 	n.position = Vector3(0, 0.08, 0)
