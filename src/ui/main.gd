@@ -218,18 +218,11 @@ func _build_island() -> void:
 			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
 			add_child(l)
 
-	# scenery: trees in the corners, ruined pillars in the middle of each side
-	for p in [Vector3(-6.3, 0, -6.3), Vector3(6.3, 0, -6.3), Vector3(-6.3, 0, 6.3), Vector3(6.3, 0, 6.3)]:
-		var tr := Models.tree(1.15)
-		tr.position = p
-		add_child(tr)
+	# scenery: ruined pillars in the middle of each side (the trees were removed)
 	for p in [Vector3(-6.4, 0, 0), Vector3(0, 0, -6.4), Vector3(6.4, 0, 0)]:
 		var pl := Models.pillar(1.1 + absf(p.x) * 0.05)
 		pl.position = p
 		add_child(pl)
-	var tr2 := Models.tree(0.9)
-	tr2.position = Vector3(0, 0, 6.5)
-	add_child(tr2)
 
 
 func _build_sky() -> void:
