@@ -271,16 +271,22 @@ func _build_pads() -> void:
 			"badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
-## A small padlock lying on the ground, next to the price.
+## A padlock standing on the pad, turned to face the camera, above the price.
 func _build_lock() -> Node3D:
 	var n := Node3D.new()
-	var gold := Models.mat(Color("f6e9cf"), 0.15, 0.4)
-	Models.add(n, Models.box(Vector3(0.34, 0.2, 0.28)), gold, Vector3(-0.0, 0.1, -0.36))
-	var sh := Models.add(n, Models.torus(0.07, 0.13), gold, Vector3(0, 0.26, -0.36), Vector3(0, 0, 0))
-	sh.scale = Vector3(1.0, 1.0, 1.0)
-	Models.add(n, Models.box(Vector3(0.06, 0.22, 0.04)), Models.mat(Color("3a2410")), Vector3(0, 0.12, -0.22))
+	var gold := Models.mat(Color("ffd25a"), 0.35, 0.35)
+	var dark := Models.mat(Color("3a2410"))
+	var body := Models.add(n, Models.box(Vector3(0.46, 0.38, 0.16)), gold, Vector3(0, 0.22, 0))
+	body.name = "body"
+	# the U-shaped shackle: a ring standing in the same plane as the body, mostly above it
+	var ring := Models.add(n, Models.torus(0.085, 0.17), gold, Vector3(0, 0.46, 0), Vector3(90, 0, 0))
+	ring.scale = Vector3(1.0, 1.0, 1.15)
+	# keyhole
+	Models.add(n, Models.cyl(0.05, 0.05, 0.03, 10), dark, Vector3(0, 0.25, 0.085), Vector3(90, 0, 0))
+	Models.add(n, Models.box(Vector3(0.035, 0.12, 0.03)), dark, Vector3(0, 0.17, 0.085))
 	n.rotation_degrees = Vector3(0, 45, 0)
-	n.position = Vector3(0, 0.1, 0)
+	n.position = Vector3(0, 0.1, -0.2)
+	n.scale = Vector3.ONE * 1.25
 	return n
 
 
@@ -764,8 +770,8 @@ func refresh() -> void:
 		else:
 			base.material_override = Models.mat(col.darkened(0.55).lerp(Color("8c7a5c"), 0.5), 0.0, 0.8)
 			p.price.visible = true
-			p.price.text = "  %d" % engine.pad_unlock_cost(t)
-			p.price.position = Vector3(0.0, 0.11, 0.0)
+			p.price.text = "%d" % engine.pad_unlock_cost(t)
+			p.price.position = Vector3(0.0, 0.11, 0.28)
 			p.lock.visible = true
 			p.badge.visible = false
 
