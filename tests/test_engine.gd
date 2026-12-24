@@ -31,6 +31,7 @@ func _init() -> void:
 	test_win_and_lose()
 	test_gear()
 	test_scrolls_and_sundust()
+	test_towers()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -340,6 +341,64 @@ func test_gear() -> void:
 	for g in e4.data.gear.gear:
 		for t in g.traits:
 			check(t.element == g.element, "%s: every trait matches the piece's element" % g.name)
+
+
+func test_towers() -> void:
+	var e := fresh()
+	check(e.state.loadout.size() == 4, "four towers on the board")
+	var tiles := GameEngine.pad_tiles()
+	for i in 8:
+		check(e.state.pads[tiles[i]].weapon == e.state.loadout[i % 4], "slot n stands on pads n and n+4")
+	# the tower level caps how far a pad can be upgraded with gold
+	check(e.pad_max_level(1) == 3, "a Lv 3 tower caps its pads at 3")
+	e.state.gold = 5000
+	e.unlock_pad(1, true)
+	e.upgrade_pad(1)
+	e.upgrade_pad(1)
+	check(e.state.pads[1].level == 3 and e.upgrade_pad(1)[0].type == "error", "pad stops at the tower level")
+	# upgrading the tower raises the cap, costs cards and gold
+	check(e.upgrade_tower("w_water")[0].type == "error", "no cards, no upgrade")
+	e.state.towers.w_water.cards = 5
+	var g0: int = e.state.gold
+	var ev := e.upgrade_tower("w_water")
+	check(ev[0].type == "tower_upgraded" and e.tower_level("w_water") == 4, "tower upgraded")
+	check(e.tower_cards("w_water") == 0, "5 cards spent for Lv 3 to 4")
+	check(e.state.gold == g0 - 200, "200 gold spent")
+	check(e.pad_max_level(1) == 4 and e.upgrade_pad(1)[0].type == "pad_upgraded", "the pad can now go higher")
+	# locked towers need their first card
+	check(e.tower_level("w_water2") == 0 and e.upgrade_tower("w_water2")[0].type == "error", "not found yet")
+	check(e.equip_tower("w_water2", 0)[0].type == "error", "can't equip a tower you have not found")
+	e.state.card_tile = 7
+	e.state.card_tower = "w_water2"
+	e.state.hero.pos = 5
+	var found := false
+	e._land(7, [])
+	check(e.tower_level("w_water2") == 1 and e.state.card_tile == -1, "the first card finds the tower")
+	e.state.card_tile = 7
+	e.state.card_tower = "w_water2"
+	e._land(7, [])
+	check(e.tower_cards("w_water2") == 1, "later cards are kept")
+	# equip swaps a slot and resets its pads
+	e.equip_tower("w_water2", 0)
+	check(e.state.loadout[0] == "w_water2" and e.state.pads[1].weapon == "w_water2" and not e.state.pads[1].unlocked, "slot 1 now holds the new tower, pads locked again")
+	check(e.state.pads[11].weapon == "w_water2", "the slot's other pad follows")
+	e.equip_tower("w_fire", 0)
+	check(e.state.loadout[0] == "w_fire" and e.state.loadout[2] == "w_water2", "equipping a tower already on the board swaps slots")
+	# carry across levels
+	var c := e.carry_over()
+	var f := GameEngine.new(data)
+	f.new_game("level_02", 3, c)
+	check(f.tower_level("w_water") == 4 and f.state.loadout == e.state.loadout, "towers and loadout carry over")
+	# cards appear on the board now and then
+	var seen := 0
+	var g := fresh("level_01", 11)
+	for i in 40:
+		for x in g.roll():
+			if x.type == "card_spawned":
+				seen += 1
+		if g.state.status != "playing":
+			g = fresh("level_01", 12 + i)
+	check(seen > 0, "tower cards show up while playing")
 
 
 func test_determinism_and_save() -> void:

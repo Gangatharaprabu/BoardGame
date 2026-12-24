@@ -5,7 +5,8 @@ extends RefCounted
 ## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
 
 const RING := 20
-const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements"]
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers"]
+const LOADOUT_SIZE := 4
 
 var data: Dictionary
 var rng := RandomNumberGenerator.new()
@@ -112,11 +113,19 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		if gid != "" and inventory.has(gid):
 			gear[slot] = {"id": gid, "level": inventory[gid]}
 
+	# towers: level 0 means not found yet; cards are what you hold toward the next level
+	var towers := {}
+	var carried_towers: Dictionary = carry.get("towers", {})
+	for w in data.weapons.weapons:
+		var start: Dictionary = {"level": int(data.towers.startLevels.get(w.id, 0)), "cards": 0}
+		towers[w.id] = carried_towers.get(w.id, start).duplicate()
+	var loadout: Array = carry.get("loadout", data.towers.startLoadout).duplicate()
+
+	# four towers fill the eight pads: slot n stands on pad n and pad n + 4
 	var pads := {}
-	var weapon_ids: Array = data.board.padWeapons
 	var idx := 0
 	for t in pad_tiles():
-		pads[t] = {"weapon": weapon_ids[idx % weapon_ids.size()], "unlocked": false, "level": 0}
+		pads[t] = {"weapon": loadout[idx % LOADOUT_SIZE], "unlocked": false, "level": 0}
 		idx += 1
 
 	var enemies := []
@@ -134,6 +143,10 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"scrolls": int(carry.get("scrolls", data.board.startScrolls)),
 		"sundust": int(carry.get("sundust", 0)),
 		"scroll_tile": -1,
+		"card_tile": -1,
+		"card_tower": "",
+		"towers": towers,
+		"loadout": loadout,
 		"inventory": inventory,
 		"hero": {"pos": 0, "life": 0, "weak": 0.0, "gear": gear},
 		"pads": pads,
@@ -150,7 +163,8 @@ func carry_over() -> Dictionary:
 	for slot in state.hero.gear:
 		eq[slot] = state.hero.gear[slot].id
 	return {"gold": state.gold, "scrolls": state.scrolls, "sundust": state.sundust,
-		"inventory": state.inventory.duplicate(), "equipped": eq}
+		"inventory": state.inventory.duplicate(), "equipped": eq,
+		"towers": state.towers.duplicate(true), "loadout": state.loadout.duplicate()}
 
 
 # ---------------------------------------------------------------- hero stats
@@ -233,7 +247,92 @@ func pad_upgrade_cost(tile: int) -> int:
 
 
 func pad_max_level(tile: int) -> int:
-	return int(weapon_def(state.pads[tile].weapon).maxLevel)
+	var w := weapon_def(state.pads[tile].weapon)
+	return mini(int(w.maxLevel), tower_level(w.id))
+
+
+# ---------------------------------------------------------------- towers
+
+func tower_level(id: String) -> int:
+	return int(state.towers[id].level)
+
+
+func tower_cards(id: String) -> int:
+	return int(state.towers[id].cards)
+
+
+func tower_max_level(id: String) -> int:
+	return int(weapon_def(id).maxLevel)
+
+
+func _tower_mult(id: String) -> float:
+	return float(data.towers.tier2Multiplier) if int(weapon_def(id).get("tier", 1)) > 1 else 1.0
+
+
+## Cards needed for the next level (1 to find a tower that is not found yet).
+func tower_card_cost(id: String) -> int:
+	var lvl := tower_level(id)
+	if lvl <= 0:
+		return 1
+	var arr: Array = data.towers.cardsPerLevel
+	return int(round(float(arr[mini(lvl, arr.size()) - 1]) * _tower_mult(id)))
+
+
+func tower_gold_cost(id: String) -> int:
+	var lvl := maxi(1, tower_level(id))
+	var arr: Array = data.towers.goldPerLevel
+	return int(round(float(arr[mini(lvl, arr.size()) - 1]) * _tower_mult(id)))
+
+
+func tower_unlock_gold(id: String) -> int:
+	return int(weapon_def(id).unlockCost)
+
+
+func in_loadout(id: String) -> bool:
+	return state.loadout.has(id)
+
+
+func upgrade_tower(id: String) -> Array:
+	if state.status != "playing" or not state.towers.has(id):
+		return [_err("No such tower")]
+	var t: Dictionary = state.towers[id]
+	if int(t.level) <= 0:
+		return [_err("Find its first card on the board")]
+	if int(t.level) >= tower_max_level(id):
+		return [_err("Max level")]
+	var cards := tower_card_cost(id)
+	var gold := tower_gold_cost(id)
+	if int(t.cards) < cards:
+		return [_err("Need %d cards" % cards)]
+	if state.gold < gold:
+		return [_err("Need %d gold" % gold)]
+	t.cards = int(t.cards) - cards
+	state.gold -= gold
+	t.level = int(t.level) + 1
+	return [{"type": "tower_upgraded", "id": id, "level": t.level, "cards": cards, "cost": gold}]
+
+
+## Puts an owned tower into loadout slot 0 to 3, swapping if it is already on the board.
+## The two pads of the slot start again locked, since they now hold a different weapon.
+func equip_tower(id: String, slot: int) -> Array:
+	if state.status != "playing" or not state.towers.has(id) or slot < 0 or slot >= LOADOUT_SIZE:
+		return [_err("Can't do that")]
+	if tower_level(id) <= 0:
+		return [_err("Find this tower first")]
+	var from: int = state.loadout.find(id)
+	if from == slot:
+		return []
+	var other: String = state.loadout[slot]
+	state.loadout[slot] = id
+	if from >= 0:
+		state.loadout[from] = other
+	for k in [slot, from]:
+		if k < 0:
+			continue
+		var tiles := pad_tiles()
+		for j in [k, k + LOADOUT_SIZE]:
+			state.pads[tiles[j]] = {"weapon": state.loadout[k], "unlocked": false, "level": 0}
+	return [{"type": "tower_equipped", "id": id, "slot": slot, "replaced": other if from < 0 else ""}]
 
 
 func weapon_damage(tile: int) -> float:
@@ -380,6 +479,7 @@ func roll(forced: int = 0) -> Array:
 		return ev
 
 	_maybe_spawn_scroll(ev)
+	_maybe_spawn_card(ev)
 
 	if state.rolls_used >= state.round_limit:
 		_lose("Out of rounds.", ev)
@@ -395,7 +495,30 @@ func _maybe_spawn_scroll(ev: Array) -> void:
 	ev.append({"type": "scroll_spawned", "tile": state.scroll_tile})
 
 
+## A tower card sometimes appears too, on its own tile; it is one card for one random tower.
+func _maybe_spawn_card(ev: Array) -> void:
+	if state.card_tile >= 0 or rng.randf() >= float(data.towers.cardChance):
+		return
+	var free := step_tiles().filter(func(t): return t != state.hero.pos and t != state.scroll_tile)
+	state.card_tile = free[rng.randi() % free.size()]
+	var tier2 := rng.randf() < float(data.towers.tier2CardShare)
+	var pool: Array = data.weapons.weapons.filter(func(w): return (int(w.get("tier", 1)) > 1) == tier2)
+	state.card_tower = pool[rng.randi() % pool.size()].id
+	ev.append({"type": "card_spawned", "tile": state.card_tile, "tower": state.card_tower})
+
+
 func _land(tile: int, ev: Array) -> void:
+	if tile == state.card_tile:
+		var id: String = state.card_tower
+		state.card_tile = -1
+		state.card_tower = ""
+		var t: Dictionary = state.towers[id]
+		var found := int(t.level) <= 0
+		if found:
+			t.level = 1
+		else:
+			t.cards = int(t.cards) + 1
+		ev.append({"type": "card_collected", "tile": tile, "tower": id, "found": found, "cards": t.cards})
 	if tile == state.scroll_tile:
 		state.scroll_tile = -1
 		state.scrolls += 1

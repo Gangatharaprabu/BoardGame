@@ -31,6 +31,8 @@ var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var scroll_node: Node3D
+var card_node: Node3D
+var card_node_tower := ""
 var hero: Node3D
 var hero_body: MeshInstance3D
 var dice: Node3D
@@ -74,10 +76,12 @@ var roll_button: Button
 var rolls_pill: PanelContainer
 var roll_icon: UiKit.Icon
 var hero_nav: Button
+var towers_nav: Button
 var map_nav: Button
 var shop_nav: Button
 var shop_panel: PanelContainer
 var hero_screen: HeroScreen
+var tower_screen: TowerScreen
 var map_panel: PanelContainer
 var map_buttons := []
 var map_detail: Label
@@ -480,7 +484,7 @@ func _build_pads() -> void:
 		badge.node.position = Vector3(0, 2.7, 0)
 		area.input_event.connect(_on_pad_input.bind(t))
 		add_child(area)
-		pads[t] = {"area": area, "base": base, "price": price, "lock": lock, "weapon": null,
+		pads[t] = {"weapon_id": "", "area": area, "base": base, "price": price, "lock": lock, "weapon": null,
 			"along_z": along_z, "brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
 
 
@@ -971,6 +975,11 @@ func _build_ui() -> void:
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
 	row.add_child(hero_nav)
 	_nav_divider(row)
+	towers_nav = _nav_button("Towers", "towers")
+	towers_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	towers_nav.pressed.connect(func(): _show_panel("board" if panel == "towers" else "towers"))
+	row.add_child(towers_nav)
+	_nav_divider(row)
 	map_nav = _nav_button("Map", "map")
 	map_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_nav.pressed.connect(func(): _show_panel("board" if panel == "map" else "map"))
@@ -1090,6 +1099,10 @@ func _build_panels(root: Control) -> void:
 	root.add_child(hero_screen)
 	hero_screen.setup(self)
 	hero_screen.acted.connect(_report_prepare)
+	tower_screen = TowerScreen.new()
+	root.add_child(tower_screen)
+	tower_screen.setup(self)
+	tower_screen.acted.connect(_report_prepare)
 
 	# the Shop screen: a placeholder until the store is designed
 	shop_panel = _parchment_panel()
@@ -1150,13 +1163,15 @@ func _show_panel(which: String) -> void:
 	panel = which
 	_flat_nav(shop_nav, which == "shop")
 	_flat_nav(hero_nav, which == "hero")
+	_flat_nav(towers_nav, which == "towers")
 	_flat_nav(map_nav, which == "map")
 	shop_panel.visible = which == "shop"
 	hero_screen.visible = which == "hero"
+	tower_screen.visible = which == "towers"
 	map_panel.visible = which == "map"
 	roll_icon.set_kind("cube" if which == "board" else "board")
-	roll_button.visible = which != "hero"  # the Hero screen has its own full-height layout; the Hero nav button goes back
-	rolls_pill.visible = which != "hero"
+	roll_button.visible = which != "hero" and which != "towers"  # these screens have their own full-height layout; their nav button goes back
+	rolls_pill.visible = which != "hero" and which != "towers"
 	if which == "map":
 		_select_node(selected_node)
 	refresh()
@@ -1181,6 +1196,9 @@ func _start_level(index: int, carry_in: Dictionary) -> void:
 	if scroll_node != null:
 		scroll_node.queue_free()
 		scroll_node = null
+	if card_node != null:
+		card_node.queue_free()
+		card_node = null
 	_build_pads()
 	_build_enemies()
 	hero.position = tile_pos(0)
@@ -1237,6 +1255,10 @@ func refresh() -> void:
 		var col: Color = ELEMENT_COLORS[w.element]
 		var p: Dictionary = pads[t]
 		var base: MeshInstance3D = p.base
+		if p.weapon != null and p.weapon_id != pad.weapon:  # a different tower now stands here
+			p.weapon.queue_free()
+			p.weapon = null
+		p.weapon_id = pad.weapon
 		if pad.unlocked:
 			base.material_override = Models.mat(col.lightened(0.15), 0.35, 0.5)
 			p.price.visible = false
@@ -1268,6 +1290,7 @@ func refresh() -> void:
 			p.badge.visible = false
 
 	hero_screen.refresh()
+	tower_screen.refresh()
 	_update_weak_tag()
 
 	for i in enemy_nodes.size():
@@ -1281,6 +1304,7 @@ func refresh() -> void:
 		if not hazard_nodes.has(t):
 			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind, false, int(s.hazards[t].get("tier", 0)))
 	_sync_scroll(false)
+	_sync_card(false)
 
 	var locked: bool = busy or s.status != "playing"
 	roll_button.disabled = locked and panel == "board"
@@ -1390,6 +1414,23 @@ func _sync_scroll(pop: bool) -> void:
 		if pop:
 			scroll_node.scale = Vector3.ONE * 0.05
 			create_tween().tween_property(scroll_node, "scale", Vector3.ONE, 0.4 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _sync_card(pop: bool) -> void:
+	var t: int = engine.state.card_tile
+	var id: String = engine.state.card_tower
+	if t < 0 or (card_node != null and card_node_tower != id):
+		if card_node != null:
+			card_node.queue_free()
+			card_node = null
+	if t >= 0 and card_node == null:
+		card_node_tower = id
+		card_node = Models.tower_card(engine.weapon_def(id).element)
+		card_node.position = tile_pos(t) + Vector3(0, 0.1, 0)
+		add_child(card_node)
+		if pop:
+			card_node.scale = Vector3.ONE * 0.05
+			create_tween().tween_property(card_node, "scale", Vector3.ONE, 0.4 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _add_hazard_node(tile: int, element: String, kind: String, pop := false, tier := 0) -> void:
@@ -1562,6 +1603,10 @@ func _report_prepare(ev: Array) -> void:
 				var pp: Vector3 = pads[e.tile].area.position
 				vfx.ring(pp + Vector3(0, 0.3, 0), Color("7dff9a"), 1.6, 0.5)
 				vfx.float_text(pp + Vector3(0, 2.0, 0), "Lv %d" % e.level, Color("7dff9a"), 44)
+			"tower_upgraded":
+				_say("%s upgraded to level %d. Its pads can now go up to level %d." % [engine.weapon_def(e.id).name, e.level, e.level])
+			"tower_equipped":
+				_say("%s is on the board. Land on its pads to unlock them." % engine.weapon_def(e.id).name)
 			"gear_upgraded":
 				_say("%s upgraded to level %d." % [engine.gear_def(e.id).name, e.level])
 			"gear_equipped":
@@ -1638,6 +1683,17 @@ func _play(events: Array) -> void:
 				_sync_scroll(false)
 				scroll_label.text = str(engine.state.scrolls)
 				_say("You collected a scroll. Spend it on gear in the Hero menu.")
+			"card_spawned":
+				_sync_card(true)
+				_say("A tower card appeared on the board!")
+			"card_collected":
+				var cp := tile_pos(e.tile)
+				var cel: String = engine.weapon_def(e.tower).element
+				vfx.burst(cp + Vector3(0, 0.6, 0), cel, 1.4)
+				vfx.ring(cp + Vector3(0, 0.1, 0), Color("d9b8ff"), 1.8, 0.5)
+				vfx.float_text(cp + Vector3(0, 1.8, 0), "NEW TOWER!" if e.found else "+1 CARD", Color("f3e4ff"), 48)
+				_sync_card(false)
+				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
 				_say("Mini-game corner (placeholder): +%d gold." % e.reward)
 				await _wait(0.4)

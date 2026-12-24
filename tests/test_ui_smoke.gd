@@ -18,6 +18,23 @@ func _init() -> void:
 				main.press_pad(t)
 			for slot in ["helmet", "armor", "bracelet", "anklet"]:
 				main.press_gear(slot)
+			if guard % 7 == 3:
+				# open the Towers screen and use it like a player: swap a tower in, upgrade, filter
+				main._show_panel("towers")
+				var ts: TowerScreen = main.tower_screen
+				main.engine.state.towers.w_water2.level = maxi(1, main.engine.state.towers.w_water2.level)
+				main.engine.state.towers.w_water.cards += 5
+				main.engine.state.gold += 400
+				ts.refresh()
+				ts._open_detail("w_water2")
+				ts._do_equip()
+				ts._on_slot_pressed(guard % 4)
+				ts._open_detail("w_water")
+				ts._do_upgrade()
+				ts._set_el("fire")
+				ts._set_el("all")
+				ts._close_detail()
+				main._show_panel("board")
 			main.do_roll()
 			while main.busy:
 				await process_frame

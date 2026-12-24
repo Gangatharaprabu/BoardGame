@@ -542,6 +542,26 @@ static func scroll() -> Node3D:
 	return root
 
 
+## A tower card lying on a tile: the same blue pad and gold rim as the scroll, with a floating card in the tower's element colour.
+static func tower_card(element: String) -> Node3D:
+	var root := Node3D.new()
+	var col: Color = ELEMENT_COLORS[element]
+	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("5a3a9a"), 0.5, 0.5), Vector3(0, 0.06, 0))
+	add(root, torus(0.58, 0.68), mat(Color("ffd25a"), 0.9, 0.4), Vector3(0, 0.08, 0))
+	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
+	var body := Node3D.new()
+	body.position = Vector3(0, 0.55, 0)
+	body.rotation_degrees = Vector3(0, 0, 0)
+	root.add_child(body)
+	add(body, box(Vector3(0.62, 0.86, 0.06)), mat(Color("fff6dc")), Vector3(0, 0, 0))
+	add(body, box(Vector3(0.5, 0.74, 0.07)), mat(col.darkened(0.15), 0.3, 0.5), Vector3(0, 0, 0))
+	add(body, cyl(0.15, 0.15, 0.09, 16), mat(Color("fff6dc")), Vector3(0, 0.08, 0), Vector3(90, 0, 0))
+	add(body, box(Vector3(0.34, 0.08, 0.09)), mat(Color("fff6dc")), Vector3(0, -0.26, 0))
+	loop_prop(body, "position:y", 0.5, 0.78, 0.9)
+	spin(body, 3.2, Vector3.UP)
+	return root
+
+
 # ------------------------------------------------------------------ the die
 
 const PIPS := {

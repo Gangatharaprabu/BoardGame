@@ -39,7 +39,13 @@ static func _spend_once(engine: GameEngine) -> bool:
 	if up != -1:
 		return engine.upgrade_pad(up)[0].type != "error"
 
-	# 3. Gear when there is spare gold.
+	# 3. Towers: spend cards where the next level is affordable (their level caps the pads).
+	for id in s.towers:
+		if s.towers[id].level > 0 and s.towers[id].level < engine.tower_max_level(id) \
+				and s.towers[id].cards >= engine.tower_card_cost(id) and s.gold >= engine.tower_gold_cost(id) * 2:
+			return engine.upgrade_tower(id)[0].type != "error"
+
+	# 4. Gear when there is spare gold.
 	var cheapest := ""
 	for slot in s.hero.gear:
 		if s.hero.gear[slot].level < engine.gear_max_level(slot) and s.gold >= engine.gear_upgrade_cost(slot) and s.scrolls >= 1:
