@@ -576,21 +576,17 @@ const PIPS := {
 static func die() -> Node3D:
 	var root := Node3D.new()
 	var s := 0.9
-	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("fff6e0"), 0.0, 0.35))
+	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("d8372b"), 0.0, 0.35))
 	body.name = "cube"
-	# gold accents: a stud on each of the eight corners and a gold ring around every pip
+	# gold accents: a gold ring around every pip
 	var gold := mat(Color("f2b84a"), 0.25, 0.3)
 	gold.metallic = 0.7
-	for cx in [-1, 1]:
-		for cy in [-1, 1]:
-			for cz in [-1, 1]:
-				add(root, sphere(0.075), gold, Vector3(cx, cy, cz) * (s / 2.0 - 0.1))
 	var faces := {
 		1: [Vector3.UP, Vector3.RIGHT, Vector3.BACK], 6: [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
 		2: [Vector3.BACK, Vector3.RIGHT, Vector3.UP], 5: [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP],
 		3: [Vector3.RIGHT, Vector3.BACK, Vector3.UP], 4: [Vector3.LEFT, Vector3.BACK, Vector3.UP],
 	}
-	var pip_mat := mat(Color("b23a2e"), 0.1, 0.4)
+	var pip_mat := mat(Color("fff6e0"), 0.1, 0.4)
 	for value in faces:
 		var n: Vector3 = faces[value][0]
 		var u: Vector3 = faces[value][1]
