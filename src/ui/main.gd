@@ -832,6 +832,18 @@ func _nav_button(text: String, icon: String, icon_px := 70) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
+	if icon_px <= 0:
+		# the big middle icon: it stands on the bottom of the button and rises above the bar
+		var big := UiKit.Icon.new(icon, 128)
+		big.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		big.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		big.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		big.offset_left = -64
+		big.offset_right = 64
+		big.offset_top = -132
+		big.offset_bottom = -4
+		b.add_child(big)
+		return b
 	var ic := UiKit.Icon.new(icon, icon_px)  # icon only, no label
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
@@ -976,7 +988,7 @@ func _build_ui() -> void:
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
 	row.add_child(hero_nav)
 	_nav_divider(row)
-	board_nav = _nav_button("Play", "battle", 96)
+	board_nav = _nav_button("Play", "battle", 0)
 	board_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	board_nav.size_flags_stretch_ratio = 1.4
 	board_nav.pressed.connect(func(): _show_panel("board"))
