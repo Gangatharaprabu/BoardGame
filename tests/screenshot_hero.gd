@@ -16,7 +16,7 @@ func _init() -> void:
 	for i in 12:
 		await process_frame
 	_shot(out + "/hero_browse.png")
-	main.hero_screen._open_detail("g_b2")
+	main.hero_screen._open_detail("g_n4")
 	for i in 8:
 		await process_frame
 	_shot(out + "/hero_detail.png")

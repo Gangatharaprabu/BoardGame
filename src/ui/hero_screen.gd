@@ -87,25 +87,25 @@ class ItemCell extends Control:
 		shadow.set_corner_radius_all(rad)
 		draw_style_box(shadow, Rect2(Vector2(0, 4), body.size))
 		var sb2 := StyleBoxFlat.new()
-		sb2.bg_color = (rar.a as Color).lerp(rar.b, 0.55)
+		sb2.bg_color = rar.b
 		sb2.border_color = rar.e
 		sb2.set_border_width_all(maxi(3, int(u * 0.05)))
 		sb2.set_corner_radius_all(rad)
 		draw_style_box(sb2, body)
 		var hi := StyleBoxFlat.new()
-		hi.bg_color = Color(1, 1, 1, 0.13)
+		hi.bg_color = Color((rar.a as Color).r, (rar.a as Color).g, (rar.a as Color).b, 0.62)
 		hi.set_corner_radius_all(maxi(2, rad - 3))
 		var bw := u * 0.05 + 1.0
-		draw_style_box(hi, Rect2(Vector2(bw, bw), Vector2(size.x - bw * 2.0, (size.y - 4.0) * 0.46)))
+		draw_style_box(hi, Rect2(Vector2(bw, bw), Vector2(size.x - bw * 2.0, (size.y - 4.0) * 0.52)))
 		if _icon:
-			var box := Rect2(size.x * 0.1, u * 0.1, size.x * 0.8, u * 0.66)
+			var box := Rect2(size.x * 0.06, u * 0.06, size.x * 0.88, u * 0.76)
 			var ar := float(_icon.get_width()) / float(_icon.get_height())
 			var w := minf(box.size.x, box.size.y * ar)
 			var h := w / ar
 			draw_texture_rect(_icon, Rect2(box.get_center() - Vector2(w, h) / 2.0, Vector2(w, h)), false)
 		# element badge, top left
 		var br := u * 0.17
-		var bc := Vector2(u * 0.07, u * 0.07) + Vector2(br, br) * 0.2
+		var bc := Vector2(u * 0.04, u * 0.04)
 		draw_circle(bc, br, HeroScreen.BADGE)
 		draw_arc(bc, br - 1.5, 0, TAU, 28, HeroScreen.EL_COLOR[info.element], 3.0, true)
 		var ei: Texture2D = HeroScreen.tex("el_" + String(info.element))
@@ -398,9 +398,9 @@ func _build() -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	cv.add_child(scroll)
 	var pad := MarginContainer.new()
-	pad.add_theme_constant_override("margin_left", 6)
+	pad.add_theme_constant_override("margin_left", 16)
 	pad.add_theme_constant_override("margin_right", 6)
-	pad.add_theme_constant_override("margin_top", 8)
+	pad.add_theme_constant_override("margin_top", 16)
 	pad.add_theme_constant_override("margin_bottom", 10)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(pad)
