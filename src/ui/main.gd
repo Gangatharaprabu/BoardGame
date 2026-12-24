@@ -773,8 +773,8 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	pic.texture = TopBar._circle_texture(avatar_path)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_SCALE
-	pic.position = Vector2(8, 7)
-	pic.size = Vector2(68, 68)
+	pic.position = Vector2(5, 4)
+	pic.size = Vector2(74, 74)
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	av.add_child(pic)
 	if avatar_left:

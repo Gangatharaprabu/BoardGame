@@ -79,7 +79,9 @@ static func _circle_texture(path := AVATAR) -> ImageTexture:
 		return _round_cache[path]
 	var img: Image = (load(path) as Texture2D).get_image()
 	img.convert(Image.FORMAT_RGBA8)
-	var n := mini(img.get_width(), img.get_height())
+	# the pictures come with a white frame: cut a little in from every side so none of it shows in the circle
+	var full := mini(img.get_width(), img.get_height())
+	var n := int(full * 0.8)
 	var out := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	var ox := (img.get_width() - n) / 2
 	var oy := (img.get_height() - n) / 2
