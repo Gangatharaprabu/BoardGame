@@ -376,7 +376,7 @@ func _build() -> void:
 	pad.add_theme_constant_override("margin_left", 24)
 	pad.add_theme_constant_override("margin_right", 14)
 	pad.add_theme_constant_override("margin_top", 24)
-	pad.add_theme_constant_override("margin_bottom", 90)
+	pad.add_theme_constant_override("margin_bottom", 14)
 	pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(pad)
 	grid = GridContainer.new()
@@ -410,7 +410,7 @@ func _build() -> void:
 	sp.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	sp.offset_left = 0
 	sp.offset_right = 0
-	sp.offset_bottom = -76
+	sp.offset_bottom = 0
 	sheet.add_child(sp)
 	sheet_box = VBoxContainer.new()
 	sheet_box.add_theme_constant_override("separation", 10)

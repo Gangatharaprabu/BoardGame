@@ -1186,7 +1186,16 @@ func _show_panel(which: String) -> void:
 	tower_screen.visible = which == "towers"
 	map_panel.visible = which == "map"
 	roll_icon.set_kind("cube" if which == "board" else "battle")
-	var half := 39.0 if which == "board" else 46.0
+	# on the board the button rises out of the bar; on other screens it sits inside the bar so it never covers the screen
+	var big := which == "board"
+	roll_button.offset_left = -66 if big else -54
+	roll_button.offset_right = 66 if big else 54
+	roll_button.offset_top = -196 if big else -104
+	roll_button.offset_bottom = -64 if big else -8
+	for c in roll_button.get_children():
+		if c is Panel:
+			c.visible = big
+	var half := 39.0 if big else 36.0
 	roll_icon.offset_left = -half
 	roll_icon.offset_right = half
 	roll_icon.offset_top = -half
