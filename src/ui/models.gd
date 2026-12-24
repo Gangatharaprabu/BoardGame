@@ -578,7 +578,13 @@ static func die() -> Node3D:
 	var s := 0.9
 	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("fff6e0"), 0.0, 0.35))
 	body.name = "cube"
-	body.name = "cube"
+	# gold accents: a stud on each of the eight corners and a gold ring around every pip
+	var gold := mat(Color("f2b84a"), 0.25, 0.3)
+	gold.metallic = 0.7
+	for cx in [-1, 1]:
+		for cy in [-1, 1]:
+			for cz in [-1, 1]:
+				add(root, sphere(0.075), gold, Vector3(cx, cy, cz) * (s / 2.0 - 0.1))
 	var faces := {
 		1: [Vector3.UP, Vector3.RIGHT, Vector3.BACK], 6: [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
 		2: [Vector3.BACK, Vector3.RIGHT, Vector3.UP], 5: [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP],
@@ -590,6 +596,8 @@ static func die() -> Node3D:
 		var u: Vector3 = faces[value][1]
 		var v: Vector3 = faces[value][2]
 		for p in PIPS[value]:
+			var ring := add(root, sphere(0.115), gold, n * (s / 2.0) + u * (p[0] * 0.22) + v * (p[1] * 0.22))
+			ring.scale = Vector3.ONE - Vector3(abs(n.x), abs(n.y), abs(n.z)) * 0.88
 			var pip := add(root, sphere(0.085), pip_mat, n * (s / 2.0) + u * (p[0] * 0.22) + v * (p[1] * 0.22))
 			pip.scale = Vector3.ONE - Vector3(abs(n.x), abs(n.y), abs(n.z)) * 0.7
 	return root
