@@ -7,7 +7,7 @@ const ELEMENT_COLORS := {
 	"water": Color("3399ff"), "air": Color("9fe8ff"),
 	"shock": Color("ffd23f"), "fire": Color("ff6a2a"),
 }
-const SLOT_NAMES := {"helmet": "Helmet", "gloves": "Gloves", "shoes": "Shoes", "armor": "Armor"}
+const SLOT_NAMES := {"helmet": "Helmet", "armor": "Armor", "bracelet": "Bracelets", "anklet": "Anklets"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
 const BOARD_LIFT := 1.0               # world units the board is nudged up the screen
@@ -71,14 +71,13 @@ var enemy_bar_label: Label
 var log_label: Label
 var banner: Label
 var roll_button: Button
+var rolls_pill: PanelContainer
 var roll_icon: UiKit.Icon
 var hero_nav: Button
 var map_nav: Button
-var gear_buttons := {}
-var hero_info: Label
 var shop_nav: Button
 var shop_panel: PanelContainer
-var hero_panel: PanelContainer
+var hero_screen: HeroScreen
 var map_panel: PanelContainer
 var map_buttons := []
 var map_detail: Label
@@ -1046,6 +1045,7 @@ func _build_ui() -> void:
 	pill.add_theme_stylebox_override("panel", pill_sb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(pill)
+	rolls_pill = pill
 	var ph := HBoxContainer.new()
 	ph.alignment = BoxContainer.ALIGNMENT_CENTER
 	ph.add_theme_constant_override("separation", 6)
@@ -1085,42 +1085,11 @@ func _build_ui() -> void:
 
 
 func _build_panels(root: Control) -> void:
-	# the Hero screen: stats and gear upgrades live here, not on the board
-	hero_panel = _parchment_panel()
-	root.add_child(hero_panel)
-	var hv := VBoxContainer.new()
-	hv.add_theme_constant_override("separation", 10)
-	hero_panel.add_child(hv)
-	var ht := Label.new()
-	ht.text = "Hero"
-	ht.add_theme_font_size_override("font_size", 34)
-	ht.add_theme_color_override("font_color", UiKit.INK)
-	ht.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hv.add_child(ht)
-	hero_info = Label.new()
-	hero_info.add_theme_font_size_override("font_size", 20)
-	hero_info.add_theme_color_override("font_color", UiKit.INK)
-	hero_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hv.add_child(hero_info)
-	var gear := GridContainer.new()
-	gear.columns = 2
-	gear.add_theme_constant_override("h_separation", 10)
-	gear.add_theme_constant_override("v_separation", 10)
-	hv.add_child(gear)
-	for slot in ["helmet", "gloves", "shoes", "armor"]:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 110)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UiKit.sand_button(b, 19)
-		b.pressed.connect(_on_gear_pressed.bind(slot))
-		gear.add_child(b)
-		gear_buttons[slot] = b
-	var hint := Label.new()
-	hint.text = "Each upgrade costs gold and one scroll. Scrolls appear on the board now and then."
-	hint.add_theme_font_size_override("font_size", 17)
-	hint.add_theme_color_override("font_color", Color("7a5a38"))
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hv.add_child(hint)
+	# the Hero screen: gear, stats and the collection live here, not on the board
+	hero_screen = HeroScreen.new()
+	root.add_child(hero_screen)
+	hero_screen.setup(self)
+	hero_screen.acted.connect(_report_prepare)
 
 	# the Shop screen: a placeholder until the store is designed
 	shop_panel = _parchment_panel()
@@ -1183,9 +1152,11 @@ func _show_panel(which: String) -> void:
 	_flat_nav(hero_nav, which == "hero")
 	_flat_nav(map_nav, which == "map")
 	shop_panel.visible = which == "shop"
-	hero_panel.visible = which == "hero"
+	hero_screen.visible = which == "hero"
 	map_panel.visible = which == "map"
 	roll_icon.set_kind("cube" if which == "board" else "board")
+	roll_button.visible = which != "hero"  # the Hero screen has its own full-height layout; the Hero nav button goes back
+	rolls_pill.visible = which != "hero"
 	if which == "map":
 		_select_node(selected_node)
 	refresh()
@@ -1296,16 +1267,7 @@ func refresh() -> void:
 			p.lock.visible = true
 			p.badge.visible = false
 
-	for slot in gear_buttons:
-		var piece: Dictionary = s.hero.gear[slot]
-		var g := engine.gear_def(piece.id)
-		var b: Button = gear_buttons[slot]
-		_tint_button(b, ELEMENT_COLORS[g.element].darkened(0.1))
-		if piece.level >= engine.gear_max_level(slot):
-			b.text = "%s\n%s  Lv%d  MAX" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level]
-		else:
-			b.text = "%s\n%s  Lv%d\n%dg + %d scroll" % [SLOT_NAMES[slot], g.element.capitalize(), piece.level, engine.gear_upgrade_cost(slot), int(data.board.gearScrollCost)]
-	hero_info.text = "Life %d / %d%s" % [s.hero.life, engine.max_life(), "   (weakened: next weapon hit -%d%%)" % int(round((1.0 - s.hero.weak) * 100.0)) if s.hero.weak > 0.0 else ""]
+	hero_screen.refresh()
 	_update_weak_tag()
 
 	for i in enemy_nodes.size():
@@ -1323,8 +1285,6 @@ func refresh() -> void:
 	var locked: bool = busy or s.status != "playing"
 	roll_button.disabled = locked and panel == "board"
 	roll_button.modulate = Color(1, 1, 1, 0.65) if roll_button.disabled else Color.WHITE
-	for b in gear_buttons.values():
-		b.disabled = busy
 
 
 func _tint_button(b: Button, color: Color) -> void:
@@ -1603,7 +1563,11 @@ func _report_prepare(ev: Array) -> void:
 				vfx.ring(pp + Vector3(0, 0.3, 0), Color("7dff9a"), 1.6, 0.5)
 				vfx.float_text(pp + Vector3(0, 2.0, 0), "Lv %d" % e.level, Color("7dff9a"), 44)
 			"gear_upgraded":
-				_say("%s upgraded to level %d." % [SLOT_NAMES[e.slot], e.level])
+				_say("%s upgraded to level %d." % [engine.gear_def(e.id).name, e.level])
+			"gear_equipped":
+				_say("%s equipped." % engine.gear_def(e.id).name)
+			"gear_unequipped":
+				_say("%s taken off." % engine.gear_def(e.id).name)
 	refresh()
 
 

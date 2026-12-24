@@ -164,9 +164,9 @@ func test_hazards() -> void:
 	var e2 := fresh()
 	e2.state.hazards[2] = {"element": "fire", "kind": "damage", "damage": 20, "remaining": 3}
 	var life2: int = e2.state.hero.life
-	var resist := e2.gear_resist("fire")
+	var ward := e2.gear_ward("fire")
 	e2.roll(2)  # lands on tile 2
-	check(life2 - e2.state.hero.life == int(round(20.0 - resist)), "landing on a damage hazard hurts, reduced by matching-element defence")
+	check(life2 - e2.state.hero.life == maxi(1, int(round(20.0 * (1.0 - ward)))), "landing on a damage hazard hurts, reduced by the fire ward")
 	check(not e2.state.hazards.has(2), "hazard is consumed when triggered")
 
 	var f := GameEngine.new(GameEngine.load_data())
@@ -301,8 +301,41 @@ func test_gear() -> void:
 	check(e.max_life() > life0, "gear upgrade raises max life")
 	check(e.state.hero.life == e.max_life(), "gear upgrade also heals by the gained amount")
 	check(e.upgrade_gear("cape")[0].type == "error", "unknown slot")
-	check(e.gear_resist("fire") > 0.0, "fire armour resists fire")
-	check(e.gear_attack_bonus("water") > 0.0, "water helmet boosts water weapons")
+	check(e.gear_ward("water") > 0.0, "water gear wards water splashes")
+	check(e.gear_attack_bonus() > 0.0, "equipped gear adds attack")
+	# equip, unequip, per-piece upgrades
+	var e2 := fresh()
+	check(e2.state.inventory.size() == e2.data.gear.gear.size(), "every piece is owned")
+	var life_a := e2.max_life()
+	check(e2.equip("g_h1")[0].type == "gear_equipped", "equip a piece")
+	check(e2.state.hero.gear.helmet.id == "g_h1", "it replaces the slot")
+	check(e2.is_equipped("g_h1") and not e2.is_equipped("g_h4"), "only the new piece is equipped")
+	check(e2.max_life() > life_a, "a better helmet raises max life")
+	check(e2.state.hero.life <= e2.max_life(), "life never exceeds the max")
+	check(e2.unequip("helmet")[0].type == "gear_unequipped", "unequip")
+	check(not e2.state.hero.gear.has("helmet"), "slot is empty")
+	check(e2.state.hero.life >= 1 and e2.state.hero.life <= e2.max_life(), "life stays valid with an empty slot")
+	check(e2.equip("g_nope")[0].type == "error", "unknown piece")
+	e2.state.gold = 1000
+	e2.state.scrolls = 3
+	check(e2.upgrade_item("g_b1")[0].type == "gear_upgraded", "upgrade a piece that is not worn")
+	check(e2.item_level("g_b1") == 2, "its level rose")
+	e2.equip("g_b1")
+	check(e2.state.hero.gear.bracelet.level == 2, "equipping uses the piece's own level")
+	var carry := e2.carry_over()
+	var e3 := GameEngine.new(GameEngine.load_data())
+	e3.new_game("level_02", 9, carry)
+	check(e3.item_level("g_b1") == 2 and e3.state.hero.gear.bracelet.id == "g_b1", "levels and worn pieces carry over")
+	# traits: a hunter piece hits matching enemies harder; locked traits do nothing
+	var e4 := GameEngine.new(GameEngine.load_data())
+	e4.new_game("level_01", 4)
+	e4.equip("g_h4")
+	check(is_equal_approx(e4.gear_hunt("fire"), 0.10), "Tide Diadem hunts fire")
+	e4.equip("g_a1")
+	check(is_equal_approx(e4.gear_hunt("air"), 0.0), "a locked third trait does not count yet")
+	e4.state.inventory["g_a1"] = 8
+	e4.equip("g_a1")
+	check(is_equal_approx(e4.gear_hunt("air"), 0.10), "the third trait unlocks at its level")
 
 
 func test_determinism_and_save() -> void:

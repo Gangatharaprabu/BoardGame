@@ -100,11 +100,17 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 	var level := level_def(level_id)
 	assert(not level.is_empty(), "Unknown level " + level_id)
 
+	# every piece is owned from the start for now (how players get new ones is not designed yet)
+	var inventory := {}
+	var carried_inv: Dictionary = carry.get("inventory", {})
+	for g in data.gear.gear:
+		inventory[g.id] = int(carried_inv.get(g.id, 1))
+	var equipped: Dictionary = carry.get("equipped", data.gear.startingGear)
 	var gear := {}
-	var carried_gear: Dictionary = carry.get("gear", {})
 	for slot in data.gear.slots:
-		var gid: String = data.gear.startingGear[slot]
-		gear[slot] = {"id": gid, "level": int(carried_gear.get(slot, 1))}
+		var gid: String = equipped.get(slot, "")
+		if gid != "" and inventory.has(gid):
+			gear[slot] = {"id": gid, "level": inventory[gid]}
 
 	var pads := {}
 	var weapon_ids: Array = data.board.padWeapons
@@ -128,6 +134,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"scrolls": int(carry.get("scrolls", data.board.startScrolls)),
 		"sundust": int(carry.get("sundust", 0)),
 		"scroll_tile": -1,
+		"inventory": inventory,
 		"hero": {"pos": 0, "life": 0, "weak": 0.0, "gear": gear},
 		"pads": pads,
 		"enemies": enemies,
@@ -139,10 +146,11 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 
 
 func carry_over() -> Dictionary:
-	var g := {}
+	var eq := {}
 	for slot in state.hero.gear:
-		g[slot] = state.hero.gear[slot].level
-	return {"gold": state.gold, "scrolls": state.scrolls, "sundust": state.sundust, "gear": g}
+		eq[slot] = state.hero.gear[slot].id
+	return {"gold": state.gold, "scrolls": state.scrolls, "sundust": state.sundust,
+		"inventory": state.inventory.duplicate(), "equipped": eq}
 
 
 # ---------------------------------------------------------------- hero stats
@@ -160,21 +168,57 @@ func max_life() -> int:
 	return int(round(total))
 
 
-func gear_attack_bonus(element: String) -> float:
-	## Flat damage added to a weapon of this element by matching-element gear.
+func gear_attack_bonus(_element := "") -> float:
+	## Flat damage added to every weapon hit by the equipped gear.
 	var total := 0.0
 	for slot in state.hero.gear:
-		if gear_def(state.hero.gear[slot].id).element == element:
-			total += gear_stat(slot, "attack")
+		total += gear_stat(slot, "attack")
 	return total
 
 
-func gear_resist(element: String) -> float:
+func _trait_total(kind: String, element: String) -> float:
 	var total := 0.0
 	for slot in state.hero.gear:
-		if gear_def(state.hero.gear[slot].id).element == element:
-			total += gear_stat(slot, "defence")
+		var piece: Dictionary = state.hero.gear[slot]
+		for t in gear_def(piece.id).traits:
+			if t.kind == kind and t.element == element and piece.level >= int(t.get("unlockLevel", 1)):
+				total += float(t.pct) / 100.0
 	return total
+
+
+## Fraction of damage from this element's splashes that the hero ignores (capped).
+func gear_ward(element: String) -> float:
+	return minf(_trait_total("ward", element), float(data.gear.wardCap))
+
+
+## Extra weapon damage (as a fraction) against enemies of this element.
+func gear_hunt(element: String) -> float:
+	return _trait_total("hunt", element)
+
+
+func item_level(gear_id: String) -> int:
+	return int(state.inventory.get(gear_id, 0))
+
+
+func slot_of(gear_id: String) -> String:
+	return gear_def(gear_id).slot
+
+
+func item_stat(gear_id: String, stat: String, level := -1) -> float:
+	return _scaled(gear_def(gear_id)[stat], level if level > 0 else item_level(gear_id))
+
+
+func item_upgrade_cost(gear_id: String) -> int:
+	return _cost(gear_def(gear_id).upgradeCost, item_level(gear_id))
+
+
+func item_max_level(gear_id: String) -> int:
+	return int(gear_def(gear_id).maxLevel)
+
+
+func is_equipped(gear_id: String) -> bool:
+	var slot := slot_of(gear_id)
+	return state.hero.gear.has(slot) and state.hero.gear[slot].id == gear_id
 
 
 # ---------------------------------------------------------------- costs
@@ -198,8 +242,7 @@ func weapon_damage(tile: int) -> float:
 
 
 func gear_upgrade_cost(slot: String) -> int:
-	var piece: Dictionary = state.hero.gear[slot]
-	return _cost(gear_def(piece.id).upgradeCost, piece.level)
+	return item_upgrade_cost(state.hero.gear[slot].id)
 
 
 func gear_max_level(slot: String) -> int:
@@ -243,12 +286,17 @@ func upgrade_pad(tile: int) -> Array:
 
 
 func upgrade_gear(slot: String) -> Array:
-	if state.status != "playing" or not state.hero.gear.has(slot):
-		return [_err("No such slot")]
-	var piece: Dictionary = state.hero.gear[slot]
-	if piece.level >= gear_max_level(slot):
+	if not state.hero.gear.has(slot):
+		return [_err("Nothing equipped there")]
+	return upgrade_item(state.hero.gear[slot].id)
+
+
+func upgrade_item(gear_id: String) -> Array:
+	if state.status != "playing" or not state.inventory.has(gear_id):
+		return [_err("No such piece")]
+	if item_level(gear_id) >= item_max_level(gear_id):
 		return [_err("Max level")]
-	var cost := gear_upgrade_cost(slot)
+	var cost := item_upgrade_cost(gear_id)
 	var scroll_cost := int(data.board.gearScrollCost)
 	if state.gold < cost:
 		return [_err("Need %d gold" % cost)]
@@ -257,9 +305,40 @@ func upgrade_gear(slot: String) -> Array:
 	var before := max_life()
 	state.gold -= cost
 	state.scrolls -= scroll_cost
-	piece.level += 1
+	state.inventory[gear_id] += 1
+	var slot := slot_of(gear_id)
+	if is_equipped(gear_id):
+		state.hero.gear[slot].level = state.inventory[gear_id]
 	state.hero.life += max_life() - before
-	return [{"type": "gear_upgraded", "slot": slot, "level": piece.level, "cost": cost, "scrolls": scroll_cost}]
+	return [{"type": "gear_upgraded", "slot": slot, "id": gear_id, "level": state.inventory[gear_id], "cost": cost, "scrolls": scroll_cost}]
+
+
+## Puts an owned piece on the hero, replacing whatever is in its slot.
+func equip(gear_id: String) -> Array:
+	if state.status != "playing" or not state.inventory.has(gear_id):
+		return [_err("No such piece")]
+	var slot := slot_of(gear_id)
+	var before := max_life()
+	state.hero.gear[slot] = {"id": gear_id, "level": state.inventory[gear_id]}
+	_refit_life(before)
+	return [{"type": "gear_equipped", "slot": slot, "id": gear_id}]
+
+
+func unequip(slot: String) -> Array:
+	if state.status != "playing" or not state.hero.gear.has(slot):
+		return [_err("Nothing equipped there")]
+	var before := max_life()
+	var gid: String = state.hero.gear[slot].id
+	state.hero.gear.erase(slot)
+	_refit_life(before)
+	return [{"type": "gear_unequipped", "slot": slot, "id": gid}]
+
+
+func _refit_life(before: int) -> void:
+	var now := max_life()
+	if now > before:
+		state.hero.life += now - before
+	state.hero.life = clampi(state.hero.life, 1, now)
 
 
 # ---------------------------------------------------------------- the roll
@@ -379,7 +458,7 @@ func _fire(tile: int, ev: Array) -> void:
 
 	for t in targets:
 		var mult := matchup(element, t.element)
-		var dmg := maxi(1, int(round(base * mult * float(combo.damageMultiplier))))
+		var dmg := maxi(1, int(round(base * mult * float(combo.damageMultiplier) * (1.0 + gear_hunt(t.element)))))
 		t.life = maxi(0, t.life - dmg)
 		if combo.get("stunRolls", 0) > 0:
 			t.stun = int(combo.stunRolls)
@@ -443,7 +522,7 @@ func _trigger_hazard(tile: int, ev: Array) -> void:
 	var h: Dictionary = state.hazards[tile]
 	state.hazards.erase(tile)
 	if h.kind == "damage":
-		var dmg := maxi(1, int(round(float(h.damage) - gear_resist(h.element))))
+		var dmg := maxi(1, int(round(float(h.damage) * (1.0 - gear_ward(h.element)))))
 		state.hero.life = maxi(0, state.hero.life - dmg)
 		ev.append({"type": "hazard_hit", "tile": tile, "kind": "damage", "element": h.element,
 			"tier": int(h.get("tier", 0)), "amount": dmg, "life": state.hero.life})

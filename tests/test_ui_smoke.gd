@@ -16,7 +16,7 @@ func _init() -> void:
 			# spend gold like a player would: tap pads and gear buttons
 			for t in GameEngine.pad_tiles():
 				main.press_pad(t)
-			for slot in ["helmet", "gloves", "shoes", "armor"]:
+			for slot in ["helmet", "armor", "bracelet", "anklet"]:
 				main.press_gear(slot)
 			main.do_roll()
 			while main.busy:

@@ -1,25 +1,523 @@
 {
-  "_note": "Placeholder. Stats = base + perLevel x (level - 1). Four fixed slots; element is data.",
-  "hero": { "baseLife": 100 },
-  "slots": ["helmet", "gloves", "shoes", "armor"],
-  "startingGear": {
-    "helmet": "g_helmet_water",
-    "gloves": "g_gloves_shock",
-    "shoes": "g_shoes_air",
-    "armor": "g_armor_fire"
+  "_note": "Placeholder. Stats = base + perLevel x (level - 1). Four slots; many pieces per slot. Traits: ward = x% less damage from that element's splashes, hunt = x% more weapon damage to enemies of that element; a trait with unlockLevel only counts from that level. Attack is a flat bonus to every weapon hit.",
+  "hero": {
+    "baseLife": 100
   },
+  "slots": [
+    "helmet",
+    "armor",
+    "bracelet",
+    "anklet"
+  ],
+  "startingGear": {
+    "helmet": "g_h4",
+    "armor": "g_a1",
+    "bracelet": "g_b3",
+    "anklet": "g_n1"
+  },
+  "wardCap": 0.75,
   "gear": [
-    { "id": "g_helmet_water", "name": "Tide Helm", "slot": "helmet", "element": "water", "maxLevel": 5,
-      "attack": { "base": 2, "perLevel": 2 }, "defence": { "base": 2, "perLevel": 1 }, "life": { "base": 10, "perLevel": 8 },
-      "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "g_gloves_shock", "name": "Spark Bracers", "slot": "gloves", "element": "shock", "maxLevel": 5,
-      "attack": { "base": 3, "perLevel": 2 }, "defence": { "base": 1, "perLevel": 1 }, "life": { "base": 5, "perLevel": 6 },
-      "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "g_shoes_air", "name": "Gale Sandals", "slot": "shoes", "element": "air", "maxLevel": 5,
-      "attack": { "base": 2, "perLevel": 2 }, "defence": { "base": 2, "perLevel": 1 }, "life": { "base": 5, "perLevel": 6 },
-      "upgradeCost": { "base": 40, "growth": 1.6 } },
-    { "id": "g_armor_fire", "name": "Ember Wrap", "slot": "armor", "element": "fire", "maxLevel": 5,
-      "attack": { "base": 1, "perLevel": 1 }, "defence": { "base": 3, "perLevel": 2 }, "life": { "base": 15, "perLevel": 10 },
-      "upgradeCost": { "base": 40, "growth": 1.6 } }
+    {
+      "id": "g_h1",
+      "name": "Sun Crown",
+      "slot": "helmet",
+      "rarity": 5,
+      "element": "fire",
+      "maxLevel": 10,
+      "life": {
+        "base": 18,
+        "perLevel": 3
+      },
+      "attack": {
+        "base": 1,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "fire",
+          "pct": 20
+        },
+        {
+          "kind": "hunt",
+          "element": "water",
+          "pct": 15
+        },
+        {
+          "kind": "hunt",
+          "element": "shock",
+          "pct": 15,
+          "unlockLevel": 8
+        }
+      ]
+    },
+    {
+      "id": "g_h2",
+      "name": "Leaf Circlet",
+      "slot": "helmet",
+      "rarity": 2,
+      "element": "air",
+      "maxLevel": 6,
+      "life": {
+        "base": 10,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "air",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_h3",
+      "name": "Bronze Helm",
+      "slot": "helmet",
+      "rarity": 1,
+      "element": "shock",
+      "maxLevel": 5,
+      "life": {
+        "base": 8,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "shock",
+          "pct": 5
+        }
+      ]
+    },
+    {
+      "id": "g_h4",
+      "name": "Tide Diadem",
+      "slot": "helmet",
+      "rarity": 3,
+      "element": "water",
+      "maxLevel": 8,
+      "life": {
+        "base": 14,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 15
+        },
+        {
+          "kind": "hunt",
+          "element": "fire",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_a1",
+      "name": "Silk Sash Robe",
+      "slot": "armor",
+      "rarity": 4,
+      "element": "water",
+      "maxLevel": 8,
+      "life": {
+        "base": 28,
+        "perLevel": 4
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 20
+        },
+        {
+          "kind": "ward",
+          "element": "fire",
+          "pct": 10
+        },
+        {
+          "kind": "hunt",
+          "element": "air",
+          "pct": 10,
+          "unlockLevel": 8
+        }
+      ]
+    },
+    {
+      "id": "g_a2",
+      "name": "Scale Vest",
+      "slot": "armor",
+      "rarity": 2,
+      "element": "fire",
+      "maxLevel": 6,
+      "life": {
+        "base": 18,
+        "perLevel": 3
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "fire",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_a3",
+      "name": "Cloud Silk",
+      "slot": "armor",
+      "rarity": 3,
+      "element": "air",
+      "maxLevel": 8,
+      "life": {
+        "base": 20,
+        "perLevel": 3
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "air",
+          "pct": 15
+        },
+        {
+          "kind": "hunt",
+          "element": "shock",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_a4",
+      "name": "Storm Plate",
+      "slot": "armor",
+      "rarity": 5,
+      "element": "shock",
+      "maxLevel": 10,
+      "life": {
+        "base": 34,
+        "perLevel": 5
+      },
+      "attack": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "shock",
+          "pct": 25
+        },
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 10
+        },
+        {
+          "kind": "hunt",
+          "element": "fire",
+          "pct": 10,
+          "unlockLevel": 8
+        }
+      ]
+    },
+    {
+      "id": "g_b1",
+      "name": "Copper Cuff",
+      "slot": "bracelet",
+      "rarity": 1,
+      "element": "fire",
+      "maxLevel": 5,
+      "life": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "attack": {
+        "base": 2,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": []
+    },
+    {
+      "id": "g_b2",
+      "name": "Thunder Gauntlets",
+      "slot": "bracelet",
+      "rarity": 4,
+      "element": "shock",
+      "maxLevel": 8,
+      "life": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "attack": {
+        "base": 4,
+        "perLevel": 2
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "fire",
+          "pct": 20
+        },
+        {
+          "kind": "ward",
+          "element": "shock",
+          "pct": 10
+        },
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 10,
+          "unlockLevel": 8
+        }
+      ]
+    },
+    {
+      "id": "g_b3",
+      "name": "Wave Bangles",
+      "slot": "bracelet",
+      "rarity": 3,
+      "element": "water",
+      "maxLevel": 8,
+      "life": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "attack": {
+        "base": 3,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "shock",
+          "pct": 15
+        }
+      ]
+    },
+    {
+      "id": "g_b4",
+      "name": "Ember Armlets",
+      "slot": "bracelet",
+      "rarity": 2,
+      "element": "fire",
+      "maxLevel": 6,
+      "life": {
+        "base": 0,
+        "perLevel": 0
+      },
+      "attack": {
+        "base": 2,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "air",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_n1",
+      "name": "Silver Anklets",
+      "slot": "anklet",
+      "rarity": 2,
+      "element": "air",
+      "maxLevel": 6,
+      "life": {
+        "base": 6,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 1,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "air",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_n2",
+      "name": "Gale Anklets",
+      "slot": "anklet",
+      "rarity": 4,
+      "element": "air",
+      "maxLevel": 8,
+      "life": {
+        "base": 10,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 2,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "water",
+          "pct": 15
+        },
+        {
+          "kind": "ward",
+          "element": "fire",
+          "pct": 10
+        },
+        {
+          "kind": "ward",
+          "element": "air",
+          "pct": 10,
+          "unlockLevel": 8
+        }
+      ]
+    },
+    {
+      "id": "g_n3",
+      "name": "Jade Anklets",
+      "slot": "anklet",
+      "rarity": 3,
+      "element": "water",
+      "maxLevel": 8,
+      "life": {
+        "base": 8,
+        "perLevel": 2
+      },
+      "attack": {
+        "base": 1,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 10
+        }
+      ]
+    },
+    {
+      "id": "g_n4",
+      "name": "Lava Anklets",
+      "slot": "anklet",
+      "rarity": 5,
+      "element": "fire",
+      "maxLevel": 10,
+      "life": {
+        "base": 12,
+        "perLevel": 3
+      },
+      "attack": {
+        "base": 3,
+        "perLevel": 1
+      },
+      "upgradeCost": {
+        "base": 40,
+        "growth": 1.5
+      },
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "air",
+          "pct": 20
+        },
+        {
+          "kind": "ward",
+          "element": "fire",
+          "pct": 15
+        },
+        {
+          "kind": "hunt",
+          "element": "shock",
+          "pct": 10,
+          "unlockLevel": 8
+        }
+      ]
+    }
   ]
 }
