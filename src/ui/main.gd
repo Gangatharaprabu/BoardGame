@@ -66,6 +66,7 @@ var scroll_label: Label
 var dust_label: Label
 var node_label: Label
 var rolls_label: Label  # rolls left, shown under the roll button
+var rolls_bar: ProgressBar
 var hero_bar: ProgressBar
 var hero_bar_label: Label
 var enemy_bar: ProgressBar
@@ -77,7 +78,6 @@ var rolls_pill: PanelContainer
 var roll_icon: UiKit.Icon
 var hero_nav: Button
 var towers_nav: Button
-var board_nav: Button
 var map_nav: Button
 var shop_nav: Button
 var shop_panel: PanelContainer
@@ -823,30 +823,25 @@ func _plaque(parent: Control, expand := true) -> Label:
 	return l
 
 
-func _nav_button(text: String, icon: String, icon_px := 70) -> Button:
+func _nav_button(text: String, icon: String) -> Button:
 	var b := Button.new()
 	_flat_nav(b, false)
-	b.custom_minimum_size = Vector2(0, 76)
+	b.custom_minimum_size = Vector2(0, 80)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	if icon_px <= 0:
-		# the big middle icon: it stands on the bottom of the button and rises above the bar
-		var big := UiKit.Icon.new(icon, 128)
-		big.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-		big.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		big.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		big.offset_left = -64
-		big.offset_right = 64
-		big.offset_top = -132
-		big.offset_bottom = -4
-		b.add_child(big)
-		return b
-	var ic := UiKit.Icon.new(icon, icon_px)  # icon only, no label
+	var ic := UiKit.Icon.new(icon, 54)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", Color("5a3d24"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(l)
 	b.add_child(v)
 	return b
 
@@ -858,6 +853,29 @@ func _nav_divider(parent: Control) -> void:
 	d.custom_minimum_size = Vector2(2, 0)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(d)
+
+
+## The big middle button: a raised rounded square. Red dice on the board, gold "Play" on every other screen.
+func _style_roll_button(play: bool) -> void:
+	var face := Color("f6c75e") if play else Color("dc5230")
+	var edge := Color("8a5f12") if play else Color("7a2a10")
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = face
+		if st == "hover":
+			sb.bg_color = face.lightened(0.08)
+		elif st == "pressed":
+			sb.bg_color = face.darkened(0.15)
+		elif st == "disabled":
+			sb.bg_color = face.lerp(Color("b4a090"), 0.4)
+		sb.set_corner_radius_all(38)
+		sb.set_border_width_all(7)
+		sb.border_width_bottom = 11
+		sb.border_color = edge
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 8
+		sb.shadow_offset = Vector2(0, 5)
+		roll_button.add_theme_stylebox_override(st, sb)
 
 
 func _flat_nav(b: Button, active: bool) -> void:
@@ -982,24 +1000,18 @@ func _build_ui() -> void:
 	shop_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shop_nav.pressed.connect(func(): _show_panel("board" if panel == "shop" else "shop"))
 	row.add_child(shop_nav)
-	_nav_divider(row)
 	hero_nav = _nav_button("Hero", "hero")
 	hero_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
 	row.add_child(hero_nav)
-	_nav_divider(row)
-	board_nav = _nav_button("Play", "battle", 0)
-	board_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	board_nav.size_flags_stretch_ratio = 1.4
-	board_nav.pressed.connect(func(): _show_panel("board"))
-	row.add_child(board_nav)
-	_flat_nav(board_nav, true)
-	_nav_divider(row)
+	var gap := Control.new()  # room for the big button
+	gap.custom_minimum_size = Vector2(176, 0)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(gap)
 	towers_nav = _nav_button("Towers", "towers")
 	towers_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	towers_nav.pressed.connect(func(): _show_panel("board" if panel == "towers" else "towers"))
 	row.add_child(towers_nav)
-	_nav_divider(row)
 	map_nav = _nav_button("Map", "map")
 	map_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_nav.pressed.connect(func(): _show_panel("board" if panel == "map" else "map"))
@@ -1007,74 +1019,56 @@ func _build_ui() -> void:
 	# the dice button floats above the bar
 	roll_button = Button.new()
 	roll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	roll_button.offset_left = -62
-	roll_button.offset_right = 62
-	roll_button.offset_top = -244
-	roll_button.offset_bottom = -118
 	roll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	# a big round glossy red button with a pale rim, like a arcade "roll" button
-	roll_button.offset_left = -60
-	roll_button.offset_right = 60
-	roll_button.offset_top = -306
-	roll_button.offset_bottom = -186
-	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("dc5230")
-		if st == "hover":
-			sb.bg_color = Color("e86238")
-		elif st == "pressed":
-			sb.bg_color = Color("b93a26")
-		elif st == "disabled":
-			sb.bg_color = Color("b4584a")
-		sb.set_corner_radius_all(60)
-		sb.border_width_left = 8
-		sb.border_width_right = 8
-		sb.border_width_top = 8
-		sb.border_width_bottom = 12
-		sb.border_color = Color("8f5226")
-		sb.shadow_color = Color(0, 0, 0, 0.35)
-		sb.shadow_size = 10
-		sb.shadow_offset = Vector2(0, 5)
-		roll_button.add_theme_stylebox_override(st, sb)
-	# glossy highlight on the red dome
+	roll_button.offset_left = -66
+	roll_button.offset_right = 66
+	roll_button.offset_top = -196
+	roll_button.offset_bottom = -64
+	_style_roll_button(false)
+	# glossy highlight on the top of the button
 	var gloss := Panel.new()
 	var gs := StyleBoxFlat.new()
 	gs.bg_color = Color(1, 1, 1, 0.20)
-	gs.set_corner_radius_all(40)
+	gs.set_corner_radius_all(30)
 	gloss.add_theme_stylebox_override("panel", gs)
 	gloss.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	gloss.offset_left = 22
-	gloss.offset_right = -22
-	gloss.offset_top = 12
-	gloss.offset_bottom = 46
+	gloss.offset_left = 16
+	gloss.offset_right = -16
+	gloss.offset_top = 10
+	gloss.offset_bottom = 40
 	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	roll_button.add_child(gloss)
 	roll_button.pressed.connect(_on_roll_pressed)
-	roll_icon = UiKit.Icon.new("cube", 74)
+	roll_icon = UiKit.Icon.new("cube", 78)
 	roll_icon.set_anchors_preset(Control.PRESET_CENTER)
 	roll_icon.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	roll_button.add_child(roll_icon)
 	root.add_child(roll_button)
-	# the rolls left, in a blue pill tucked under the button
+	# the rolls left, a bar tucked under the button
 	var pill := PanelContainer.new()
 	pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	pill.offset_left = -70
-	pill.offset_right = 70
-	pill.offset_top = -190
-	pill.offset_bottom = -154
+	pill.offset_left = -92
+	pill.offset_right = 92
+	pill.offset_top = -52
+	pill.offset_bottom = -18
 	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var pill_sb := StyleBoxFlat.new()
-	pill_sb.bg_color = Color("f0e0bd")
-	pill_sb.border_color = Color("b8955c")
-	pill_sb.set_border_width_all(3)
-	pill_sb.set_corner_radius_all(18)
-	pill_sb.content_margin_top = 2
-	pill_sb.content_margin_bottom = 2
+	pill_sb.bg_color = Color("3a2a1c")
+	pill_sb.set_corner_radius_all(17)
 	pill.add_theme_stylebox_override("panel", pill_sb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(pill)
 	rolls_pill = pill
+	rolls_bar = ProgressBar.new()
+	rolls_bar.show_percentage = false
+	rolls_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = Color("e6a834")
+	fill_sb.set_corner_radius_all(17)
+	rolls_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
+	rolls_bar.add_theme_stylebox_override("fill", fill_sb)
+	pill.add_child(rolls_bar)
 	var ph := HBoxContainer.new()
 	ph.alignment = BoxContainer.ALIGNMENT_CENTER
 	ph.add_theme_constant_override("separation", 6)
@@ -1084,8 +1078,10 @@ func _build_ui() -> void:
 	bolt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ph.add_child(bolt)
 	rolls_label = Label.new()
-	rolls_label.add_theme_font_size_override("font_size", 24)
-	rolls_label.add_theme_color_override("font_color", Color("5a3d24"))
+	rolls_label.add_theme_font_size_override("font_size", 22)
+	rolls_label.add_theme_color_override("font_color", Color("fff6dc"))
+	rolls_label.add_theme_constant_override("outline_size", 6)
+	rolls_label.add_theme_color_override("font_outline_color", Color("3a2a1c"))
 	ph.add_child(rolls_label)
 
 	# win / lose panel
@@ -1182,7 +1178,6 @@ func engine_level_count() -> int:
 func _show_panel(which: String) -> void:
 	panel = which
 	_flat_nav(shop_nav, which == "shop")
-	_flat_nav(board_nav, which == "board")
 	_flat_nav(hero_nav, which == "hero")
 	_flat_nav(towers_nav, which == "towers")
 	_flat_nav(map_nav, which == "map")
@@ -1190,9 +1185,14 @@ func _show_panel(which: String) -> void:
 	hero_screen.visible = which == "hero"
 	tower_screen.visible = which == "towers"
 	map_panel.visible = which == "map"
-	roll_icon.set_kind("cube" if which == "board" else "board")
-	roll_button.visible = which != "hero" and which != "towers"  # these screens have their own full-height layout; their nav button goes back
-	rolls_pill.visible = which != "hero" and which != "towers"
+	roll_icon.set_kind("cube" if which == "board" else "battle")
+	var half := 39.0 if which == "board" else 46.0
+	roll_icon.offset_left = -half
+	roll_icon.offset_right = half
+	roll_icon.offset_top = -half
+	roll_icon.offset_bottom = half
+	_style_roll_button(which != "board")
+	rolls_pill.visible = which == "board"
 	if which == "map":
 		_select_node(selected_node)
 	refresh()
@@ -1267,6 +1267,8 @@ func refresh() -> void:
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
+	rolls_bar.max_value = s.round_limit
+	rolls_bar.value = maxi(0, s.round_limit - s.rolls_used)
 	_update_bars()
 	_update_unlock_hint()
 
