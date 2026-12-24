@@ -220,7 +220,6 @@ var attack_label: Label
 var life_label: Label
 var chip_labels := {}
 var count_label: Label
-var tab_buttons := {}
 var el_buttons := {}
 var up_button: Button
 var sort_button: Button
@@ -374,27 +373,6 @@ func _build() -> void:
 	count_label.add_theme_font_size_override("font_size", 17)
 	count_label.add_theme_color_override("font_color", MUTED)
 	head.add_child(count_label)
-
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	cv.add_child(tabs)
-	var all_b := _toggle_button("All", 22)
-	all_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	all_b.custom_minimum_size = Vector2(0, 54)
-	all_b.pressed.connect(func(): _set_slot("all"))
-	tabs.add_child(all_b)
-	tab_buttons["all"] = all_b
-	for s in SLOTS:
-		var b := _toggle_button("", 22)
-		b.icon = tex("tab_" + TAB_ICON[s])
-		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 38)
-		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 54)
-		b.pressed.connect(_set_slot.bind(s))
-		tabs.add_child(b)
-		tab_buttons[s] = b
 
 	var filt := HBoxContainer.new()
 	filt.add_theme_constant_override("separation", 6)
@@ -698,8 +676,6 @@ func refresh() -> void:
 		chip_labels[e].ward.text = "%d%%" % int(round(engine.gear_ward(e) * 100.0))
 		chip_labels[e].hunt.text = "%d%%" % int(round(engine.gear_hunt(e) * 100.0))
 
-	for k in tab_buttons:
-		_style_toggle(tab_buttons[k], k == f_slot)
 	for k in el_buttons:
 		_style_toggle(el_buttons[k], k == f_el)
 	_style_toggle(up_button, f_up)
@@ -756,11 +732,6 @@ func _sorter(a: Dictionary, b: Dictionary) -> bool:
 	return la > lb
 
 
-func _set_slot(s: String) -> void:
-	f_slot = s
-	refresh()
-
-
 func _set_el(e: String) -> void:
 	f_el = e
 	refresh()
@@ -770,7 +741,6 @@ func _on_slot_pressed(slot: String) -> void:
 	if engine.state.hero.gear.has(slot):
 		_open_detail(engine.state.hero.gear[slot].id)
 	else:
-		f_slot = slot
 		f_el = "all"
 		detail_open = false
 		refresh()
