@@ -1,5 +1,5 @@
 {
-  "_note": "Placeholder. Stats = base + perLevel x (level - 1). Four slots; many pieces per slot. Traits: ward = x% less damage from that element's splashes, hunt = x% more weapon damage to enemies of that element; a trait with unlockLevel only counts from that level. Attack is a flat bonus to every weapon hit.",
+  "_note": "Placeholder. Stats = base + perLevel x (level - 1). Four slots; many pieces per slot. Traits: ward = x% less damage from that element's splashes, hunt = x% more weapon damage to enemies of that element; every trait of a piece is about the piece's own element; a trait with unlockLevel only counts from that level. Attack is a flat bonus to every weapon hit.",
   "hero": {
     "baseLife": 100
   },
@@ -40,18 +40,13 @@
         {
           "kind": "ward",
           "element": "fire",
-          "pct": 20
+          "pct": 25
         },
         {
           "kind": "hunt",
-          "element": "water",
-          "pct": 15
-        },
-        {
-          "kind": "hunt",
-          "element": "shock",
-          "pct": 15,
-          "unlockLevel": 8
+          "element": "fire",
+          "pct": 20,
+          "unlockLevel": 5
         }
       ]
     },
@@ -136,7 +131,7 @@
         },
         {
           "kind": "hunt",
-          "element": "fire",
+          "element": "water",
           "pct": 10
         }
       ]
@@ -167,15 +162,10 @@
           "pct": 20
         },
         {
-          "kind": "ward",
-          "element": "fire",
-          "pct": 10
-        },
-        {
           "kind": "hunt",
-          "element": "air",
-          "pct": 10,
-          "unlockLevel": 8
+          "element": "water",
+          "pct": 15,
+          "unlockLevel": 4
         }
       ]
     },
@@ -233,7 +223,7 @@
         },
         {
           "kind": "hunt",
-          "element": "shock",
+          "element": "air",
           "pct": 10
         }
       ]
@@ -264,15 +254,10 @@
           "pct": 25
         },
         {
-          "kind": "ward",
-          "element": "water",
-          "pct": 10
-        },
-        {
           "kind": "hunt",
-          "element": "fire",
-          "pct": 10,
-          "unlockLevel": 8
+          "element": "shock",
+          "pct": 20,
+          "unlockLevel": 5
         }
       ]
     },
@@ -295,7 +280,13 @@
         "base": 40,
         "growth": 1.5
       },
-      "traits": []
+      "traits": [
+        {
+          "kind": "hunt",
+          "element": "fire",
+          "pct": 5
+        }
+      ]
     },
     {
       "id": "g_b2",
@@ -319,19 +310,14 @@
       "traits": [
         {
           "kind": "hunt",
-          "element": "fire",
+          "element": "shock",
           "pct": 20
         },
         {
           "kind": "ward",
           "element": "shock",
-          "pct": 10
-        },
-        {
-          "kind": "ward",
-          "element": "water",
           "pct": 10,
-          "unlockLevel": 8
+          "unlockLevel": 4
         }
       ]
     },
@@ -357,8 +343,13 @@
       "traits": [
         {
           "kind": "hunt",
-          "element": "shock",
+          "element": "water",
           "pct": 15
+        },
+        {
+          "kind": "ward",
+          "element": "water",
+          "pct": 5
         }
       ]
     },
@@ -384,7 +375,7 @@
       "traits": [
         {
           "kind": "hunt",
-          "element": "air",
+          "element": "fire",
           "pct": 10
         }
       ]
@@ -437,20 +428,15 @@
       },
       "traits": [
         {
-          "kind": "hunt",
-          "element": "water",
-          "pct": 15
-        },
-        {
-          "kind": "ward",
-          "element": "fire",
-          "pct": 10
-        },
-        {
           "kind": "ward",
           "element": "air",
-          "pct": 10,
-          "unlockLevel": 8
+          "pct": 20
+        },
+        {
+          "kind": "hunt",
+          "element": "air",
+          "pct": 15,
+          "unlockLevel": 4
         }
       ]
     },
@@ -477,6 +463,11 @@
         {
           "kind": "ward",
           "element": "water",
+          "pct": 15
+        },
+        {
+          "kind": "hunt",
+          "element": "water",
           "pct": 10
         }
       ]
@@ -502,20 +493,15 @@
       },
       "traits": [
         {
-          "kind": "hunt",
-          "element": "air",
-          "pct": 20
-        },
-        {
           "kind": "ward",
           "element": "fire",
-          "pct": 15
+          "pct": 25
         },
         {
           "kind": "hunt",
-          "element": "shock",
-          "pct": 10,
-          "unlockLevel": 8
+          "element": "fire",
+          "pct": 20,
+          "unlockLevel": 5
         }
       ]
     }

@@ -98,7 +98,7 @@ func test_weapon_fire_and_damage() -> void:
 	var w: String = local.state.pads[4].weapon
 	var element: String = local.weapon_def(w).element
 	var enemy: Dictionary = local.state.enemies[0]
-	var expected := int(round((local.weapon_damage(4) + local.gear_attack_bonus(element)) * local.matchup(element, enemy.element)))
+	var expected := int(round((local.weapon_damage(4) + local.gear_attack_bonus(element)) * local.matchup(element, enemy.element) * (1.0 + local.gear_hunt(enemy.element))))
 	var before: int = enemy.life
 	var ev := local.roll(4)
 	var fired := ev.filter(func(x): return x.type == "weapon_fire")
@@ -329,13 +329,17 @@ func test_gear() -> void:
 	# traits: a hunter piece hits matching enemies harder; locked traits do nothing
 	var e4 := GameEngine.new(GameEngine.load_data())
 	e4.new_game("level_01", 4)
+	e4.unequip("bracelet")
 	e4.equip("g_h4")
-	check(is_equal_approx(e4.gear_hunt("fire"), 0.10), "Tide Diadem hunts fire")
+	check(is_equal_approx(e4.gear_hunt("water"), 0.10), "Tide Diadem hunts water enemies")
 	e4.equip("g_a1")
-	check(is_equal_approx(e4.gear_hunt("air"), 0.0), "a locked third trait does not count yet")
-	e4.state.inventory["g_a1"] = 8
+	check(is_equal_approx(e4.gear_hunt("water"), 0.10), "a locked trait does not count yet")
+	e4.state.inventory["g_a1"] = 4
 	e4.equip("g_a1")
-	check(is_equal_approx(e4.gear_hunt("air"), 0.10), "the third trait unlocks at its level")
+	check(is_equal_approx(e4.gear_hunt("water"), 0.25), "the trait counts once its level is reached")
+	for g in e4.data.gear.gear:
+		for t in g.traits:
+			check(t.element == g.element, "%s: every trait matches the piece's element" % g.name)
 
 
 func test_determinism_and_save() -> void:
