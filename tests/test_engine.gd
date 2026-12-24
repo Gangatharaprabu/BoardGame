@@ -34,6 +34,7 @@ func _init() -> void:
 	test_towers()
 	test_profile()
 	test_vfx_data()
+	test_multiplier()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -68,9 +69,7 @@ func test_gold_and_movement() -> void:
 
 func test_pads() -> void:
 	var e := fresh()
-	check(e.unlock_pad(1)[0].type == "error", "cannot unlock a pad you are not standing on")
-	e.state.hero.pos = 1
-	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold while standing on the tile")
+	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold from anywhere on the board")
 	check(e.state.gold == int(data.board.startGold) - 50, "unlock spends gold")
 	check(e.unlock_pad(1, true)[0].type == "error", "cannot unlock twice")
 	check(e.unlock_pad(4, true)[0].type == "error", "not enough gold for a second unlock")
@@ -492,3 +491,35 @@ func test_vfx_data() -> void:
 		if x.type == "weapon_fire":
 			lvl = int(x.level)
 	check(lvl == 2, "an upgraded pad fires at level 2")
+
+
+func test_multiplier() -> void:
+	var tiles: Array = data.board.multiplierTiles
+	check(tiles.size() > 0, "some tiles are 2X tiles")
+	for t in tiles:
+		check(GameEngine.tile_kind(t) == "step" and not GameEngine.pad_tiles().has(t), "2X tile %d is a plain step tile" % t)
+	var e := fresh()
+	e.state.gold = 9999
+	e.unlock_pad(1)
+	var plain := []
+	e.state.attack_mult = 1.0
+	var ev: Array = []
+	e._fire(1, ev)
+	var base_dmg := 0
+	for x in ev:
+		if x.type == "enemy_hit":
+			base_dmg = x.damage
+	e.state.last_weapon_element = ""
+	ev = []
+	e._land(tiles[0], ev)
+	check(ev.any(func(x): return x.type == "multiplier_armed"), "landing on a 2X tile arms the multiplier")
+	ev = []
+	e._fire(1, ev)
+	var boosted := 0
+	for x in ev:
+		if x.type == "weapon_fire":
+			check(float(x.multiplier) == 2.0, "the fire event reports the multiplier")
+		if x.type == "enemy_hit":
+			boosted = x.damage
+	check(boosted >= base_dmg * 2 - 1, "the next attack does double damage")
+	check(float(e.state.attack_mult) == 1.0, "the multiplier is used up by one attack")

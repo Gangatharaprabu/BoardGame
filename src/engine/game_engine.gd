@@ -44,6 +44,11 @@ static func step_tiles() -> Array:
 	return out
 
 
+## Step tiles that double the next weapon attack (JSON numbers are floats, so convert).
+func multiplier_tiles() -> Array:
+	return (data.board.get("multiplierTiles", []) as Array).map(func(t): return int(t))
+
+
 ## Only these step tiles (next to the corners) have a weapon pad beside them.
 static func pad_tiles() -> Array:
 	return [1, 4, 6, 9, 11, 14, 16, 19]
@@ -154,6 +159,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"hazards": {},
 		"last_weapon_element": "",
 		"weak_now": 0.0,
+		"attack_mult": 1.0,
 	}
 	state.hero.life = max_life()
 
@@ -350,15 +356,13 @@ func gear_max_level(slot: String) -> int:
 
 # ---------------------------------------------------------------- prepare actions
 
-## A weapon can only be unlocked while the hero is standing on its tile (`force` is for tests and tools).
+## Any weapon pad can be unlocked from anywhere with gold (`force` is kept so older tests and tools still call it).
 func unlock_pad(tile: int, force := false) -> Array:
 	if state.status != "playing" or not state.pads.has(tile):
 		return [_err("No pad there")]
 	var pad: Dictionary = state.pads[tile]
 	if pad.unlocked:
 		return [_err("Already unlocked")]
-	if not force and state.hero.pos != tile:
-		return [_err("Land on this tile to unlock it")]
 	var cost := pad_unlock_cost(tile)
 	if state.gold < cost:
 		return [_err("Need %d gold" % cost)]
@@ -531,6 +535,9 @@ func _land(tile: int, ev: Array) -> void:
 			_lose("Your hero fell.", ev)
 			return
 	var kind := tile_kind(tile)
+	if kind == "step" and multiplier_tiles().has(tile):
+		state.attack_mult = float(data.board.attackMultiplier)
+		ev.append({"type": "multiplier_armed", "tile": tile, "value": state.attack_mult})
 	if kind == "step" and state.pads.has(tile):
 		var pad: Dictionary = state.pads[tile]
 		if pad.unlocked:
@@ -575,10 +582,13 @@ func _fire(tile: int, ev: Array) -> void:
 	var weakened: bool = state.get("weak_now", 0.0) > 0.0
 	if weakened:
 		base *= float(state.weak_now)
+	var boost: float = float(state.get("attack_mult", 1.0))
+	base *= boost
+	state.attack_mult = 1.0
 	var alive := _alive_enemies()
 	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
 
-	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element, "level": int(pad.level),
+	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element, "level": int(pad.level), "multiplier": boost,
 		"double": double, "weakened": weakened, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
 
 	for t in targets:

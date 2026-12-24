@@ -18,6 +18,7 @@ var anim_speed := 1.0  # tests set this high to skip waiting
 
 var engine: GameEngine
 var data: Dictionary
+var engine_multiplier_tiles: Array = []
 var carry := {}
 var level_carry := {}
 var last_carry := {}
@@ -99,6 +100,7 @@ var end_button: Button
 
 func _ready() -> void:
 	data = GameEngine.load_data()
+	engine_multiplier_tiles = (data.board.multiplierTiles as Array).map(func(t): return int(t))
 	world = JSON.parse_string(FileAccess.open("res://data/world.json", FileAccess.READ).get_as_text())
 	profile = PlayerProfile.new(world)
 	vfx = Vfx.new(self)
@@ -241,9 +243,15 @@ func _build_island() -> void:
 			col = Color("2fb37a")
 		elif kind == "mini_game":
 			col = Color("a45be8")
+		elif engine_multiplier_tiles.has(i):
+			col = Color("f0a030")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
-		if kind == "step":
+		if kind == "step" and engine_multiplier_tiles.has(i):
+			var x2 := _flat_label("2X", 100, Color("7a3a00"))
+			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
+			add_child(x2)
+		elif kind == "step":
 			var emblem := MeshInstance3D.new()
 			var quad := PlaneMesh.new()
 			quad.size = Vector2(1.22, 1.22)
@@ -1281,7 +1289,7 @@ func _start_level(index: int, carry_in: Dictionary) -> void:
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
 	banner.text = ""
-	log_label.text = "Land on a weapon tile, then tap its pad to unlock it."
+	log_label.text = "Tap a weapon pad to unlock it. Land on a 2X tile to double your next attack."
 	log_label.visible = false
 	for n in hazard_nodes.values():
 		n.queue_free()
@@ -1650,13 +1658,6 @@ func _release_pad() -> void:
 func press_pad(tile: int) -> void:
 	if not engine.state.pads.has(tile):
 		return
-	if not engine.state.pads[tile].unlocked and engine.state.hero.pos != tile:
-		# weapons can only be unlocked by landing on their tile: show where the hero has to land
-		_say("Land on this tile to unlock the weapon.")
-		var np: Vector3 = pads[tile].area.position
-		vfx.ring(np + Vector3(0, 0.3, 0), Color("ffd23f"), 1.4, 0.4)
-		vfx.float_text(np + Vector3(0, 1.6, 0), "Land here to unlock", Color("fff3c4"), 34)
-		return
 	var ev: Array = engine.upgrade_pad(tile) if engine.state.pads[tile].unlocked else engine.unlock_pad(tile)
 	_report_prepare(ev)
 
@@ -1688,7 +1689,7 @@ func _report_prepare(ev: Array) -> void:
 			"tower_upgraded":
 				_say("%s upgraded to level %d. Its pads can now go up to level %d." % [engine.weapon_def(e.id).name, e.level, e.level])
 			"tower_equipped":
-				_say("%s is on the board. Land on its pads to unlock them." % engine.weapon_def(e.id).name)
+				_say("%s is on the board. Tap its pads to unlock them." % engine.weapon_def(e.id).name)
 			"gear_upgraded":
 				_say("%s upgraded to level %d." % [engine.gear_def(e.id).name, e.level])
 			"gear_equipped":
@@ -1767,6 +1768,13 @@ func _play(events: Array) -> void:
 			"scroll_spawned":
 				_sync_scroll(true)
 				_say("A scroll appeared on the board!")
+			"multiplier_armed":
+				var mp := tile_pos(e.tile)
+				vfx.burst(mp + Vector3(0, 0.6, 0), "fire", 1.6)
+				vfx.ring(mp + Vector3(0, 0.1, 0), Color("ffb300"), 2.0, 0.5)
+				vfx.float_text(mp + Vector3(0, 1.8, 0), "2X NEXT ATTACK!", Color("ffd23f"), 48)
+				_say("Your next weapon attack does double damage.")
+				await _wait(0.3)
 			"scroll_collected":
 				var sp := tile_pos(e.tile)
 				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)
@@ -1939,6 +1947,8 @@ func _play_fire(e: Dictionary) -> void:
 	var ppos := pad_node.position + Vector3(0, 0.7, 0)
 	last_fire = {"element": e.element, "double": e.double, "weapon": e.weapon, "prev": e.prev_element}
 
+	if float(e.get("multiplier", 1.0)) > 1.0:
+		_flash_banner("%dX DAMAGE!" % int(e.multiplier), Color("ffd23f"))
 	# 1. landing: a ring and a column of light on the tile
 	vfx.ring(tpos + Vector3(0, 0.05, 0), col, 1.5, 0.45)
 	vfx.beam(tpos, col, 4.0, 0.7)
