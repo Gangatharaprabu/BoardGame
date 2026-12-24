@@ -578,7 +578,7 @@ func _fire(tile: int, ev: Array) -> void:
 	var alive := _alive_enemies()
 	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
 
-	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element,
+	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element, "level": int(pad.level),
 		"double": double, "weakened": weakened, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
 
 	for t in targets:

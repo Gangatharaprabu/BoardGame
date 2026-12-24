@@ -183,7 +183,7 @@ func _arrows(from: Vector3, to: Vector3, done: Callable) -> void:
 		_later(0.09 * i, func(): _spear(from + off * 0.3, to + off, _col("air"), 0.95, 0.045, 0.3, 0.7, finish))
 
 
-func _tornado(from: Vector3, to: Vector3, done: Callable) -> void:
+func _tornado(from: Vector3, to: Vector3, done: Callable, el := "air") -> void:
 	# Cyclone Bow: a spinning funnel that rolls across the board to the enemy.
 	var root := Node3D.new()
 	host.add_child(root)
@@ -196,11 +196,11 @@ func _tornado(from: Vector3, to: Vector3, done: Callable) -> void:
 		tm.inner_radius = 0.12 + i * 0.09
 		tm.outer_radius = 0.2 + i * 0.13
 		m.mesh = tm
-		m.material_override = vfx.glow(_col("air"), 0.75)
+		m.material_override = vfx.glow(_col(el), 0.75)
 		m.position = Vector3(0, 0.2 + i * 0.3, 0)
 		root.add_child(m)
 		rings.append(m)
-	var dust := vfx.particles(_col("air"), 26, 0.6, 0.12, false)
+	var dust := vfx.particles(_col(el), 26, 0.6, 0.12, false)
 	dust.local_coords = false
 	dust.direction = Vector3.UP
 	dust.spread = 40.0

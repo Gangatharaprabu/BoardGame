@@ -6,8 +6,9 @@ extends RefCounted
 ## Particles are CPUParticles3D so they behave the same on web, phone and desktop.
 
 const COLORS := {
-	"water": Color("3399ff"), "air": Color("b9f0ff"),
-	"shock": Color("ffd23f"), "fire": Color("ff5a2a"),
+	"water": Color("1c63e6"), "air": Color("12b3ab"),
+	"shock": Color("ffb300"), "fire": Color("f03e08"),
+	"ice": Color("2fa8ee"), "plasma": Color("cf1aae"), "steam": Color("a9c9ee"),
 }
 
 var host: Node3D

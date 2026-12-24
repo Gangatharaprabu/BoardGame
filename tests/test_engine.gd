@@ -33,6 +33,7 @@ func _init() -> void:
 	test_scrolls_and_sundust()
 	test_towers()
 	test_profile()
+	test_vfx_data()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -455,3 +456,39 @@ func test_profile() -> void:
 		if e.state.status != "playing":
 			break
 	check(laps >= 1 or e.state.status != "playing", "passing Start is reported to the game")
+
+
+func test_vfx_data() -> void:
+	var v: Dictionary = JSON.parse_string(FileAccess.open("res://data/vfx.json", FileAccess.READ).get_as_text())
+	for w in data.weapons.weapons:
+		check(v.weapons.has(w.id) and v.weapons[w.id].size() == 5, "%s has a look for each of the 5 pad levels" % w.id)
+		for spec in v.weapons.get(w.id, []):
+			check(TowerFx.KINDS.has(spec.kind), "%s: '%s' is a known effect kind" % [w.id, spec.kind])
+	for c in data.weapons.combos:
+		var key := "%s+%s" % ([c.pair[0], c.pair[1]] if c.pair[0] < c.pair[1] else [c.pair[1], c.pair[0]])
+		check(v.combos.has(key) and v.combos[key].size() == 3, "combo %s has three looks" % c.name)
+		if c.hitsAll and v.combos.has(key):
+			for spec in v.combos[key]:
+				check(bool(spec.get("area", false)), "combo %s hits all, so every look is an area effect" % c.name)
+		for spec in v.combos.get(key, []):
+			check(TowerFx.KINDS.has(spec.kind), "combo %s: '%s' is a known effect kind" % [c.name, spec.kind])
+	# the fire event reports the pad level so the view can pick the look
+	var e := fresh()
+	var tile: int = GameEngine.pad_tiles()[0]
+	e.state.hero.pos = tile
+	e.state.gold = 9999
+	e.unlock_pad(tile)
+	var ev: Array = []
+	e._fire(tile, ev)
+	var lvl := 0
+	for x in ev:
+		if x.type == "weapon_fire":
+			lvl = int(x.level)
+	check(lvl == 1, "a fresh pad fires at level 1")
+	e.upgrade_pad(tile)
+	ev = []
+	e._fire(tile, ev)
+	for x in ev:
+		if x.type == "weapon_fire":
+			lvl = int(x.level)
+	check(lvl == 2, "an upgraded pad fires at level 2")

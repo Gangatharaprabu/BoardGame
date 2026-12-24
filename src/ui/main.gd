@@ -40,6 +40,7 @@ var rig: Node3D
 var cam: Camera3D
 var vfx: Vfx
 var wfx: WeaponFx
+var tfx: TowerFx
 var hero_ghost: ProgressBar
 var enemy_ghost: ProgressBar
 var hero_status: Control
@@ -102,6 +103,7 @@ func _ready() -> void:
 	profile = PlayerProfile.new(world)
 	vfx = Vfx.new(self)
 	wfx = WeaponFx.new(self, vfx)
+	tfx = TowerFx.new(self, vfx, wfx, JSON.parse_string(FileAccess.open("res://data/vfx.json", FileAccess.READ).get_as_text()))
 	_build_world()
 	_build_ui()
 	_start_level(0, {})
@@ -1964,16 +1966,24 @@ func _play_fire(e: Dictionary) -> void:
 		await _wait(0.45)
 	await _wait(0.15)
 
-	# 3. fire at every target. A double sends two shots, one per element.
+	# 3. fire at every target. The look depends on the pad's level; a double plays the combo's own attack.
 	var from := ppos + Vector3(0, 0.5, 0)
 	var pending := {"n": 0}
+	var level: int = int(e.get("level", 1))
+	var aim: Array = []
 	for ti in e.targets:
-		var to: Vector3 = enemy_nodes[ti].node.position + Vector3(0, 1.0, 0)
+		aim.append(enemy_nodes[ti].node.position + Vector3(0, 1.0, 0))
+	var spec: Dictionary = tfx.combo_spec(e.prev_element, e.element, level) if e.double else tfx.weapon_spec(e.weapon, level)
+	if not spec.is_empty():
 		pending.n += 1
-		wfx.shoot(e.weapon, from, to, func(): pending.n -= 1)
-		if e.double:
+		tfx.deliver(spec, from, aim, e.element, e.prev_element if e.double else "", func(): pending.n -= 1)
+	else:
+		for to in aim:
 			pending.n += 1
-			wfx.shoot(WeaponFx.DEFAULT_WEAPON[e.prev_element], from, to, func(): pending.n -= 1)
+			wfx.shoot(e.weapon, from, to, func(): pending.n -= 1)
+			if e.double:
+				pending.n += 1
+				wfx.shoot(WeaponFx.DEFAULT_WEAPON[e.prev_element], from, to, func(): pending.n -= 1)
 	var guard := 0
 	while pending.n > 0 and guard < 900:
 		guard += 1
