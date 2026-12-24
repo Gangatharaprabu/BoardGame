@@ -35,6 +35,27 @@ const PILL_TEXT := Color("f0e1b8")
 const UP_GREEN := Color("4dd26b")
 
 
+static func _flat_panel(radius := 18) -> StyleBoxFlat:
+	var sb := UiKit.style(PANEL, PANEL_EDGE, radius, 3)
+	sb.shadow_color = Color(0, 0, 0, 0.2)
+	sb.shadow_size = 2
+	sb.shadow_offset = Vector2(0, 3)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 10
+	sb.content_margin_bottom = 10
+	return sb
+
+
+static func _edge_button(face: Color, edge: Color) -> StyleBoxFlat:
+	var sb := UiKit.style(face, edge, 16, 0)
+	sb.border_width_bottom = 5
+	sb.border_color = edge
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	return sb
+
+
 static func tex(name: String) -> Texture2D:
 	return load("res://assets/ui/gear/%s.png" % name)
 
@@ -147,6 +168,16 @@ class ItemCell extends Control:
 			draw_style_box(ring, body.grow(3))
 
 
+## A small padlock for traits that are not unlocked yet.
+class Lock extends Control:
+	func _draw() -> void:
+		var c := size / 2.0
+		var ink := Color("8a6a45")
+		draw_arc(c + Vector2(0, -3), 7.0, PI, TAU, 14, ink, 3.0, true)
+		draw_rect(Rect2(c + Vector2(-9, -3), Vector2(18, 14)), ink)
+		draw_circle(c + Vector2(0, 3), 2.2, Color("d9c397"))
+
+
 ## The sand platform under the hero.
 class Platform extends Control:
 	func _draw() -> void:
@@ -204,6 +235,12 @@ func setup(main_node: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	offset_bottom = -108
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Nunito.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 800}
+	var th := Theme.new()
+	th.default_font = fv
+	theme = th
 	_build()
 	visible = false
 
@@ -282,26 +319,30 @@ func _build() -> void:
 	drag.offset_bottom = 0
 	drag.gui_input.connect(_on_hero_drag)
 	stage.add_child(drag)
-	var hint := Label.new()
-	hint.text = "Drag to turn"
-	hint.add_theme_font_size_override("font_size", 16)
-	hint.add_theme_color_override("font_color", Color("e6f3f8"))
+	var hint := PanelContainer.new()
+	var hsb := UiKit.glass(16, 0.7)
+	hsb.content_margin_top = 3
+	hsb.content_margin_bottom = 3
+	hint.add_theme_stylebox_override("panel", hsb)
 	hint.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	hint.offset_left = -60
-	hint.offset_right = 60
-	hint.offset_top = 0
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hl := Label.new()
+	hl.text = "Live 3D hero  -  drag to turn"
+	hl.add_theme_font_size_override("font_size", 15)
+	hl.add_theme_color_override("font_color", Color("e6f3f8"))
+	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint.add_child(hl)
 	stage.add_child(hint)
 	var left_slots := ["helmet", "armor"]
 	var right_slots := ["bracelet", "anklet"]
 	for i in 2:
-		_add_slot(stage, left_slots[i], true, 8 + i * 156)
-		_add_slot(stage, right_slots[i], false, 8 + i * 156)
+		_add_slot(stage, left_slots[i], true, 36 + i * 148)
+		_add_slot(stage, right_slots[i], false, 36 + i * 148)
 
 	# totals
 	var totals := PanelContainer.new()
-	totals.add_theme_stylebox_override("panel", UiKit.plate("parchment", 22.0))
+	totals.add_theme_stylebox_override("panel", _flat_panel())
 	col.add_child(totals)
 	var tv := VBoxContainer.new()
 	tv.add_theme_constant_override("separation", 8)
@@ -319,7 +360,7 @@ func _build() -> void:
 
 	# collection
 	var coll := PanelContainer.new()
-	coll.add_theme_stylebox_override("panel", UiKit.plate("parchment", 22.0))
+	coll.add_theme_stylebox_override("panel", _flat_panel())
 	coll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(coll)
 	var cv := VBoxContainer.new()
@@ -329,12 +370,12 @@ func _build() -> void:
 	cv.add_child(head)
 	var title := Label.new()
 	title.text = "My Collection"
-	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_font_size_override("font_size", 24)
 	title.add_theme_color_override("font_color", INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
 	count_label = Label.new()
-	count_label.add_theme_font_size_override("font_size", 18)
+	count_label.add_theme_font_size_override("font_size", 17)
 	count_label.add_theme_color_override("font_color", MUTED)
 	head.add_child(count_label)
 
@@ -424,7 +465,13 @@ func _build() -> void:
 			_close_detail())
 	sheet.add_child(dim)
 	var sp2 := PanelContainer.new()
-	sp2.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
+	var sheet_sb := _flat_panel(28)
+	sheet_sb.corner_radius_bottom_left = 0
+	sheet_sb.corner_radius_bottom_right = 0
+	sheet_sb.border_width_bottom = 0
+	sheet_sb.content_margin_left = 16
+	sheet_sb.content_margin_right = 16
+	sp2.add_theme_stylebox_override("panel", sheet_sb)
 	sp2.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	sp2.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	sp2.offset_left = 0
@@ -502,16 +549,16 @@ func _add_slot(stage: Control, slot: String, left: bool, y: int) -> void:
 	holder.add_theme_constant_override("separation", 2)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.set_anchors_preset(Control.PRESET_TOP_LEFT if left else Control.PRESET_TOP_RIGHT)
-	holder.offset_left = 4 if left else -112
-	holder.offset_right = 112 if left else -4
+	holder.offset_left = 8 if left else -104
+	holder.offset_right = 104 if left else -8
 	holder.offset_top = y
 	stage.add_child(holder)
-	var cell := ItemCell.new(Vector2(108, 108))
+	var cell := ItemCell.new(Vector2(96, 96))
 	cell.pressed.connect(_on_slot_pressed.bind(slot))
 	holder.add_child(cell)
 	var l := Label.new()
 	l.text = SLOT_NAME[slot]
-	UiKit.outline_label(l, 20)
+	UiKit.outline_label(l, 16)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_color_override("font_color", Color("f0e1b8"))
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -535,12 +582,12 @@ func _stat_plate(parent: Control, icon: String, label: String) -> Label:
 	h.add_child(t)
 	var n := Label.new()
 	n.text = label
-	n.add_theme_font_size_override("font_size", 22)
+	n.add_theme_font_size_override("font_size", 19)
 	n.add_theme_color_override("font_color", INK)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(n)
 	var v := Label.new()
-	v.add_theme_font_size_override("font_size", 28)
+	v.add_theme_font_size_override("font_size", 24)
 	v.add_theme_color_override("font_color", INK)
 	h.add_child(v)
 	return v
@@ -567,9 +614,9 @@ func _element_chip(parent: Control, e: String) -> Dictionary:
 		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		h.add_child(t)
 		var l := Label.new()
-		l.add_theme_font_size_override("font_size", 21)
+		l.add_theme_font_size_override("font_size", 19)
 		l.add_theme_color_override("font_color", INK)
-		l.custom_minimum_size = Vector2(54, 0)
+		l.custom_minimum_size = Vector2(50, 0)
 		h.add_child(l)
 		out[k] = l
 	return out
@@ -593,6 +640,15 @@ func _style_toggle(b: Button, on: bool) -> void:
 	for n in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(n, sb)
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
+func _edge_style(b: Button, face: Color, edge: Color, text: Color) -> void:
+	b.focus_mode = Control.FOCUS_NONE
+	for n in ["normal", "hover", "pressed", "disabled"]:
+		b.add_theme_stylebox_override(n, _edge_button(face, edge))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		b.add_theme_color_override(c, text)
 
 
 func _plate_button(b: Button, kind: String, font := 26) -> void:
@@ -668,7 +724,7 @@ func refresh() -> void:
 		c.queue_free()
 		grid.remove_child(c)
 	for g in items:
-		var cell := ItemCell.new(Vector2(86, 92))
+		var cell := ItemCell.new(Vector2(84, 84))
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.set_info(_info(g.id), g.slot)
 		cell.selected = detail_open and selected_id == g.id
@@ -761,7 +817,7 @@ func _pill(parent: Control, text: String, bg: Color, fg := Color("f0e1b8")) -> v
 	sb.content_margin_top = 1
 	sb.content_margin_bottom = 1
 	p.add_theme_stylebox_override("panel", sb)
-	p.add_child(_label(text, 17, fg))
+	p.add_child(_label(text, 15, fg))
 	parent.add_child(p)
 
 
@@ -785,7 +841,7 @@ func _build_detail() -> void:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 16)
 	sheet_box.add_child(head)
-	var big := ItemCell.new(Vector2(128, 128))
+	var big := ItemCell.new(Vector2(116, 116))
 	big.show_pill = false
 	big.set_info(_info(id), d.slot)
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -794,7 +850,7 @@ func _build_detail() -> void:
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	info.add_theme_constant_override("separation", 6)
 	head.add_child(info)
-	info.add_child(_label(d.name, 32))
+	info.add_child(_label(d.name, 28))
 	var pills := HBoxContainer.new()
 	pills.add_theme_constant_override("separation", 6)
 	info.add_child(pills)
@@ -831,7 +887,7 @@ func _build_detail() -> void:
 
 	# base stats, compared with what is worn in that slot
 	var stats := _card()
-	stats.add_child(_label("BASE STATS", 16, MUTED))
+	stats.add_child(_label("BASE STATS", 15, MUTED))
 	var worn_id := ""
 	if engine.state.hero.gear.has(d.slot):
 		worn_id = engine.state.hero.gear[d.slot].id
@@ -842,12 +898,12 @@ func _build_detail() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		stats.add_child(row)
-		var nm := _label(pair[1], 24)
+		var nm := _label(pair[1], 21)
 		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(nm)
 		if not maxed:
 			row.add_child(_label("next Lv +%d" % int(round(engine.item_stat(id, pair[0], lvl + 1) - now)), 17, MUTED))
-		row.add_child(_label("+%d" % int(round(now)), 28))
+		row.add_child(_label("+%d" % int(round(now)), 24))
 		var delta := _label("", 18)
 		delta.custom_minimum_size = Vector2(80, 0)
 		delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -862,12 +918,25 @@ func _build_detail() -> void:
 
 	# special traits
 	var traits := _card()
-	traits.add_child(_label("SPECIAL TRAITS", 16, MUTED))
+	traits.add_child(_label("SPECIAL TRAITS", 15, MUTED))
 	if d.traits.is_empty():
 		traits.add_child(_label("No special traits", 19, MUTED))
 	for t in d.traits:
 		var unlock := int(t.get("unlockLevel", 1))
 		var locked := lvl < unlock
+		if locked:
+			var lrow := HBoxContainer.new()
+			lrow.add_theme_constant_override("separation", 12)
+			lrow.modulate = Color(1, 1, 1, 0.7)
+			traits.add_child(lrow)
+			var lbox := PanelContainer.new()
+			lbox.add_theme_stylebox_override("panel", UiKit.style(Color("d9c397"), Color("8a6a45"), 12, 2))
+			lrow.add_child(lbox)
+			var lock := Lock.new()
+			lock.custom_minimum_size = Vector2(36, 36)
+			lbox.add_child(lock)
+			lrow.add_child(_label("A trait unlocks at Lv %d" % unlock, 17, MUTED))
+			continue
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		row.modulate = Color(1, 1, 1, 0.55) if locked else Color.WHITE
@@ -887,12 +956,12 @@ func _build_detail() -> void:
 		row.add_child(tv)
 		var el := String(t.element).capitalize()
 		if t.kind == "ward":
-			tv.add_child(_label("%s Ward  -%d%%" % [el, int(t.pct)], 21))
+			tv.add_child(_label("%s Ward  -%d%%" % [el, int(t.pct)], 19))
 			var txt := _label("Take %d%% less damage from %s splashes." % [int(t.pct), t.element], 17, Color("7a5a3a"))
 			txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tv.add_child(txt)
 		else:
-			tv.add_child(_label("%s Hunter  +%d%%" % [el, int(t.pct)], 21))
+			tv.add_child(_label("%s Hunter  +%d%%" % [el, int(t.pct)], 19))
 			var txt2 := _label("Your weapons deal %d%% more damage to %s enemies." % [int(t.pct), t.element], 17, Color("7a5a3a"))
 			txt2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			tv.add_child(txt2)
@@ -904,12 +973,12 @@ func _build_detail() -> void:
 	btns.add_theme_constant_override("separation", 12)
 	sheet_box.add_child(btns)
 	var up := Button.new()
-	up.custom_minimum_size = Vector2(0, 76)
+	up.custom_minimum_size = Vector2(0, 68)
 	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	up.size_flags_stretch_ratio = 1.8
 	var affordable := _can_upgrade(id)
-	_plate_button(up, "gold" if affordable else "sand", 24)
-	up.disabled = maxed
+	_edge_style(up, Color("f2b84a") if affordable else Color("c9bfa5"), Color("b8821f") if affordable else Color("a39a82"), INK)
+	up.disabled = false
 	btns.add_child(up)
 	var inner := HBoxContainer.new()
 	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -927,10 +996,11 @@ func _build_detail() -> void:
 		inner.add_child(_label(str(int(data.board.gearScrollCost)), 24, Color("a3401f") if engine.state.scrolls < int(data.board.gearScrollCost) else INK))
 	up.pressed.connect(_do_upgrade)
 	var eq := Button.new()
-	eq.custom_minimum_size = Vector2(0, 76)
+	eq.custom_minimum_size = Vector2(0, 68)
 	eq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	eq.text = "Unequip" if equipped else "Equip"
-	_plate_button(eq, "dark" if equipped else "green", 28)
+	_edge_style(eq, Color("a8704a") if equipped else Color("35b563"), Color("7a4a2a") if equipped else Color("1f7a40"), Color("fdf3d6"))
+	eq.add_theme_font_size_override("font_size", 26)
 	eq.pressed.connect(_do_equip)
 	btns.add_child(eq)
 
