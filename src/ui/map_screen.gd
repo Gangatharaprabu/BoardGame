@@ -1,0 +1,1085 @@
+class_name MapScreen
+extends Control
+## The world map. Five regions drawn from data/world.json: you start in the middle one and open the others through
+## gates (a key and a minimum player level each). Pan with one finger, pinch or use the slider to zoom without steps,
+## and the labels stay the same size on screen while the land scales. Past the coast are greyed-out islands for future regions.
+## Rules live in PlayerProfile; the three real levels are the first three lairs of the starting region.
+
+signal play_level(index: int)
+signal open_shop
+signal region_opened(id: String)
+
+const ZOOM_MAX := 1.4
+const TOP_PAD := 84.0  # the top bar covers this much of the map
+const BOTTOM_PAD := 8.0
+const LEVEL_LAIRS := 3  # the first three lairs of the start region are the three levels that exist so far
+
+const SEA := Color("1d4663")
+const LAND := {"meadow": Color("b2c451"), "forest": Color("76ad4c"), "desert": Color("e8c56a"), "rock": Color("bfa77c"), "snow": Color("dfeaf0")}
+const PLATEAU := {"meadow": Color("c9d874"), "forest": Color("92c366"), "desert": Color("f4d98a"), "rock": Color("d4c096"), "snow": Color("f1f7fa")}
+const PALE := Color("ecd9a0")
+const DARK := Color("2a2008")
+const FOG := Color("12303f")
+
+var main: Node
+var data: Dictionary
+var world: Dictionary
+var profile: PlayerProfile
+var zoom := 0.3
+var zoom_min := 0.3
+var center := Vector2(1180, 1540)
+var regions: Array = []  # world regions with Godot-typed geometry
+var region_by_id := {}
+var fog_alpha := {}  # region id -> 0..1 (how much fog is left over it)
+var art: Node2D
+var overlay: Control
+var topbar: TopBar
+var slider: ZoomSlider
+var sheet: Control
+var hits: Array = []  # tappable things found while drawing: {kind, pos, radius, id}
+var _t := 0.0
+var _state_key := ""
+var _drag_from := Vector2.ZERO
+var _drag_moved := 0.0
+var _dragging := false
+var _touches := {}
+var _pinch_dist := 0.0
+var _font: Font
+var _tween: Tween
+
+
+func setup(main_node: Node) -> void:
+	main = main_node
+	data = main.data
+	profile = main.profile
+	world = main.world
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	offset_bottom = -108
+	clip_contents = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Nunito.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 800}
+	var th := Theme.new()
+	th.default_font = fv
+	theme = th
+	_font = fv
+	_load_geometry()
+	var sea := ColorRect.new()
+	sea.color = SEA
+	sea.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sea.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sea)
+	art = WorldArt.new()
+	art.map = self
+	add_child(art)
+	overlay = MapOverlay.new()
+	overlay.map = self
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	# the top bar (profile and currencies), same as the other screens
+	topbar = TopBar.new()
+	topbar.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	topbar.offset_left = 12
+	topbar.offset_right = -12
+	topbar.offset_top = 12
+	topbar.offset_bottom = 12 + TopBar.HEIGHT
+	add_child(topbar)
+	main.top_bars.append(topbar)
+	topbar.set_profile(profile)
+	# zoom slider on the right and a "find me" button under it
+	slider = ZoomSlider.new()
+	slider.map = self
+	slider.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	slider.offset_left = -62
+	slider.offset_right = -12
+	slider.offset_top = -170
+	slider.offset_bottom = 70
+	add_child(slider)
+	var loc := LocateButton.new()
+	loc.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	loc.offset_left = -62
+	loc.offset_right = -12
+	loc.offset_top = 84
+	loc.offset_bottom = 134
+	loc.pressed.connect(locate_hero)
+	add_child(loc)
+	sheet = Control.new()
+	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.visible = false
+	add_child(sheet)
+	for r in regions:
+		fog_alpha[r.id] = 0.0 if profile.is_open(r.id) else 1.0
+	resized.connect(_on_resized)
+	_on_resized()
+	visible = false
+
+
+func _load_geometry() -> void:
+	for r in world.regions:
+		var g: Dictionary = r.duplicate()
+		g.poly = _pv(r.poly)
+		g.center = Vector2(r.center[0], r.center[1])
+		g.town = Vector2(r.town[0], r.town[1])
+		g.lairs = _pv(r.lairs)
+		g.chest = Vector2(r.chest[0], r.chest[1])
+		g.mini = Vector2(r.mini[0], r.mini[1])
+		g.route = r.route.map(func(l): return _pv(l))
+		g.sides = r.sides.map(func(l): return _pv(l))
+		# decoration is cut to the region so nothing spills over the coast or into a neighbour
+		g.plateaus = []
+		g.rings = []
+		for p in r.plateaus:
+			for piece in Geometry2D.intersect_polygons(_pv(p.poly), g.poly):
+				g.plateaus.append(piece)
+			for ring in p.rings:
+				for piece in Geometry2D.clip_polyline_with_polygon(_closed(_pv(ring)), g.poly):
+					g.rings.append(piece)
+		g.lake_polys = []
+		for l in r.lakes:
+			for piece in Geometry2D.intersect_polygons(_pv(l), g.poly):
+				g.lake_polys.append(piece)
+		g.speckles = r.speckles
+		var top := 99999.0
+		for p in g.poly:
+			top = minf(top, p.y)
+		g.top = top
+		regions.append(g)
+		region_by_id[g.id] = g
+	for gate in world.gates:
+		gate.p = Vector2(gate.pos[0], gate.pos[1])
+		gate.road_pts = _pv(gate.road)
+	for gh in world.ghosts:
+		gh.p = Vector2(gh.pos[0], gh.pos[1])
+		gh.poly_pts = _pv(gh.poly)
+
+
+static func _pv(a: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in a:
+		out.append(Vector2(p[0], p[1]))
+	return out
+
+
+static func _closed(p: PackedVector2Array) -> PackedVector2Array:
+	var q := p.duplicate()
+	q.append(p[0])
+	return q
+
+
+# ------------------------------------------------------------------ camera
+
+func _on_resized() -> void:
+	var free_h := size.y - TOP_PAD - BOTTOM_PAD
+	zoom_min = minf(size.x / 1700.0, free_h / 2480.0)
+	zoom = clampf(zoom, zoom_min, ZOOM_MAX)
+	_apply_camera()
+
+
+func _screen_center() -> Vector2:
+	return Vector2(size.x * 0.5, TOP_PAD + (size.y - TOP_PAD - BOTTOM_PAD) * 0.5)
+
+
+func w2s(p: Vector2) -> Vector2:
+	return (p - center) * zoom + _screen_center()
+
+
+func s2w(p: Vector2) -> Vector2:
+	return (p - _screen_center()) / zoom + center
+
+
+func _apply_camera() -> void:
+	var half := Vector2(size.x, size.y - TOP_PAD - BOTTOM_PAD) * 0.5 / zoom
+	var wsize := Vector2(world.size[0], world.size[1])
+	for ax in 2:
+		if half[ax] * 2.0 >= wsize[ax]:
+			center[ax] = wsize[ax] * 0.5
+		else:
+			center[ax] = clampf(center[ax], half[ax], wsize[ax] - half[ax])
+	if art:
+		art.position = _screen_center() - center * zoom
+		art.scale = Vector2(zoom, zoom)
+	if slider:
+		slider.queue_redraw()
+	if overlay:
+		overlay.queue_redraw()
+
+
+func zoom_t() -> float:
+	return inverse_lerp(log(zoom_min), log(ZOOM_MAX), log(zoom))
+
+
+func set_zoom_t(t: float, around := Vector2(-1, -1)) -> void:
+	set_zoom(exp(lerpf(log(zoom_min), log(ZOOM_MAX), clampf(t, 0.0, 1.0))), around)
+
+
+func set_zoom(z: float, around := Vector2(-1, -1)) -> void:
+	var focus := around if around.x >= 0.0 else _screen_center()
+	var before := s2w(focus)
+	zoom = clampf(z, zoom_min, ZOOM_MAX)
+	center += before - s2w(focus)
+	_apply_camera()
+
+
+func animate_to(target_center: Vector2, target_zoom: float, secs := 0.6) -> void:
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_method(func(v): center = v; _apply_camera(), center, target_center, secs)
+	_tween.tween_method(func(v): zoom = v; _apply_camera(), zoom, clampf(target_zoom, zoom_min, ZOOM_MAX), secs)
+
+
+## Where the hero is on the map: the lair of the level you are on, or the start town.
+func hero_spot() -> Vector2:
+	var start: Dictionary = region_by_id[world.rules.startRegion]
+	var i := current_level()
+	if i < LEVEL_LAIRS and i < start.lairs.size():
+		return start.lairs[i]
+	return start.town
+
+
+func current_level() -> int:
+	for i in main.engine_level_count():
+		if not main.cleared.has(i):
+			return i
+	return main.engine_level_count()
+
+
+func locate_hero() -> void:
+	close_sheet()
+	animate_to(hero_spot(), maxf(zoom, 0.7))
+
+
+func on_show() -> void:
+	close_sheet()
+	_on_resized()
+	refresh(true)
+	topbar.set_profile(profile)
+
+
+# ------------------------------------------------------------------ state
+
+func refresh(force := false) -> void:
+	var key := "%s|%s|%d" % [str(profile.unlocked), str(main.cleared), current_level()]
+	if key == _state_key and not force:
+		return
+	_state_key = key
+	if art:
+		art.queue_redraw()
+	if overlay:
+		overlay.queue_redraw()
+
+
+func region_state(id: String) -> String:
+	if profile.is_open(id):
+		return "open"
+	for n in region_by_id[id].neighbours:
+		if profile.is_open(n):
+			return "next"
+	return "locked"
+
+
+func lair_state(rid: String, i: int) -> String:
+	if rid == world.rules.startRegion and i < LEVEL_LAIRS and i < main.engine_level_count():
+		if main.cleared.has(i):
+			return "done"
+		if i == current_level():
+			return "cur"
+		return "todo"
+	return "soon"
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_t += delta
+	overlay.queue_redraw()
+
+
+# ------------------------------------------------------------------ input
+
+func _gui_input(ev: InputEvent) -> void:
+	if main.busy and false:
+		return
+	if ev is InputEventScreenTouch:
+		if ev.pressed:
+			_touches[ev.index] = ev.position
+		else:
+			_touches.erase(ev.index)
+		_pinch_dist = 0.0
+		if _touches.size() >= 2:
+			_dragging = false
+	elif ev is InputEventScreenDrag:
+		_touches[ev.index] = ev.position
+		if _touches.size() >= 2:
+			var ks := _touches.keys()
+			var a: Vector2 = _touches[ks[0]]
+			var b: Vector2 = _touches[ks[1]]
+			var d := a.distance_to(b)
+			if _pinch_dist > 0.0 and d > 1.0:
+				set_zoom(zoom * d / _pinch_dist, (a + b) * 0.5)
+			_pinch_dist = d
+			_drag_moved = 999.0
+	elif ev is InputEventMagnifyGesture:
+		set_zoom(zoom * ev.factor, ev.position)
+	elif ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_WHEEL_UP and ev.pressed:
+			set_zoom(zoom * 1.12, ev.position)
+		elif ev.button_index == MOUSE_BUTTON_WHEEL_DOWN and ev.pressed:
+			set_zoom(zoom / 1.12, ev.position)
+		elif ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				if _tween:
+					_tween.kill()
+				_dragging = _touches.size() < 2
+				_drag_from = ev.position
+				_drag_moved = 0.0
+			else:
+				if _dragging and _drag_moved < 14.0:
+					_tap(ev.position)
+				_dragging = false
+	elif ev is InputEventMouseMotion and _dragging and _touches.size() < 2:
+		center -= ev.relative / zoom
+		_drag_moved += ev.relative.length()
+		_apply_camera()
+
+
+func _tap(p: Vector2) -> void:
+	if sheet.visible:
+		return
+	var best: Dictionary = {}
+	var best_d := 1e9
+	for h in hits:
+		var d: float = p.distance_to(h.pos)
+		if d <= h.radius and d < best_d:
+			best = h
+			best_d = d
+	if best.is_empty():
+		return
+	match best.kind:
+		"lock", "gate":
+			show_region_sheet(best.id)
+		"lair":
+			show_lair_sheet(best.id, best.index)
+		"ghost":
+			main.toast("A new region is coming in a future update.")
+		"town":
+			main.toast("The town: shops and quests will live here later.")
+		"chest":
+			main.toast("A treasure chest. Chests will hold rewards in a later update.")
+		"mini":
+			main.toast("A mini-game spot. Mini-games are coming later.")
+
+
+# ------------------------------------------------------------------ sheets
+
+func close_sheet() -> void:
+	sheet.visible = false
+	for c in sheet.get_children():
+		c.queue_free()
+
+
+func _sheet_frame() -> VBoxContainer:
+	close_sheet()
+	sheet.visible = true
+	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.color = Color(0.04, 0.08, 0.12, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed:
+			close_sheet())
+	sheet.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	panel.offset_left = 12
+	panel.offset_right = -12
+	panel.offset_bottom = -10
+	var sb := UiKit.style(HeroScreen.PANEL, HeroScreen.PANEL_EDGE, 26, 4)
+	sb.shadow_color = Color(0, 0, 0, 0.3)
+	sb.shadow_size = 3
+	sb.shadow_offset = Vector2(0, 6)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 14
+	sb.content_margin_bottom = 16
+	panel.add_theme_stylebox_override("panel", sb)
+	sheet.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	panel.add_child(box)
+	return box
+
+
+func _sheet_header(box: VBoxContainer, title: String, sub: String, badge: Control) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	box.add_child(h)
+	h.add_child(badge)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_size_override("font_size", 32)
+	t.add_theme_color_override("font_color", HeroScreen.INK)
+	v.add_child(t)
+	var s := Label.new()
+	s.text = sub
+	s.add_theme_font_size_override("font_size", 17)
+	s.add_theme_color_override("font_color", HeroScreen.MUTED)
+	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(s)
+	var x := Button.new()
+	x.text = "×"
+	x.custom_minimum_size = Vector2(46, 46)
+	x.add_theme_font_size_override("font_size", 30)
+	x.add_theme_color_override("font_color", HeroScreen.INK)
+	x.add_theme_color_override("font_hover_color", HeroScreen.INK)
+	x.add_theme_color_override("font_pressed_color", HeroScreen.INK)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var xs := UiKit.style(Color("d8c18a"), Color("b8955c"), 23, 0)
+		x.add_theme_stylebox_override(st, xs)
+	x.pressed.connect(close_sheet)
+	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	h.add_child(x)
+
+
+func show_region_sheet(id: String) -> void:
+	var r: Dictionary = region_by_id[id]
+	var box := _sheet_frame()
+	var badge := GateBadge.new()
+	_sheet_header(box, r.name, r.blurb, badge)
+	var thumb := RegionThumb.new()
+	thumb.map = self
+	thumb.region = r
+	thumb.custom_minimum_size = Vector2(0, 110)
+	box.add_child(thumb)
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 8)
+	box.add_child(chips)
+	for t in ["4 levels", "1 town", "chests and mini-games"]:
+		var c := Label.new()
+		c.text = t
+		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c.add_theme_font_size_override("font_size", 16)
+		c.add_theme_color_override("font_color", HeroScreen.INK)
+		var cs := UiKit.style(HeroScreen.CARD, HeroScreen.CARD, 12, 0)
+		cs.content_margin_top = 5
+		cs.content_margin_bottom = 5
+		c.add_theme_stylebox_override("normal", cs)
+		chips.add_child(c)
+	if profile.is_open(id):
+		var o := Label.new()
+		o.text = "This region is open."
+		o.add_theme_font_size_override("font_size", 20)
+		o.add_theme_color_override("font_color", HeroScreen.INK)
+		box.add_child(o)
+		return
+	var cap := Label.new()
+	cap.text = "TO OPEN THIS REGION"
+	cap.add_theme_font_size_override("font_size", 15)
+	cap.add_theme_color_override("font_color", HeroScreen.MUTED)
+	box.add_child(cap)
+	var need_keys := int(world.rules.keyCost)
+	var need_lv := int(r.gateLevel)
+	var ok_k := profile.keys >= need_keys
+	var ok_l := profile.level >= need_lv
+	box.add_child(_req_row("key", "%d key" % need_keys if need_keys == 1 else "%d keys" % need_keys, "Keys are sold in the Shop", profile.keys, need_keys, ok_k, "" if ok_k else "Get keys in Shop"))
+	box.add_child(_req_row("level", "Player level %d" % need_lv, "Earn XP by passing Start", profile.level, need_lv, ok_l, ""))
+	var problem := profile.open_problem(id)
+	var go := Button.new()
+	go.text = "Unlock %s" % r.name
+	go.custom_minimum_size = Vector2(0, 62)
+	go.add_theme_font_size_override("font_size", 26)
+	var can := problem == ""
+	var face := HeroScreen.GOLD_ON if can else Color("cdbf9e")
+	var edge := HeroScreen.GOLD_EDGE if can else Color("a39373")
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		go.add_theme_stylebox_override(st, HeroScreen._edge_button(face if st != "pressed" else face.darkened(0.12), edge))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		go.add_theme_color_override(c, HeroScreen.INK if can else Color("7c6a4c"))
+	go.disabled = not can
+	go.pressed.connect(_do_open.bind(id))
+	box.add_child(go)
+	if not can:
+		var why := Label.new()
+		why.text = problem
+		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		why.add_theme_font_size_override("font_size", 17)
+		why.add_theme_color_override("font_color", Color("c84a3a"))
+		box.add_child(why)
+
+
+func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok: bool, link: String) -> Control:
+	var p := PanelContainer.new()
+	var sb := UiKit.style(HeroScreen.CARD, HeroScreen.CARD_EDGE, 14, 2)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var ic := ReqIcon.new()
+	ic.kind = icon
+	h.add_child(ic)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_size_override("font_size", 21)
+	t.add_theme_color_override("font_color", HeroScreen.INK)
+	v.add_child(t)
+	var s := Label.new()
+	s.text = sub
+	s.add_theme_font_size_override("font_size", 14)
+	s.add_theme_color_override("font_color", HeroScreen.MUTED)
+	v.add_child(s)
+	var r := VBoxContainer.new()
+	r.add_theme_constant_override("separation", 0)
+	h.add_child(r)
+	var n := Label.new()
+	n.text = "%d / %d" % [have, need]
+	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	n.add_theme_font_size_override("font_size", 23)
+	n.add_theme_color_override("font_color", Color("2f8f4a") if ok else Color("c84a3a"))
+	r.add_child(n)
+	if link != "":
+		var b := Button.new()
+		b.text = link
+		b.flat = true
+		b.add_theme_font_size_override("font_size", 14)
+		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+			b.add_theme_color_override(c, Color("8a5f12"))
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		b.pressed.connect(func():
+			close_sheet()
+			open_shop.emit())
+		r.add_child(b)
+	var mark := ReqIcon.new()
+	mark.kind = "ok" if ok else "no"
+	h.add_child(mark)
+	return p
+
+
+func _do_open(id: String) -> void:
+	if not profile.open_region(id):
+		return
+	close_sheet()
+	main.refresh()
+	region_opened.emit(id)
+	if _tween:
+		_tween.kill()
+	_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_tween.tween_method(func(v): fog_alpha[id] = v; art.queue_redraw(), 1.0, 0.0, 0.9)
+	var r: Dictionary = region_by_id[id]
+	_tween.tween_method(func(v): center = v; _apply_camera(), center, r.center, 0.9)
+	_tween.tween_method(func(v): zoom = v; _apply_camera(), zoom, clampf(maxf(zoom, 0.5), zoom_min, ZOOM_MAX), 0.9)
+	main.toast("%s is open!" % r.name)
+	refresh(true)
+
+
+func show_lair_sheet(rid: String, i: int) -> void:
+	var r: Dictionary = region_by_id[rid]
+	var st := lair_state(rid, i)
+	var box := _sheet_frame()
+	var badge := LairBadge.new()
+	badge.state = st
+	if st == "soon" or i >= main.engine_level_count():
+		_sheet_header(box, "Lair %d" % (i + 1), "%s · coming soon" % r.name, badge)
+		var l := Label.new()
+		l.text = "This level isn't ready yet. More levels are on the way."
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 20)
+		l.add_theme_color_override("font_color", HeroScreen.INK)
+		box.add_child(l)
+		return
+	var lv: Dictionary = data.enemies.levels[i]
+	_sheet_header(box, lv.node, "%s · level %d" % [r.name, i + 1], badge)
+	var names := []
+	for eid in lv.enemies:
+		for e in data.enemies.enemies:
+			if e.id == eid:
+				names.append("%s (%s)" % [e.name, e.element])
+	var body := Label.new()
+	body.text = "%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.narrative, ", ".join(names), lv.roundLimit]
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.add_theme_font_size_override("font_size", 19)
+	body.add_theme_color_override("font_color", HeroScreen.INK)
+	box.add_child(body)
+	var open: bool = main.node_open(i)
+	var go := Button.new()
+	go.text = ("Play again" if main.cleared.has(i) else "Play") if open else "Locked: clear the earlier level first"
+	go.disabled = not open
+	go.custom_minimum_size = Vector2(0, 62)
+	go.add_theme_font_size_override("font_size", 26)
+	var face := HeroScreen.GOLD_ON if open else Color("cdbf9e")
+	var edge := HeroScreen.GOLD_EDGE if open else Color("a39373")
+	for s in ["normal", "hover", "pressed", "disabled", "focus"]:
+		go.add_theme_stylebox_override(s, HeroScreen._edge_button(face if s != "pressed" else face.darkened(0.12), edge))
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
+		go.add_theme_color_override(c, HeroScreen.INK if open else Color("7c6a4c"))
+	go.pressed.connect(func():
+		close_sheet()
+		play_level.emit(i))
+	box.add_child(go)
+
+
+# ------------------------------------------------------------------ the land (drawn once, then moved and scaled as a whole)
+
+class WorldArt extends Node2D:
+	var map: MapScreen
+
+	func _draw() -> void:
+		var m := map
+		if m == null:
+			return
+		# greyed-out islands for regions that may come later
+		for gh in m.world.ghosts:
+			draw_colored_polygon(gh.poly_pts, Color("22384a"))
+			_dashed(gh.poly_pts, Color("4d7186"), 5.0, 18.0, true)
+		# glowing coast
+		for r in m.regions:
+			var p := MapScreen._closed(r.poly)
+			draw_polyline(p, Color("3f8fa8", 0.85), 40.0, true)
+		for r in m.regions:
+			draw_polyline(MapScreen._closed(r.poly), Color("9fe0ee", 0.55), 20.0, true)
+		# land
+		for r in m.regions:
+			draw_colored_polygon(r.poly, MapScreen.LAND[r.biome])
+			for pl in r.plateaus:
+				draw_colored_polygon(pl, MapScreen.PLATEAU[r.biome])
+				draw_polyline(MapScreen._closed(pl), Color("4a3a12", 0.9), 3.0, true)
+			for ring in r.rings:
+				draw_polyline(ring, Color("3b2f12", 0.38), 1.8, true)
+			for lk in r.lake_polys:
+				draw_colored_polygon(lk, Color("4c7288"))
+				draw_polyline(MapScreen._closed(lk), Color("8fb0c0"), 3.0, true)
+			var sc := Color("3a4a1a", 0.45 if r.biome == "forest" else 0.28)
+			for s in r.speckles:
+				draw_circle(Vector2(s[0], s[1]), s[2], sc)
+		# borders between regions
+		for r in m.regions:
+			_dashed(r.poly, Color(MapScreen.PALE, 0.45), 3.0, 14.0, true)
+		# routes: solid = cleared, dashed = still to do, faint = not open yet
+		for r in m.regions:
+			var st := m.region_state(r.id)
+			for k in r.route.size():
+				var seg: PackedVector2Array = r.route[k]
+				var ls := m.lair_state(r.id, k)
+				if st != "open":
+					_dashed(seg, Color("efdca0", 0.5), 7.0, 14.0, false)
+				elif ls == "done":
+					draw_polyline(seg, Color("4a3a12", 0.45), 16.0, true)
+					draw_polyline(seg, Color("fff3c4"), 10.0, true)
+				else:
+					draw_polyline(seg, Color("4a3a12", 0.35), 14.0, true)
+					_dashed(seg, Color("efdca0"), 8.0, 22.0, false)
+			for sd in r.sides:
+				_dashed(sd, Color("efdca0", 0.9), 5.0, 10.0, false, 6.0)
+		for g in m.world.gates:
+			_dashed(g.road_pts, Color("efdca0", 0.55), 7.0, 14.0, false)
+		# fog over regions you have not opened
+		for r in m.regions:
+			var a: float = m.fog_alpha.get(r.id, 1.0)
+			if a <= 0.01:
+				continue
+			var base := 0.28 if m.region_state(r.id) == "next" else 0.62
+			if m.fog_alpha.get(r.id, 1.0) < 1.0:
+				base = 0.62 * a
+			draw_colored_polygon(r.poly, Color(MapScreen.FOG, base))
+
+	func _dashed(pts: PackedVector2Array, col: Color, width: float, dash: float, closed: bool, gap := -1.0) -> void:
+		var n := pts.size()
+		var count := n if closed else n - 1
+		var gp := gap if gap > 0.0 else dash * 0.7
+		var carry := 0.0
+		var on := true
+		for i in count:
+			var a := pts[i]
+			var b := pts[(i + 1) % n]
+			var seg_len := a.distance_to(b)
+			if seg_len < 0.01:
+				continue
+			var dir := (b - a) / seg_len
+			var pos := 0.0
+			while pos < seg_len:
+				var run := (dash if on else gp) - carry
+				var end := minf(pos + run, seg_len)
+				if on:
+					draw_line(a + dir * pos, a + dir * end, col, width, true)
+				if pos + run <= seg_len:
+					on = not on
+					carry = 0.0
+				else:
+					carry += end - pos
+				pos = end
+
+
+# ------------------------------------------------------------------ labels and icons (screen space, constant size)
+
+class MapOverlay extends Control:
+	var map: MapScreen
+
+	func _draw() -> void:
+		var m := map
+		if m == null or m.world.is_empty():
+			return
+		m.hits.clear()
+		var f: Font = m._font
+		var t := m._t
+		var k := inverse_lerp(m.zoom_min, MapScreen.ZOOM_MAX, m.zoom)
+		var s := lerpf(1.05, 1.5, k)
+		var vis := Rect2(Vector2(-60, -60), size + Vector2(120, 120))
+		# ghost islands
+		for gh in m.world.ghosts:
+			var p: Vector2 = m.w2s(gh.p)
+			if not vis.has_point(p):
+				continue
+			draw_circle(p, 22.0 * s, Color("3d5b6e"))
+			_text(f, "?", p + Vector2(0, 9 * s), 28.0 * s, Color("d6e4ec"), Color("4d6b7a"))
+			_text(f, "Coming soon", p + Vector2(0, 46 * s), 16.0 * s, Color("d6e4ec"), Color("4d6b7a"))
+			m.hits.append({"kind": "ghost", "pos": p, "radius": 44.0 * s})
+		# POIs
+		for r in m.regions:
+			var st := m.region_state(r.id)
+			if st == "locked":
+				continue
+			var open := st == "open"
+			# the route nodes: town, then the lairs in play order
+			var tp: Vector2 = m.w2s(r.town)
+			if vis.has_point(tp):
+				if open:
+					_house(tp, s)
+					m.hits.append({"kind": "town", "pos": tp, "radius": 26.0 * s})
+					if k > 0.35:
+						_text(f, "Town", tp + Vector2(0, 40 * s), 15.0 * s, MapScreen.PALE, MapScreen.DARK)
+				else:
+					_skull(tp, s * 0.9, Color("b8ad86"))
+			for i in r.lairs.size():
+				var lp: Vector2 = m.w2s(r.lairs[i])
+				if not vis.has_point(lp):
+					continue
+				var ls := m.lair_state(r.id, i) if open else "soft"
+				if not open:
+					_skull(lp, s * 0.9, Color("b8ad86"))
+					continue
+				match ls:
+					"done":
+						_done(lp, s)
+					"cur":
+						_skull(lp, s * 1.15, Color("ffe066"))
+						_bracket(lp, s, t)
+					"todo":
+						_skull(lp, s, Color("ffe066"))
+					_:
+						_skull(lp, s * 0.9, Color("b8ad86"))
+				m.hits.append({"kind": "lair", "id": r.id, "index": i, "pos": lp, "radius": 30.0 * s})
+				if k > 0.5:
+					var nm := "Coming soon"
+					if ls != "soon" and i < m.main.engine_level_count() and r.id == m.world.rules.startRegion:
+						nm = "%s · Lv %d" % [m.data.enemies.levels[i].node, i + 1]
+					_text(f, nm, lp + Vector2(0, 50 * s), 14.0 * s, MapScreen.PALE, MapScreen.DARK)
+			if open:
+				var cp: Vector2 = m.w2s(r.chest)
+				if vis.has_point(cp):
+					_chest(cp, s)
+					m.hits.append({"kind": "chest", "pos": cp, "radius": 24.0 * s})
+				var fp: Vector2 = m.w2s(r.mini)
+				if vis.has_point(fp) and k > 0.12:
+					_flag(fp, s)
+					m.hits.append({"kind": "mini", "pos": fp, "radius": 24.0 * s})
+		# the hero
+		var hp: Vector2 = m.w2s(m.hero_spot())
+		if vis.has_point(hp):
+			_hero_pin(hp, s, t)
+		# gates
+		for g in m.world.gates:
+			var gp: Vector2 = m.w2s(g.p)
+			if not vis.has_point(gp):
+				continue
+			var locked: bool = not m.profile.is_open(g.region)
+			_gate(gp, s, t, locked)
+			if locked:
+				m.hits.append({"kind": "gate", "id": g.region, "pos": gp, "radius": 34.0 * s})
+		# region names and locks
+		var fs := lerpf(17.0, 26.0, k)
+		for r in m.regions:
+			var np: Vector2 = m.w2s(r.center) + Vector2(0, -(56.0 if not m.profile.is_open(r.id) else 48.0) * s)
+			if vis.has_point(np):
+				var nm: String = r.name
+				if k < 0.12 and nm.contains(" "):
+					var parts := nm.split(" ")
+					_text(f, parts[0], np + Vector2(0, -fs * 0.55), fs, MapScreen.PALE, MapScreen.DARK)
+					_text(f, parts[1], np + Vector2(0, fs * 0.55), fs, MapScreen.PALE, MapScreen.DARK)
+				else:
+					_text(f, nm, np, fs, MapScreen.PALE, MapScreen.DARK)
+			if not m.profile.is_open(r.id):
+				var cp: Vector2 = m.w2s(r.center)
+				if vis.has_point(cp):
+					_lock(cp, s * 1.05)
+					m.hits.append({"kind": "lock", "id": r.id, "pos": cp, "radius": 30.0 * s})
+
+	func _text(f: Font, txt: String, pos: Vector2, fsz: float, col: Color, outline: Color) -> void:
+		var w := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fsz)).x
+		var p := pos - Vector2(w * 0.5, 0)
+		draw_string_outline(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fsz), int(maxf(4.0, fsz * 0.3)), outline)
+		draw_string(f, p, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fsz), col)
+
+	func _glow(c: Vector2, r: float, col: Color) -> void:
+		draw_circle(c, r, Color(col, 0.16))
+		draw_circle(c, r * 0.72, Color(col, 0.2))
+
+	func _skull(c: Vector2, s: float, col: Color) -> void:
+		_glow(c, 24.0 * s, col)
+		draw_circle(c + Vector2(0, -2 * s), 11.0 * s, MapScreen.DARK)
+		draw_circle(c + Vector2(0, -2 * s), 9.0 * s, col)
+		draw_rect(Rect2(c + Vector2(-6 * s, 3 * s), Vector2(12 * s, 8 * s)), MapScreen.DARK)
+		draw_rect(Rect2(c + Vector2(-5 * s, 3 * s), Vector2(10 * s, 7 * s)), col)
+		draw_circle(c + Vector2(-3.6 * s, -2 * s), 2.4 * s, MapScreen.DARK)
+		draw_circle(c + Vector2(3.6 * s, -2 * s), 2.4 * s, MapScreen.DARK)
+
+	func _done(c: Vector2, s: float) -> void:
+		_glow(c, 26.0 * s, Color("5fe3c0"))
+		draw_circle(c, 17.0 * s, Color("5fe3c0"))
+		draw_circle(c, 14.0 * s, Color("2c6b5c"))
+		draw_polyline(PackedVector2Array([c + Vector2(-6, 0) * s, c + Vector2(-2, 5) * s, c + Vector2(7, -6) * s]), Color("d9fff3"), 3.6 * s, true)
+
+	func _bracket(c: Vector2, s: float, t: float) -> void:
+		# the pulse: two rings spreading out and fading, and the corners blinking
+		for ph in [0.0, 0.5]:
+			var u := fmod(t / 1.6 + ph, 1.0)
+			draw_arc(c, lerpf(20.0, 66.0, u) * s, 0.0, TAU, 48, Color("7fe0ff" if ph == 0.0 else "ffe066", (1.0 - u) * 0.9), 4.0 * s, true)
+		var a := 0.35 + 0.65 * (0.5 + 0.5 * cos(t * TAU / 1.2))
+		var col := Color("7fe0ff", a)
+		var d := 31.0 * s
+		var l := 16.0 * s
+		for sx in [-1, 1]:
+			for sy in [-1, 1]:
+				var corner := c + Vector2(sx * d, sy * d)
+				draw_line(corner, corner + Vector2(-sx * l, 0), col, 4.0 * s, true)
+				draw_line(corner, corner + Vector2(0, -sy * l), col, 4.0 * s, true)
+
+	func _house(c: Vector2, s: float) -> void:
+		draw_rect(Rect2(c + Vector2(-19, -19) * s, Vector2(38, 38) * s), MapScreen.DARK)
+		draw_rect(Rect2(c + Vector2(-17, -17) * s, Vector2(34, 34) * s), MapScreen.PALE)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-11, 3) * s, c + Vector2(0, -10) * s, c + Vector2(11, 3) * s, c + Vector2(11, 11) * s, c + Vector2(-11, 11) * s]), Color("8a5a2a"))
+		draw_rect(Rect2(c + Vector2(-3, 3) * s, Vector2(6, 8) * s), MapScreen.PALE)
+
+	func _chest(c: Vector2, s: float) -> void:
+		_glow(c, 24.0 * s, Color("ffd45a"))
+		draw_rect(Rect2(c + Vector2(-13, -10) * s, Vector2(26, 20) * s), MapScreen.DARK)
+		draw_rect(Rect2(c + Vector2(-11, -8) * s, Vector2(22, 16) * s), Color("c88a3a"))
+		draw_line(c + Vector2(-11, 0) * s, c + Vector2(11, 0) * s, MapScreen.DARK, 2.0 * s)
+
+	func _flag(c: Vector2, s: float) -> void:
+		_glow(c, 22.0 * s, Color("7fe0ff"))
+		draw_line(c + Vector2(-3, 14) * s, c + Vector2(-3, -14) * s, MapScreen.PALE, 3.0 * s, true)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-2, -14) * s, c + Vector2(16, -8) * s, c + Vector2(-2, -2) * s]), Color("7fe0ff"))
+
+	func _hero_pin(c: Vector2, s: float, t: float) -> void:
+		var bob := -absf(sin(t * TAU / 1.2)) * 8.0 * s
+		var a := 0.55 + 0.45 * (0.5 + 0.5 * cos(t * TAU / 1.2))
+		var tip := c + Vector2(0, -26 * s + bob)
+		draw_circle(tip + Vector2(0, -28 * s), 24.0 * s, Color("7fe0ff", 0.25 * a))
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -18) * s, tip + Vector2(12, -18) * s]), Color("e5533a", a))
+		draw_circle(tip + Vector2(0, -30 * s), 14.0 * s, MapScreen.DARK)
+		draw_circle(tip + Vector2(0, -30 * s), 12.0 * s, Color("e5533a", a))
+		draw_circle(tip + Vector2(0, -32 * s), 5.0 * s, Color(1, 1, 1, a))
+
+	func _lock(c: Vector2, s: float) -> void:
+		draw_circle(c, 24.0 * s, Color("1c2a35", 0.95))
+		draw_arc(c, 24.0 * s, 0.0, TAU, 40, MapScreen.PALE, 3.0 * s, true)
+		draw_arc(c + Vector2(0, -3 * s), 7.0 * s, PI, TAU, 14, MapScreen.PALE, 4.0 * s, true)
+		draw_rect(Rect2(c + Vector2(-10, -3) * s, Vector2(20, 15) * s), MapScreen.DARK)
+		draw_rect(Rect2(c + Vector2(-9, -2) * s, Vector2(18, 13) * s), MapScreen.PALE)
+
+	func _gate(c: Vector2, s: float, t: float, locked: bool) -> void:
+		if locked:
+			var u := fmod(t / 1.6, 1.0)
+			draw_arc(c, lerpf(26.0, 40.0, u) * s, 0.0, TAU, 40, Color("ffe066", (1.0 - u) * 0.9), 3.0 * s, true)
+		draw_circle(c, 26.0 * s, Color("1c2a35"))
+		draw_arc(c, 26.0 * s, 0.0, TAU, 40, MapScreen.PALE, 3.0 * s, true)
+		for sx in [-1, 1]:
+			var x: float = c.x + sx * 13.5 * s
+			draw_rect(Rect2(x - 6 * s, c.y - 15 * s, 12 * s, 28 * s), MapScreen.DARK)
+			draw_rect(Rect2(x - 5 * s, c.y - 14 * s, 10 * s, 26 * s), MapScreen.PALE)
+		draw_rect(Rect2(c + Vector2(-9, -5) * s, Vector2(18, 18) * s), MapScreen.PALE)
+		draw_rect(Rect2(c + Vector2(-5, 3) * s, Vector2(10, 10) * s), MapScreen.DARK)
+		if locked:
+			var b := c + Vector2(16, 15) * s
+			draw_circle(b, 10.0 * s, MapScreen.DARK)
+			draw_circle(b, 8.5 * s, Color("d9a032"))
+			draw_rect(Rect2(b + Vector2(-4, -1) * s, Vector2(8, 6) * s), MapScreen.DARK)
+			draw_arc(b + Vector2(0, -1 * s), 2.6 * s, PI, TAU, 8, MapScreen.DARK, 1.8 * s)
+
+
+# ------------------------------------------------------------------ small controls
+
+class ZoomSlider extends Control:
+	var map: MapScreen
+	var _drag := false
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var sb := UiKit.style(Color("ecdcb8"), Color("c4a56c"), 25, 3, 3)
+		draw_style_box(sb, r)
+		var f := get_theme_default_font()
+		draw_string(f, Vector2(0, 32), "+", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, HeroScreen.INK)
+		draw_string(f, Vector2(0, size.y - 10), "–", HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, HeroScreen.INK)
+		var top := 46.0
+		var bot := size.y - 46.0
+		draw_rect(Rect2(size.x * 0.5 - 4, top, 8, bot - top), Color("c4a56c"))
+		var t := map.zoom_t() if map else 0.0
+		var y := lerpf(bot, top, t)
+		draw_circle(Vector2(size.x * 0.5, y), 13.0, Color("4a2f1a"))
+		draw_circle(Vector2(size.x * 0.5, y), 10.0, Color("f2c96b"))
+
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			_drag = ev.pressed
+			if ev.pressed:
+				_set_y(ev.position.y)
+		elif ev is InputEventMouseMotion and _drag:
+			_set_y(ev.position.y)
+
+	func _set_y(y: float) -> void:
+		var top := 46.0
+		var bot := size.y - 46.0
+		map.set_zoom_t(inverse_lerp(bot, top, y))
+
+
+class LocateButton extends Control:
+	signal pressed
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_STOP
+
+	func _draw() -> void:
+		draw_style_box(UiKit.style(Color("ecdcb8"), Color("c4a56c"), 14, 3, 3), Rect2(Vector2.ZERO, size))
+		var c := size * 0.5
+		draw_arc(c, 9.0, 0.0, TAU, 24, HeroScreen.INK, 2.6, true)
+		draw_circle(c, 3.0, Color("e5533a"))
+		for d in [Vector2(0, -1), Vector2(0, 1), Vector2(-1, 0), Vector2(1, 0)]:
+			draw_line(c + d * 12.0, c + d * 17.0, HeroScreen.INK, 2.6, true)
+
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and ev.pressed:
+			pressed.emit()
+
+
+class GateBadge extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(62, 62)
+		size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c, 29.0, Color("1c2a35"))
+		draw_arc(c, 29.0, 0.0, TAU, 40, MapScreen.PALE, 3.5, true)
+		for sx in [-1, 1]:
+			var x: float = c.x + sx * 12.0
+			draw_rect(Rect2(x - 6, c.y - 15, 12, 28), MapScreen.DARK)
+			draw_rect(Rect2(x - 4.8, c.y - 13.8, 9.6, 25.6), MapScreen.PALE)
+		draw_rect(Rect2(c + Vector2(-8, -4), Vector2(16, 17)), MapScreen.PALE)
+		draw_rect(Rect2(c + Vector2(-4.5, 3), Vector2(9, 10)), MapScreen.DARK)
+
+
+class LairBadge extends Control:
+	var state := "todo"
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(62, 62)
+		size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_circle(c, 29.0, Color("1c2a35"))
+		draw_arc(c, 29.0, 0.0, TAU, 40, MapScreen.PALE, 3.5, true)
+		var col := Color("ffe066") if state != "soon" else Color("b8ad86")
+		if state == "done":
+			col = Color("5fe3c0")
+		draw_circle(c + Vector2(0, -2), 13.0, col)
+		draw_rect(Rect2(c + Vector2(-7, 5), Vector2(14, 10)), col)
+		draw_circle(c + Vector2(-4.5, -2), 3.0, MapScreen.DARK)
+		draw_circle(c + Vector2(4.5, -2), 3.0, MapScreen.DARK)
+
+
+class ReqIcon extends Control:
+	var kind := "key"
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(36, 36)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		match kind:
+			"key":
+				draw_circle(c + Vector2(-6, -6), 8.0, Color("8a5f12"))
+				draw_circle(c + Vector2(-6, -6), 6.0, Color("ffd45a"))
+				draw_circle(c + Vector2(-6, -6), 2.4, Color("8a5f12"))
+				draw_line(c + Vector2(-1, -1), c + Vector2(12, 12), Color("8a5f12"), 6.0, true)
+				draw_line(c + Vector2(-1, -1), c + Vector2(12, 12), Color("ffd45a"), 3.0, true)
+				draw_line(c + Vector2(7, 7), c + Vector2(11, 3), Color("ffd45a"), 3.0, true)
+			"level":
+				var pts := PackedVector2Array()
+				for i in 10:
+					var a := -PI / 2 + i * PI / 5
+					var rr := 13.0 if i % 2 == 0 else 5.5
+					pts.append(c + Vector2(cos(a), sin(a)) * rr)
+				draw_colored_polygon(pts, Color("7fe0ff"))
+				draw_polyline(_closed_pts(pts), Color("2a6f90"), 2.0, true)
+			"ok":
+				draw_circle(c, 11.0, Color("2f8f4a"))
+				draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1.5, 4), c + Vector2(5.5, -4)]), Color.WHITE, 3.0, true)
+			"no":
+				draw_circle(c, 11.0, Color("c84a3a"))
+				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), Color.WHITE, 3.0, true)
+				draw_line(c + Vector2(4, -4), c + Vector2(-4, 4), Color.WHITE, 3.0, true)
+
+	func _closed_pts(p: PackedVector2Array) -> PackedVector2Array:
+		var q := p.duplicate()
+		q.append(p[0])
+		return q
+
+
+## A little picture of the region for the sheet: its land shape, route stops and town.
+class RegionThumb extends Control:
+	var map: MapScreen
+	var region: Dictionary
+
+	func _draw() -> void:
+		draw_style_box(UiKit.style(Color("1d4663"), Color("c4a56c"), 14, 3), Rect2(Vector2.ZERO, size))
+		var pts: PackedVector2Array = region.poly
+		var bb := Rect2(pts[0], Vector2.ZERO)
+		for p in pts:
+			bb = bb.expand(p)
+		var pad := 10.0
+		var sc := minf((size.x - pad * 2) / bb.size.x, (size.y - pad * 2) / bb.size.y)
+		var off := size * 0.5 - bb.get_center() * sc
+		var tp := PackedVector2Array()
+		for p in pts:
+			tp.append(p * sc + off)
+		draw_colored_polygon(tp, MapScreen.LAND[region.biome])
+		draw_polyline(MapScreen._closed(tp), Color("9fe0ee", 0.7), 3.0, true)
+		for l in region.lairs:
+			draw_circle(l * sc + off, 4.0, Color("2a2008"))
+			draw_circle(l * sc + off, 2.6, Color("ffe066"))
+		draw_rect(Rect2(region.town * sc + off - Vector2(4, 4), Vector2(8, 8)), Color("ecd9a0"))

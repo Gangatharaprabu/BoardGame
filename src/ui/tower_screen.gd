@@ -282,17 +282,13 @@ func _build() -> void:
 	col.add_theme_constant_override("separation", 10)
 	add_child(col)
 
-	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
-	col.add_child(strip)
-	var cur := HBoxContainer.new()
-	cur.add_theme_constant_override("separation", 6)
-	strip.add_child(cur)
-	gold_label = _currency(cur, "coin")
-	_divider(cur)
-	scroll_label = _currency(cur, "scroll")
-	_divider(cur)
-	dust_label = _currency(cur, "dust")
+	var bar := TopBar.new()
+	col.add_child(bar)
+	main.top_bars.append(bar)
+	bar.set_profile(main.profile)
+	gold_label = bar.gold_label
+	scroll_label = bar.scroll_label
+	dust_label = bar.dust_label
 
 	# on the board
 	var board := PanelContainer.new()

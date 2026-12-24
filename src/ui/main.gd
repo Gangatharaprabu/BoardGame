@@ -83,10 +83,14 @@ var shop_nav: Button
 var shop_panel: PanelContainer
 var hero_screen: HeroScreen
 var tower_screen: TowerScreen
-var map_panel: PanelContainer
-var map_buttons := []
-var map_detail: Label
-var map_play: Button
+var map_screen: MapScreen
+var profile: PlayerProfile
+var world: Dictionary
+var top_bars: Array = []
+var shop_key_label: Label
+var shop_offers: VBoxContainer
+var toast_label: Label
+var toast_tween: Tween
 var end_panel: PanelContainer
 var end_label: Label
 var end_button: Button
@@ -94,6 +98,8 @@ var end_button: Button
 
 func _ready() -> void:
 	data = GameEngine.load_data()
+	world = JSON.parse_string(FileAccess.open("res://data/world.json", FileAccess.READ).get_as_text())
+	profile = PlayerProfile.new(world)
 	vfx = Vfx.new(self)
 	wfx = WeaponFx.new(self, vfx)
 	_build_world()
@@ -922,20 +928,14 @@ func _build_ui() -> void:
 	top.add_theme_constant_override("separation", 8)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(top)
-	# one dark translucent strip across the top, items split by thin dividers
-	var strip := PanelContainer.new()
-	strip.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(strip)
-	var currencies := HBoxContainer.new()
-	currencies.add_theme_constant_override("separation", 6)
-	currencies.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.add_child(currencies)
-	gold_label = _pill(currencies, "coin")
-	_strip_divider(currencies)
-	scroll_label = _pill(currencies, "scroll")
-	_strip_divider(currencies)
-	dust_label = _pill(currencies, "dust")
+	# the profile (level and XP) and the thin currency bar, shared by every screen
+	var topbar := TopBar.new()
+	top.add_child(topbar)
+	top_bars.append(topbar)
+	topbar.set_profile(profile)
+	gold_label = topbar.gold_label
+	scroll_label = topbar.scroll_label
+	dust_label = topbar.dust_label
 	# the node name now lives on the Map; keep the label so the rest of the code can still set it
 	node_label = Label.new()
 	# hero and enemy: a portrait with a dark pill holding the life bar and the numbers
@@ -1132,43 +1132,89 @@ func _build_panels(root: Control) -> void:
 	st.add_theme_color_override("font_color", UiKit.INK)
 	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sv.add_child(st)
+	var kc := Label.new()
+	kc.text = "Keys open the gates on the Map. Each pack needs a minimum player level."
+	kc.add_theme_font_size_override("font_size", 19)
+	kc.add_theme_color_override("font_color", UiKit.INK)
+	kc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sv.add_child(kc)
+	shop_key_label = Label.new()
+	shop_key_label.add_theme_font_size_override("font_size", 26)
+	shop_key_label.add_theme_color_override("font_color", UiKit.INK)
+	sv.add_child(shop_key_label)
+	shop_offers = VBoxContainer.new()
+	shop_offers.add_theme_constant_override("separation", 10)
+	sv.add_child(shop_offers)
 	var sn := Label.new()
-	sn.text = "Coming soon.\n\nThis is where players will be able to buy gold, scrolls and Sundust, and find special offers."
-	sn.add_theme_font_size_override("font_size", 21)
+	sn.text = "Gold, scroll and Sundust packs are coming soon."
+	sn.add_theme_font_size_override("font_size", 18)
 	sn.add_theme_color_override("font_color", UiKit.INK)
 	sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sv.add_child(sn)
 
-	# the Map screen: pick the next node, see its story and enemy
-	map_panel = _parchment_panel()
-	root.add_child(map_panel)
-	var mv := VBoxContainer.new()
-	mv.add_theme_constant_override("separation", 10)
-	map_panel.add_child(mv)
-	var mt := Label.new()
-	mt.text = "Map"
-	mt.add_theme_font_size_override("font_size", 34)
-	mt.add_theme_color_override("font_color", UiKit.INK)
-	mt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mv.add_child(mt)
-	for i in engine_level_count():
+	# the Map screen: the world, its regions, gates and levels
+	map_screen = MapScreen.new()
+	root.add_child(map_screen)
+	map_screen.setup(self)
+	map_screen.play_level.connect(choose_node)
+	map_screen.open_shop.connect(func(): _show_panel("shop"))
+	toast_label = Label.new()
+	toast_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	toast_label.offset_top = 170
+	toast_label.offset_left = -240
+	toast_label.offset_right = 240
+	toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	UiKit.outline_label(toast_label, 22)
+	toast_label.modulate.a = 0.0
+	toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(toast_label)
+
+
+## A short message that fades away on its own.
+func toast(text: String) -> void:
+	toast_label.text = text
+	toast_label.modulate.a = 1.0
+	if toast_tween:
+		toast_tween.kill()
+	toast_tween = create_tween()
+	toast_tween.tween_interval(1.8)
+	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
+
+
+func _refresh_shop() -> void:
+	shop_key_label.text = "Your keys: %d" % profile.keys
+	for c in shop_offers.get_children():
+		c.queue_free()
+	for i in profile.offers().size():
+		var o: Dictionary = profile.offers()[i]
+		var why := profile.offer_problem(i, engine.state.gold)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 60)
-		UiKit.sand_button(b, 21)
-		b.pressed.connect(_select_node.bind(i))
-		mv.add_child(b)
-		map_buttons.append(b)
-	map_detail = Label.new()
-	map_detail.add_theme_font_size_override("font_size", 19)
-	map_detail.add_theme_color_override("font_color", UiKit.INK)
-	map_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	map_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	mv.add_child(map_detail)
-	map_play = Button.new()
-	map_play.custom_minimum_size = Vector2(0, 64)
-	UiKit.sand_button(map_play, 26, true)
-	map_play.pressed.connect(func(): choose_node(selected_node))
-	mv.add_child(map_play)
+		b.custom_minimum_size = Vector2(0, 64)
+		b.text = "%d key%s  ·  %d gold" % [o.keys, "" if int(o.keys) == 1 else "s", o.gold]
+		if why != "":
+			b.text += "   (%s)" % why
+		UiKit.sand_button(b, 21, why == "")
+		b.disabled = why != ""
+		b.pressed.connect(_buy_keys.bind(i))
+		shop_offers.add_child(b)
+
+
+func _buy_keys(i: int) -> void:
+	var spent := profile.buy_keys(i, engine.state.gold)
+	if spent <= 0:
+		return
+	engine.state.gold -= spent
+	# the gold also leaves the saved starting point of this and the next level, so a retry doesn't give it back
+	var seen := []
+	for d in [last_carry, level_carry]:
+		if d.has("gold") and not seen.any(func(x): return is_same(x, d)):
+			seen.append(d)
+			d["gold"] = maxi(0, int(d["gold"]) - spent)
+	toast("Got %d key%s!" % [profile.offers()[i].keys, "" if int(profile.offers()[i].keys) == 1 else "s"])
+	_refresh_shop()
+	refresh()
 
 
 func engine_level_count() -> int:
@@ -1184,7 +1230,7 @@ func _show_panel(which: String) -> void:
 	shop_panel.visible = which == "shop"
 	hero_screen.visible = which == "hero"
 	tower_screen.visible = which == "towers"
-	map_panel.visible = which == "map"
+	map_screen.visible = which == "map"
 	# the same red dice button everywhere; off the board it is lowered so it only just rises above the bar
 	var on_board := which == "board"
 	roll_button.offset_left = -66
@@ -1196,7 +1242,9 @@ func _show_panel(which: String) -> void:
 			c.visible = true
 	rolls_pill.visible = which == "board"
 	if which == "map":
-		_select_node(selected_node)
+		map_screen.on_show()
+	if which == "shop":
+		_refresh_shop()
 	refresh()
 
 
@@ -1242,32 +1290,19 @@ func node_open(i: int) -> bool:
 	return i == 0 or cleared.has(i - 1)
 
 
-func _select_node(i: int) -> void:
-	selected_node = i
-	var lv: Dictionary = data.enemies.levels[i]
-	var names := []
-	for eid in lv.enemies:
-		for e in data.enemies.enemies:
-			if e.id == eid:
-				names.append("%s (%s)" % [e.name, e.element])
-	map_detail.text = "%s\n\n%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.node, lv.narrative, ", ".join(names), lv.roundLimit]
-	for k in map_buttons.size():
-		var b: Button = map_buttons[k]
-		var l: Dictionary = data.enemies.levels[k]
-		var state := "Cleared" if cleared.has(k) else ("Open" if node_open(k) else "Locked")
-		b.text = "Node %d  %s   [%s]" % [k + 1, l.node, state]
-		UiKit.sand_button(b, 21, k == i)
-		b.disabled = false
-	map_play.disabled = not node_open(i)
-	map_play.text = "Play this node" if node_open(i) else "Clear the node before it first"
-
-
 func refresh() -> void:
 	var s := engine.state
 	node_label.text = "Node %d  %s" % [level_index + 1, data.enemies.levels[level_index].node]
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
+	for tb in top_bars:
+		tb.gold_label.text = str(s.gold)
+		tb.scroll_label.text = str(s.scrolls)
+		tb.dust_label.text = str(s.sundust)
+		tb._update()
+	if map_screen != null:
+		map_screen.refresh()
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	rolls_bar.max_value = s.round_limit
 	rolls_bar.value = maxi(0, s.round_limit - s.rolls_used)
@@ -1694,6 +1729,16 @@ func _play(events: Array) -> void:
 				tw.tween_property(hero, "position", target + Vector3(0, 0.55, 0), 0.08 / anim_speed)
 				tw.tween_property(hero, "position", target, 0.08 / anim_speed)
 				await tw.finished
+			"start_passed":
+				var before := profile.level
+				profile.add_xp(int(world.rules.xpPerStart))
+				for tb in top_bars:
+					tb._update()
+				vfx.float_text(tile_pos(0) + Vector3(0, 2.4, 0), "+%d XP" % int(world.rules.xpPerStart), Color("8fe3ff"), 40)
+				if profile.level > before:
+					_flash_banner("LEVEL %d!" % profile.level, Color("8fe3ff"))
+					await _wait(0.6)
+					banner.text = ""
 			"gold":
 				gold_label.text = str(engine.state.gold)
 				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.0, 0), "+%d" % e.amount, Color("ffd23f"), 30)

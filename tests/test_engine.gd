@@ -32,6 +32,7 @@ func _init() -> void:
 	test_gear()
 	test_scrolls_and_sundust()
 	test_towers()
+	test_profile()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -419,3 +420,38 @@ func test_determinism_and_save() -> void:
 
 	var r := Bot.play_level(GameEngine.new(data), "level_01", 7)
 	check(r.status == "won" or r.status == "lost", "bot finishes a game")
+
+
+func test_profile() -> void:
+	var world: Dictionary = JSON.parse_string(FileAccess.open("res://data/world.json", FileAccess.READ).get_as_text())
+	check(world.regions.size() == 5, "the world has five regions")
+	var p := PlayerProfile.new(world)
+	check(p.level == 1 and p.xp == 0 and p.keys == 0, "a new player: level 1, no XP, no keys")
+	check(p.unlocked == ["meadow"], "only the middle region is open at the start")
+	check(p.xp_needed(1) == 100 and p.xp_needed(2) == 150 and p.xp_needed(3) == 225, "XP per level grows by half each time")
+	check(p.add_xp(99) == 0 and p.level == 1, "99 XP is not enough for level 2")
+	check(p.add_xp(1) == 1 and p.level == 2 and p.xp == 0, "100 XP gives level 2")
+	check(p.add_xp(150 + 225 + 7) == 2 and p.level == 4 and p.xp == 7, "a big gain can skip several levels and keeps the rest")
+	check(not p.can_open("meadow"), "an open region cannot be opened again")
+	check(p.open_problem("north") == "You need a key to open this region", "level 4 is enough for the north gate (level 3) but there is no key")
+	check(p.open_problem("east").begins_with("Reach level 5 and get a key"), "the east gate needs level 5 and a key")
+	p.keys = 2
+	check(p.open_problem("east") == "Reach level 5 to open this region", "a key alone is not enough")
+	check(p.open_region("north") and p.keys == 1 and p.is_open("north"), "opening a region spends one key")
+	check(not p.open_region("east"), "the level check still blocks the east gate")
+	check(p.open_problem("west").begins_with("Reach level 12"), "the west gate needs level 12")
+	var q := PlayerProfile.new(world)
+	check(q.offer_problem(0, 499) == "Not enough gold" and q.offer_problem(0, 500) == "", "a key costs 500 gold")
+	check(q.offer_problem(1, 5000) == "Reach level 4", "bigger key packs are level-gated")
+	check(q.buy_keys(0, 600) == 500 and q.keys == 1, "buying gives keys and reports the price")
+	check(q.buy_keys(2, 9999) == 0 and q.keys == 1, "a gated pack cannot be bought early")
+	# the engine reports each time the hero reaches Start
+	var e := fresh()
+	var laps := 0
+	for i in 12:
+		for ev in e.roll(7):
+			if ev.type == "start_passed":
+				laps += 1
+		if e.state.status != "playing":
+			break
+	check(laps >= 1 or e.state.status != "playing", "passing Start is reported to the game")

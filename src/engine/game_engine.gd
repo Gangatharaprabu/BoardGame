@@ -465,6 +465,8 @@ func roll(forced: int = 0) -> Array:
 	for s in move:
 		hero.pos = (hero.pos + 1) % RING
 		ev.append({"type": "step", "tile": hero.pos})
+		if hero.pos == 0:
+			ev.append({"type": "start_passed"})
 		if tile_kind(hero.pos) == "step":
 			var g := int(data.board.goldPerStepTile)
 			state.gold += g
