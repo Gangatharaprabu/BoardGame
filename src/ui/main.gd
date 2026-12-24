@@ -750,13 +750,33 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	var l := Label.new()
 	UiKit.outline_label(l, 21)
 	h.add_child(l)
-	var av := TextureRect.new()
-	av.texture = load(avatar_path)
-	av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	av.stretch_mode = TextureRect.STRETCH_SCALE
+	# a round portrait in a gold ring
+	var av := Control.new()
 	av.custom_minimum_size = Vector2(84, 82)
 	av.size = Vector2(84, 82)
 	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ring := Panel.new()
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = Color("ecdcb8")
+	rs.set_corner_radius_all(41)
+	rs.set_border_width_all(4)
+	rs.border_color = Color("d9a032")
+	rs.shadow_color = Color(0, 0, 0, 0.3)
+	rs.shadow_size = 3
+	rs.shadow_offset = Vector2(0, 2)
+	ring.add_theme_stylebox_override("panel", rs)
+	ring.position = Vector2(1, 0)
+	ring.size = Vector2(82, 82)
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	av.add_child(ring)
+	var pic := TextureRect.new()
+	pic.texture = TopBar._circle_texture(avatar_path)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_SCALE
+	pic.position = Vector2(8, 7)
+	pic.size = Vector2(68, 68)
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	av.add_child(pic)
 	if avatar_left:
 		av.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		av.position = Vector2(0, 3)

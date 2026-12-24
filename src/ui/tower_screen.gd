@@ -347,19 +347,25 @@ func _build() -> void:
 	head.add_child(count_label)
 
 	var filt := HBoxContainer.new()
-	filt.add_theme_constant_override("separation", 10)
+	filt.add_theme_constant_override("separation", 6)
 	cv.add_child(filt)
 	any_button = Button.new()
 	any_button.text = "Any"
-	any_button.custom_minimum_size = Vector2(80, 48)
+	any_button.custom_minimum_size = Vector2(60, 44)
 	any_button.focus_mode = Control.FOCUS_NONE
-	any_button.add_theme_font_size_override("font_size", 19)
+	any_button.add_theme_font_size_override("font_size", 17)
 	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 		any_button.add_theme_color_override(c, INK)
 	any_button.pressed.connect(func(): _set_el("all"))
 	filt.add_child(any_button)
 	for e in ELEMENTS:
-		var chip := ElChip.new(e)
+		var chip := Button.new()
+		chip.icon = HeroScreen.tex("el_" + e)
+		chip.expand_icon = true
+		chip.add_theme_constant_override("icon_max_width", 28)
+		chip.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		chip.custom_minimum_size = Vector2(56, 44)
+		chip.focus_mode = Control.FOCUS_NONE
 		chip.pressed.connect(_set_el.bind(e))
 		filt.add_child(chip)
 		el_chips[e] = chip
@@ -501,8 +507,7 @@ func refresh() -> void:
 
 	_style_toggle(any_button, f_el == "all")
 	for e in el_chips:
-		el_chips[e].on = f_el == e
-		el_chips[e].queue_redraw()
+		_style_toggle(el_chips[e], f_el == e)
 
 	var items: Array = []
 	for w in data.weapons.weapons:

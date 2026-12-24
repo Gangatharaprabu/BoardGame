@@ -13,7 +13,7 @@ var level_label: Label
 var xp_bar: ProgressBar
 var show_numbers := false
 var _profile: PlayerProfile
-static var _round_avatar: ImageTexture
+static var _round_cache := {}
 
 
 func _init() -> void:
@@ -37,33 +37,19 @@ func _init() -> void:
 	scroll_label = _currency(cur, "scroll")
 	_divider(cur)
 	dust_label = _currency(cur, "dust")
-	# the profile: a round picture with a gold ring ...
-	var ring := Panel.new()
-	var rs := StyleBoxFlat.new()
-	rs.bg_color = Color("ecdcb8")
-	rs.set_corner_radius_all(30)
-	rs.set_border_width_all(4)
-	rs.border_color = Color("d9a032")
-	rs.shadow_color = Color(0, 0, 0, 0.3)
-	rs.shadow_size = 3
-	rs.shadow_offset = Vector2(0, 2)
-	ring.add_theme_stylebox_override("panel", rs)
-	ring.position = Vector2(2, 0)
-	ring.size = Vector2(60, 60)
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(ring)
-	var av := TextureRect.new()
-	av.texture = _circle_texture()
-	av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	av.stretch_mode = TextureRect.STRETCH_SCALE
-	av.position = Vector2(6, 4)
-	av.size = Vector2(52, 52)
-	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(av)
+	# the profile badge: the dice medallion ...
+	var med := Medallion.new()
+	med.position = Vector2(0, 0)
+	med.size = Vector2(68, 56)
+	add_child(med)
+	var cube := UiKit.Icon.new("cube", 40)
+	cube.position = Vector2(14, 3)
+	cube.size = Vector2(40, 40)
+	add_child(cube)
 	# ... and the level and XP bar hanging under it
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
-	xp_bar.position = Vector2(0, 52)
+	xp_bar.position = Vector2(0, 54)
 	xp_bar.size = Vector2(68, 18)
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("1a3342")
@@ -88,10 +74,10 @@ func _init() -> void:
 
 
 ## The picture cut into a circle once, shared by every top bar.
-static func _circle_texture() -> ImageTexture:
-	if _round_avatar != null:
-		return _round_avatar
-	var img: Image = (load(AVATAR) as Texture2D).get_image()
+static func _circle_texture(path := AVATAR) -> ImageTexture:
+	if _round_cache.has(path):
+		return _round_cache[path]
+	var img: Image = (load(path) as Texture2D).get_image()
 	img.convert(Image.FORMAT_RGBA8)
 	var n := mini(img.get_width(), img.get_height())
 	var out := Image.create(n, n, false, Image.FORMAT_RGBA8)
@@ -104,8 +90,8 @@ static func _circle_texture() -> ImageTexture:
 			var col := img.get_pixel(x + ox, y + oy)
 			col.a *= clampf(c - d + 0.5, 0.0, 1.0)
 			out.set_pixel(x, y, col)
-	_round_avatar = ImageTexture.create_from_image(out)
-	return _round_avatar
+	_round_cache[path] = ImageTexture.create_from_image(out)
+	return _round_cache[path]
 
 
 func _currency(parent: Control, kind: String) -> Label:
@@ -150,3 +136,25 @@ func _update() -> void:
 	xp_bar.max_value = _profile.xp_needed()
 	xp_bar.value = _profile.xp
 	level_label.text = ("%d/%d" % [_profile.xp, _profile.xp_needed()]) if show_numbers else ("Lv %d" % _profile.level)
+
+
+## A bronze-and-gold badge with little wings and a red disc; the dice sits in the middle of it.
+class Medallion extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := Vector2(size.x * 0.5, 23.0)
+		var gold := Color("e9b24a")
+		var bronze := Color("8a5a2b")
+		for sx in [-1, 1]:
+			var w := PackedVector2Array([c + Vector2(sx * 22, -6), c + Vector2(sx * 33, -10), c + Vector2(sx * 31, 0), c + Vector2(sx * 34, 8), c + Vector2(sx * 22, 8)])
+			draw_colored_polygon(w, gold)
+			draw_polyline(w, bronze, 1.6, true)
+		draw_circle(c, 25.0, bronze)
+		draw_circle(c, 23.0, gold)
+		draw_circle(c, 19.5, Color("a8661f"))
+		draw_circle(c, 17.5, Color("d8372b"))
+		draw_circle(c + Vector2(-3, -5), 12.0, Color(1, 1, 1, 0.12))
+		for a in [0.0, PI * 0.5, PI, PI * 1.5]:
+			draw_circle(c + Vector2(cos(a), sin(a)) * 21.5, 1.8, Color("fff3c4"))
