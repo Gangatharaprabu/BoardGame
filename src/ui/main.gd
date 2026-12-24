@@ -77,6 +77,7 @@ var rolls_pill: PanelContainer
 var roll_icon: UiKit.Icon
 var hero_nav: Button
 var towers_nav: Button
+var board_nav: Button
 var map_nav: Button
 var shop_nav: Button
 var shop_panel: PanelContainer
@@ -822,7 +823,7 @@ func _plaque(parent: Control, expand := true) -> Label:
 	return l
 
 
-func _nav_button(text: String, icon: String) -> Button:
+func _nav_button(text: String, icon: String, icon_px := 70) -> Button:
 	var b := Button.new()
 	_flat_nav(b, false)
 	b.custom_minimum_size = Vector2(0, 76)
@@ -831,7 +832,7 @@ func _nav_button(text: String, icon: String) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 70)  # icon only, no label
+	var ic := UiKit.Icon.new(icon, icon_px)  # icon only, no label
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	b.add_child(v)
@@ -974,6 +975,13 @@ func _build_ui() -> void:
 	hero_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hero_nav.pressed.connect(func(): _show_panel("board" if panel == "hero" else "hero"))
 	row.add_child(hero_nav)
+	_nav_divider(row)
+	board_nav = _nav_button("Play", "battle", 96)
+	board_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board_nav.size_flags_stretch_ratio = 1.4
+	board_nav.pressed.connect(func(): _show_panel("board"))
+	row.add_child(board_nav)
+	_flat_nav(board_nav, true)
 	_nav_divider(row)
 	towers_nav = _nav_button("Towers", "towers")
 	towers_nav.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1162,6 +1170,7 @@ func engine_level_count() -> int:
 func _show_panel(which: String) -> void:
 	panel = which
 	_flat_nav(shop_nav, which == "shop")
+	_flat_nav(board_nav, which == "board")
 	_flat_nav(hero_nav, which == "hero")
 	_flat_nav(towers_nav, which == "towers")
 	_flat_nav(map_nav, which == "map")
