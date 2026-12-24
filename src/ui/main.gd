@@ -1185,22 +1185,15 @@ func _show_panel(which: String) -> void:
 	hero_screen.visible = which == "hero"
 	tower_screen.visible = which == "towers"
 	map_panel.visible = which == "map"
-	roll_icon.set_kind("cube" if which == "board" else "battle")
-	# on the board the button rises out of the bar; on other screens it sits inside the bar so it never covers the screen
-	var big := which == "board"
-	roll_button.offset_left = -66 if big else -54
-	roll_button.offset_right = 66 if big else 54
-	roll_button.offset_top = -196 if big else -104
-	roll_button.offset_bottom = -64 if big else -8
+	# the same red dice button everywhere; off the board it is lowered so it only just rises above the bar
+	var on_board := which == "board"
+	roll_button.offset_left = -66
+	roll_button.offset_right = 66
+	roll_button.offset_top = -196 if on_board else -138
+	roll_button.offset_bottom = -64 if on_board else -6
 	for c in roll_button.get_children():
 		if c is Panel:
-			c.visible = big
-	var half := 39.0 if big else 36.0
-	roll_icon.offset_left = -half
-	roll_icon.offset_right = half
-	roll_icon.offset_top = -half
-	roll_icon.offset_bottom = half
-	_style_roll_button(which != "board")
+			c.visible = true
 	rolls_pill.visible = which == "board"
 	if which == "map":
 		_select_node(selected_node)
