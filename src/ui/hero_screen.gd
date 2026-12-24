@@ -375,10 +375,10 @@ func _build() -> void:
 	head.add_child(count_label)
 
 	var filt := HBoxContainer.new()
-	filt.add_theme_constant_override("separation", 6)
+	filt.add_theme_constant_override("separation", 8)
 	cv.add_child(filt)
 	var any_b := _toggle_button("Any", 17)
-	any_b.custom_minimum_size = Vector2(60, 44)
+	any_b.custom_minimum_size = Vector2(64, 48)
 	any_b.pressed.connect(func(): _set_el("all"))
 	filt.add_child(any_b)
 	el_buttons["all"] = any_b
@@ -386,9 +386,9 @@ func _build() -> void:
 		var b := _toggle_button("", 17)
 		b.icon = tex("el_" + e)
 		b.expand_icon = true
-		b.add_theme_constant_override("icon_max_width", 28)
+		b.add_theme_constant_override("icon_max_width", 40)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.custom_minimum_size = Vector2(56, 44)
+		b.custom_minimum_size = Vector2(52, 48)
 		b.pressed.connect(_set_el.bind(e))
 		filt.add_child(b)
 		el_buttons[e] = b
@@ -616,6 +616,16 @@ func _style_toggle(b: Button, on: bool) -> void:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 
+## An icon with no frame; the chosen one gets a soft gold glow behind it.
+func _style_bare(b: Button, on: bool) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(GOLD_ON, 0.4) if on else Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(24)
+	for n in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(n, sb)
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
+
 func _edge_style(b: Button, face: Color, edge: Color, text: Color) -> void:
 	b.focus_mode = Control.FOCUS_NONE
 	for n in ["normal", "hover", "pressed", "disabled"]:
@@ -677,7 +687,10 @@ func refresh() -> void:
 		chip_labels[e].hunt.text = "%d%%" % int(round(engine.gear_hunt(e) * 100.0))
 
 	for k in el_buttons:
-		_style_toggle(el_buttons[k], k == f_el)
+		if k == "all":
+			_style_toggle(el_buttons[k], k == f_el)
+		else:
+			_style_bare(el_buttons[k], k == f_el)
 	_style_toggle(up_button, f_up)
 	sort_button.text = SORTS[f_sort]
 
