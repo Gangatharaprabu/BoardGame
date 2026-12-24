@@ -891,14 +891,17 @@ class MapOverlay extends Control:
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-2, -14) * s, c + Vector2(16, -8) * s, c + Vector2(-2, -2) * s]), Color("7fe0ff"))
 
 	func _hero_pin(c: Vector2, s: float, t: float) -> void:
-		var bob := -absf(sin(t * TAU / 1.2)) * 8.0 * s
-		var a := 0.55 + 0.45 * (0.5 + 0.5 * cos(t * TAU / 1.2))
-		var tip := c + Vector2(0, -26 * s + bob)
-		draw_circle(tip + Vector2(0, -28 * s), 24.0 * s, Color("7fe0ff", 0.25 * a))
-		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-12, -18) * s, tip + Vector2(12, -18) * s]), Color("e5533a", a))
-		draw_circle(tip + Vector2(0, -30 * s), 14.0 * s, MapScreen.DARK)
-		draw_circle(tip + Vector2(0, -30 * s), 12.0 * s, Color("e5533a", a))
-		draw_circle(tip + Vector2(0, -32 * s), 5.0 * s, Color(1, 1, 1, a))
+		# the hero's own portrait in a round badge on a pointer, bobbing above the spot you are on
+		var bob := -absf(sin(t * TAU / 1.2)) * 7.0 * s
+		var tip := c + Vector2(0, -20 * s + bob)
+		var ctr := tip + Vector2(0, -38 * s)
+		var r := 27.0 * s
+		draw_circle(ctr, r + 14.0 * s, Color("7fe0ff", 0.18 + 0.12 * sin(t * TAU / 1.2)))
+		draw_colored_polygon(PackedVector2Array([tip, ctr + Vector2(-14, 10) * s, ctr + Vector2(14, 10) * s]), Color("d9a032"))
+		draw_circle(ctr, r + 4.0 * s, MapScreen.DARK)
+		draw_circle(ctr, r + 2.0 * s, Color("d9a032"))
+		draw_circle(ctr, r - 1.0 * s, Color("ecdcb8"))
+		draw_texture_rect(TopBar._circle_texture(), Rect2(ctr - Vector2(r, r) + Vector2(2, 2) * s, Vector2(r, r) * 2.0 - Vector2(4, 4) * s), false)
 
 	func _lock(c: Vector2, s: float) -> void:
 		draw_circle(c, 24.0 * s, Color("1c2a35", 0.95))
