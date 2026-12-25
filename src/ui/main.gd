@@ -32,6 +32,7 @@ var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var scroll_node: Node3D
+var chests := {}        # tile -> chest node, beside the path like the tower pads
 var card_node: Node3D
 var card_node_tower := ""
 var hero: Node3D
@@ -1295,6 +1296,7 @@ func _start_level(index: int, carry_in: Dictionary) -> void:
 		card_node.queue_free()
 		card_node = null
 	_build_pads()
+	_build_chests()
 	_build_enemies()
 	hero.position = tile_pos(0)
 	rig.position = hero.position.lerp(Vector3(0, 0, -0.5), 0.5)
@@ -1312,6 +1314,96 @@ func choose_node(i: int) -> void:
 
 func node_open(i: int) -> bool:
 	return i == 0 or cleared.has(i - 1)
+
+
+## One chest beside each mystery tile, on the outer side like the tower pads, front turned toward the board.
+func _build_chests() -> void:
+	for c in chests.values():
+		c.queue_free()
+	chests.clear()
+	for t in engine.mystery_tiles():
+		var out := outward(t)
+		var c := Models.chest("wood")
+		c.position = tile_pos(t) + out * TILE * 1.25 + Vector3(0, 0.0, 0)
+		c.rotation.y = atan2(out.x, out.z)
+		add_child(c)
+		chests[t] = c
+	_sync_chests()
+
+
+## A chest is shown while it is ready and tucks away while it recharges.
+func _sync_chests() -> void:
+	for t in chests:
+		var ready: bool = int(engine.state.chest_ready_at.get(t, 0)) <= engine.state.rolls_used
+		var c: Node3D = chests[t]
+		if ready and not c.visible:
+			c.visible = true
+			c.scale = Vector3.ONE * 0.1
+			var tw := create_tween()
+			tw.tween_property(c, "scale", Vector3.ONE * 1.0, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		elif not ready:
+			c.visible = false
+
+
+## The hero lands beside a chest: it rattles, the lid swings up, the reward rises out spinning and pops.
+func _play_chest(e: Dictionary) -> void:
+	var c: Node3D = chests.get(e.tile)
+	if c == null:
+		return
+	var base: Vector3 = c.position
+	var lid: Node3D = c.get_meta("lid")
+	var inner: MeshInstance3D = c.get_meta("inner")
+	var tint: Color = Models.CHESTS[e.rarity].glow
+	var rt := create_tween()
+	for i in 4:
+		rt.tween_property(c, "rotation:z", 0.05 if i % 2 == 0 else -0.05, 0.05 / anim_speed)
+	rt.tween_property(c, "rotation:z", 0.0, 0.04 / anim_speed)
+	await rt.finished
+	inner.visible = true
+	var lt := create_tween()
+	lt.tween_property(lid, "rotation:x", deg_to_rad(110.0), 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	vfx.ring(base + Vector3(0, 0.3, 0), tint, 1.8, 0.5, 0.2)
+	vfx.burst(base + Vector3(0, 0.8, 0), "shock", 1.4)
+	vfx.flash(base + Vector3(0, 1.0, 0), tint, 3.0, 0.4)
+	await lt.finished
+	var kind: String = {"coins": "coins", "scroll": "card", "card": "card", "fire": "fire", "gem": "gem"}[e.reward]
+	var rw := Models.reward(kind)
+	rw.position = base + Vector3(0, 0.7, 0)
+	rw.scale = Vector3.ONE * 0.3
+	add_child(rw)
+	var up := create_tween().set_parallel(true)
+	up.tween_property(rw, "position:y", base.y + 2.3, 0.6 / anim_speed).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	up.tween_property(rw, "scale", Vector3.ONE * 1.9, 0.6 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	up.tween_property(rw, "rotation:y", TAU * 2.0, 0.9 / anim_speed)
+	if e.reward == "gem":
+		for i in 8:
+			var co := Models.reward("coins")
+			co.scale = Vector3.ONE * 0.6
+			co.position = base + Vector3(0, 0.7, 0)
+			add_child(co)
+			var ang := float(i) / 8.0 * TAU
+			var ct := create_tween().set_parallel(true)
+			ct.tween_property(co, "position", base + Vector3(cos(ang) * 1.3, 0.2, sin(ang) * 1.3), 0.7 / anim_speed).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			ct.tween_property(co, "rotation:x", TAU * 2.0, 0.7 / anim_speed)
+			ct.chain().tween_callback(co.queue_free).set_delay(0.3 / anim_speed)
+	await _wait(0.75)
+	var label := ""
+	match e.reward:
+		"coins": label = "+%d GOLD" % e.gold
+		"gem": label = "JACKPOT! +%d" % e.gold
+		"scroll": label = "+1 SCROLL"
+		"card": label = "NEW TOWER!" if e.found else "+1 CARD"
+		"fire": label = "FREE ATTACK!"
+	vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
+	vfx.burst(rw.position, "shock", 1.8)
+	vfx.ring(Vector3(base.x, 0.15, base.z), tint, 2.4, 0.5, 0.2)
+	rw.queue_free()
+	lid.rotation.x = 0.0
+	inner.visible = false
+	_say("Mystery chest: %s" % label)
+	refresh()
+	await _wait(0.3)
+	_sync_chests()
 
 
 func refresh() -> void:
@@ -1735,6 +1827,7 @@ func _play(events: Array) -> void:
 		match e.type:
 			"roll":
 				_say("Rolled %d, moving %d." % [e.value, e.move])
+				_sync_chests()
 				await _roll_dice(e.value)
 				if e.weakened:
 					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "WEAKENED: weapons hit softer", Color("c9a6ff"), 34)
@@ -1771,6 +1864,8 @@ func _play(events: Array) -> void:
 				vfx.float_text(mp + Vector3(0, 1.8, 0), "2X NEXT ATTACK!", Color("ffd23f"), 48)
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
+			"chest_opened":
+				await _play_chest(e)
 			"scroll_collected":
 				var sp := tile_pos(e.tile)
 				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)

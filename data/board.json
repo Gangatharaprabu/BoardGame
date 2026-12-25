@@ -34,5 +34,36 @@
   ],
   "attackMultiplier": 2.0,
   "critChance": 0.12,
-  "critMultiplier": 2.0
+  "critMultiplier": 2.0,
+  "mysteryTiles": [
+    2,
+    7,
+    12,
+    17
+  ],
+  "chestCooldown": 5,
+  "chestRewards": [
+    {
+      "kind": "coins",
+      "weight": 45,
+      "gold": 120
+    },
+    {
+      "kind": "scroll",
+      "weight": 15
+    },
+    {
+      "kind": "card",
+      "weight": 20
+    },
+    {
+      "kind": "fire",
+      "weight": 10
+    },
+    {
+      "kind": "gem",
+      "weight": 10,
+      "gold": 400
+    }
+  ]
 }

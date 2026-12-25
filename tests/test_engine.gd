@@ -36,6 +36,7 @@ func _init() -> void:
 	test_vfx_data()
 	test_multiplier()
 	test_crit()
+	test_chests()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -228,8 +229,8 @@ func test_scrolls_and_sundust() -> void:
 	var e2 := GameEngine.new(GameEngine.load_data())
 	e2.new_game("level_01", 3)
 	_no_enemy_attacks(e2)
-	e2.state.scroll_tile = 2
-	var ev2 := e2.roll(2)
+	e2.state.scroll_tile = 3
+	var ev2 := e2.roll(3)
 	check(ev2.filter(func(x): return x.type == "scroll_collected").size() == 1, "landing on the scroll collects it")
 	check(e2.state.scroll_tile == -1, "collected scroll leaves the board")
 	check(e2.state.scrolls == int(e2.data.board.startScrolls) + 1, "scroll count goes up")
@@ -542,3 +543,22 @@ func test_crit() -> void:
 				dmg[chance] = x.damage
 				check(bool(x.crit) == (chance > 0.5), "enemy_hit reports crit=%s at chance %s" % [chance > 0.5, chance])
 	check(dmg[1.0] >= dmg[0.0] * 2 - 1, "a critical hit does double damage")
+
+
+func test_chests() -> void:
+	var e := GameEngine.new(GameEngine.load_data())
+	e.new_game("level_01", 3)
+	var tile: int = e.mystery_tiles()[0]
+	var ev: Array = []
+	e._land(tile, ev)
+	var opened := ev.filter(func(x): return x.type == "chest_opened")
+	check(opened.size() == 1, "landing beside a chest opens it")
+	var ev2: Array = []
+	e._land(tile, ev2)
+	check(ev2.filter(func(x): return x.type == "chest_opened").is_empty(), "a chest stays closed during its cooldown")
+	e.state.rolls_used += 6
+	var ev3: Array = []
+	e._land(tile, ev3)
+	check(ev3.filter(func(x): return x.type == "chest_opened").size() == 1, "a chest reopens after the cooldown")
+	for t in e.mystery_tiles():
+		check(GameEngine.pad_tiles().has(t) == false and e.multiplier_tiles().has(t) == false, "chest tile %d is free of pads and 2X" % t)

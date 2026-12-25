@@ -49,6 +49,11 @@ func multiplier_tiles() -> Array:
 	return (data.board.get("multiplierTiles", []) as Array).map(func(t): return int(t))
 
 
+## Step tiles with a mystery chest beside them (outside the ring, like the tower pads).
+func mystery_tiles() -> Array:
+	return (data.board.get("mysteryTiles", []) as Array).map(func(t): return int(t))
+
+
 ## Only these step tiles (next to the corners) have a weapon pad beside them.
 static func pad_tiles() -> Array:
 	return [1, 4, 6, 9, 11, 14, 16, 19]
@@ -160,6 +165,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"last_weapon_element": "",
 		"weak_now": 0.0,
 		"attack_mult": 1.0,
+		"chest_ready_at": {},
 	}
 	state.hero.life = max_life()
 
@@ -513,7 +519,63 @@ func _maybe_spawn_card(ev: Array) -> void:
 	ev.append({"type": "card_spawned", "tile": state.card_tile, "tower": state.card_tower})
 
 
+func _chest_rarity(kind: String) -> String:
+	return {"coins": "wood", "scroll": "wood", "card": "rare", "fire": "rare", "gem": "gold"}.get(kind, "wood")
+
+
+## Landing beside a closed chest opens it; it closes again after a few rolls. One reward, nothing to choose.
+func _open_chest(tile: int, ev: Array) -> void:
+	if int(state.chest_ready_at.get(tile, 0)) > state.rolls_used:
+		return
+	state.chest_ready_at[tile] = state.rolls_used + int(data.board.get("chestCooldown", 5))
+	var table: Array = data.board.chestRewards
+	var total := 0.0
+	for r in table:
+		total += float(r.weight)
+	var pick := rng.randf() * total
+	var chosen: Dictionary = table[0]
+	for r in table:
+		pick -= float(r.weight)
+		if pick <= 0.0:
+			chosen = r
+			break
+	var kind: String = chosen.kind
+	var unlocked: Array = state.pads.keys().filter(func(t): return state.pads[t].unlocked)
+	if kind == "fire" and unlocked.is_empty():
+		kind = "coins"
+	var info := {"type": "chest_opened", "tile": tile, "reward": kind, "rarity": _chest_rarity(kind)}
+	match kind:
+		"coins", "gem":
+			var amount := int(chosen.get("gold", 100))
+			state.gold += amount
+			info["gold"] = amount
+		"scroll":
+			state.scrolls += 1
+			info["scrolls"] = state.scrolls
+		"card":
+			var pool: Array = data.weapons.weapons.filter(func(w): return int(w.get("tier", 1)) == 1)
+			var id: String = pool[rng.randi() % pool.size()].id
+			var t: Dictionary = state.towers[id]
+			var found := int(t.level) <= 0
+			if found:
+				t.level = 1
+			else:
+				t.cards = int(t.cards) + 1
+			info["tower"] = id
+			info["found"] = found
+		"fire":
+			info["pad"] = unlocked[rng.randi() % unlocked.size()]
+	if kind == "gem":
+		state.scrolls += 1
+		info["scrolls"] = state.scrolls
+	ev.append(info)
+	if kind == "fire":
+		_fire(int(info.pad), ev)
+
+
 func _land(tile: int, ev: Array) -> void:
+	if mystery_tiles().has(tile):
+		_open_chest(tile, ev)
 	if tile == state.card_tile:
 		var id: String = state.card_tower
 		state.card_tile = -1
