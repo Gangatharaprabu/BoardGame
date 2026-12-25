@@ -922,5 +922,24 @@
       "life": 24,
       "gold": 12
     }
+  },
+  "threatInfo": {
+    "swarmers": "Imp swarms nibble your towers. Sweeper towers clear them.",
+    "boulders": "Boulders smash your towers. Tap a broken tower to repair it.",
+    "biters": "Makara gnaw one tower until it breaks. Snipers and Strikers stop them.",
+    "shields": "A shield bearer makes the demon untouchable. Snipers and Breakers crack it.",
+    "frost": "Frozen tiles: land on one and your next step earns no gold.",
+    "plates": "Armour plates block an element until broken. Breakers crack them fast.",
+    "bombers": "Clay-pot bombers blow up a tower after two rolls. Snipers and Sweepers stop them.",
+    "scorch": "Scorched tiles burn you for two more rolls.",
+    "blockers": "A guardian stands on the path and hurts you as you pass. Strikers smash it.",
+    "charge": "A charged strike lands on a tower the roll after the warning.",
+    "flyers": "Hawks dive at your towers. Only Air and Shock towers can hit them.",
+    "healers": "A healer mends the demon every roll. Snipers silence it.",
+    "poison": "Poison clouds wear a tower down until you land beside it.",
+    "rust": "Rust weakens a tower until you land beside it.",
+    "waves": "Mixed waves of minions pour in.",
+    "cycle": "The boss cycles its element every few rolls.",
+    "phases": "Three phases: armour, a cycling element, then an enraged double attack."
   }
 }

@@ -9,7 +9,12 @@ func _init() -> void:
 	await process_frame
 	await process_frame
 	var played := 0
-	for level in 3:
+	var run: Array = []
+	for l in main.data.enemies.levels:
+		run.append(l.id)
+	for level in run.size():
+		if level > 0:
+			main._start_level(run[level], main.last_carry)
 		var guard := 0
 		while main.engine.state.status == "playing" and guard < 60:
 			guard += 1
@@ -39,11 +44,13 @@ func _init() -> void:
 			while main.busy:
 				await process_frame
 			played += 1
-		print("level ", level + 1, " ended: ", main.engine.state.status, " after ", main.engine.state.rolls_used, " rolls")
-		if main.engine.state.status == "won" and level < 2:
-			main.choose_node(level + 1)
-		else:
-			main._on_end_pressed()
+		print("level ", run[level], " ended: ", main.engine.state.status, " after ", main.engine.state.rolls_used, " rolls")
+		main._on_end_pressed()
 		await process_frame
+	# regions open their nodes in order, independently of each other
+	main.cleared.clear()
+	assert(main.node_open("north_1") and not main.node_open("north_2") and main.node_open("south_1") and not main.node_open("south_3"))
+	main.cleared["north_1"] = true
+	assert(main.node_open("north_2") and not main.node_open("north_3") and not main.node_open("east_2"))
 	print("UI smoke test done, rolls played: ", played)
 	quit()

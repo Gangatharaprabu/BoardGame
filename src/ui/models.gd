@@ -20,11 +20,14 @@ const HAZARD_SHADES := {
 	"air": [Color("7ea3b6"), Color("5b8499"), Color("3d6578")],
 }
 const WEAKEN_COLOR := Color("6a3f8f")
+const KIND_COLORS := {"freeze": Color("8fd3f0"), "scorch": Color("e8782a"), "poison": Color("6fae3a"), "rust": Color("a8683a")}
 
 
 static func hazard_color(element: String, kind: String, tier: int) -> Color:
 	if kind == "weaken":
 		return WEAKEN_COLOR
+	if KIND_COLORS.has(kind):
+		return KIND_COLORS[kind]
 	var shades: Array = HAZARD_SHADES.get(element, HAZARD_SHADES.water)
 	return shades[clampi(tier, 0, shades.size() - 1)]
 
@@ -288,6 +291,14 @@ static func toon(path: String) -> Node3D:
 	return node
 
 
+static func _first_mesh(node: Node3D) -> MeshInstance3D:
+	var p := _part(node, "skin")
+	if p != null:
+		return p
+	var all := node.find_children("*", "MeshInstance3D", true, false)
+	return all[0] as MeshInstance3D if not all.is_empty() else null
+
+
 static func _part(node: Node3D, part_name: String) -> MeshInstance3D:
 	return node.find_child(part_name, true, false) as MeshInstance3D
 
@@ -317,14 +328,38 @@ static func hero() -> Dictionary:
 
 # ------------------------------------------------------------------ enemies
 
-static func enemy(element: String) -> Dictionary:
+## Bosses have their own sculpt: id -> [file, scale]
+const BOSS_MODELS := {"e_ice_titan": ["c_ice_titan", 1.35], "e_sand_naga": ["c_naga", 1.3], "e_vetala": ["c_vetala", 1.25], "e_lohasura": ["c_lohasura", 1.45]}
+const MINION_MODELS := {"swarmer": ["c_imp", 0.7], "biter": ["c_makara", 0.7], "blocker": ["c_yaksha", 0.62], "bomber": ["c_bomber", 0.7],
+	"healer": ["c_healer", 0.7], "shielder": ["c_shielder", 0.75], "flyer": ["c_hawk", 0.7]}
+
+
+static func minion(kind: String) -> Dictionary:
 	var root := Node3D.new()
 	var rig := Node3D.new()
 	root.add_child(rig)
-	var col: Color = ELEMENT_COLORS[element]
-	var model := toon("res://assets/models/c_rakshasa_%s.glb" % element)
-	model.scale = Vector3.ONE * 1.17
+	var spec: Array = MINION_MODELS.get(kind, MINION_MODELS.swarmer)
+	var model := toon("res://assets/models/%s.glb" % spec[0])
+	model.scale = Vector3.ONE * float(spec[1])
 	rig.add_child(model)
+	root.add_child(shadow(0.6, 0.3))
+	loop_prop(rig, "position:y", 0.0, 0.1, 0.9)
+	return {"node": root, "body": _first_mesh(model)}
+
+
+static func enemy(element: String, id := "") -> Dictionary:
+	var root := Node3D.new()
+	var rig := Node3D.new()
+	root.add_child(rig)
+	var col: Color = ELEMENT_COLORS.get(element, ELEMENT_COLORS.water)
+	var boss: Array = BOSS_MODELS.get(id, [])
+	var model := toon("res://assets/models/%s.glb" % (boss[0] if not boss.is_empty() else "c_rakshasa_" + (element if element != "air" else "water")))
+	model.scale = Vector3.ONE * (float(boss[1]) if not boss.is_empty() else 1.17)
+	rig.add_child(model)
+	if not boss.is_empty():
+		root.add_child(shadow(1.05, 0.3))
+		loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
+		return {"node": root, "body": _first_mesh(model), "rig": rig}
 	# element accents on top of the sculpted body
 	if element == "shock":
 		var ring := add(rig, torus(1.5, 1.6), mat(col, 1.5), Vector3(0, 1.4, 0), Vector3(70, 0, 0))
@@ -337,7 +372,7 @@ static func enemy(element: String) -> Dictionary:
 	root.add_child(shadow(1.05, 0.3))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
-	return {"node": root, "body": _part(model, "skin")}
+	return {"node": root, "body": _part(model, "skin"), "rig": rig}
 
 
 # ------------------------------------------------------------------ weapons

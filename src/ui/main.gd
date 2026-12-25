@@ -23,14 +23,16 @@ var carry := {}
 var level_carry := {}
 var last_carry := {}
 var cleared := {}
-var level_index := 0
+var level_index := 0   # node number inside its region, 0 to 3
+var level_id := "level_01"
 var busy := false
 var panel := "board"
-var selected_node := 0
 
 var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge_text}
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
+var minion_nodes := {}  # uid -> {node, mesh, kind, tag, tile, pad}
+var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
 const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
 var chests := {}        # tile -> chest node, beside the path like the tower pads
@@ -110,7 +112,7 @@ func _ready() -> void:
 	tfx = TowerFx.new(self, vfx, wfx, JSON.parse_string(FileAccess.open("res://data/vfx.json", FileAccess.READ).get_as_text()))
 	_build_world()
 	_build_ui()
-	_start_level(0, {})
+	_start_level("level_01", {})
 
 
 # ------------------------------------------------------------------ layout helpers
@@ -585,16 +587,26 @@ func _build_enemies() -> void:
 	for en in enemy_nodes:
 		en.node.queue_free()
 	enemy_nodes.clear()
+	for uid in minion_nodes.keys():
+		minion_nodes[uid].node.queue_free()
+	minion_nodes.clear()
+	for t in charge_marks.keys():
+		charge_marks[t].queue_free()
+	charge_marks.clear()
 	var n: int = engine.state.enemies.size()
 	for i in n:
 		var e: Dictionary = engine.state.enemies[i]
-		var m := Models.enemy(e.element)
+		var m := Models.enemy(e.element, str(e.id))
 		var node: Node3D = m.node
 		var x := (float(i) - float(n - 1) / 2.0) * 3.0
 		node.position = Vector3(x, 0, -0.9)
 		node.rotation_degrees = Vector3(0, 40, 0)
 		add_child(node)
-		enemy_nodes.append({"node": node, "mesh": m.body})
+		var tag := _label3d("", 30)
+		tag.position = Vector3(0, 3.9, 0)
+		tag.modulate = Color("ffe9a8")
+		node.add_child(tag)
+		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "tag": tag})
 
 
 # ------------------------------------------------------------------ camera
@@ -1237,8 +1249,22 @@ func _buy_keys(i: int) -> void:
 	refresh()
 
 
-func engine_level_count() -> int:
-	return data.enemies.levels.size()
+func level_info(id: String) -> Dictionary:
+	for l in data.enemies.levels:
+		if l.id == id:
+			return l
+	return {}
+
+
+## The four levels of a region in play order.
+func region_levels(rid: String) -> Array:
+	var out: Array = data.enemies.levels.filter(func(l): return l.region == rid)
+	out.sort_custom(func(a, b): return int(a.index) < int(b.index))
+	return out
+
+
+func region_cleared(rid: String) -> bool:
+	return region_levels(rid).all(func(l): return cleared.has(l.id))
 
 
 func _show_panel(which: String) -> void:
@@ -1270,12 +1296,11 @@ func _show_panel(which: String) -> void:
 
 # ------------------------------------------------------------------ flow
 
-func _start_level(index: int, carry_in: Dictionary) -> void:
-	level_index = index
-	selected_node = index
+func _start_level(lid: String, carry_in: Dictionary) -> void:
+	level_id = lid
+	level_index = int(level_info(lid).index)
 	level_carry = carry_in
 	engine = GameEngine.new(data)
-	var lid: String = engine.level_ids()[index]
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
 	banner.text = ""
@@ -1300,15 +1325,21 @@ func _start_level(index: int, carry_in: Dictionary) -> void:
 	refresh()
 
 
-func choose_node(i: int) -> void:
-	if not node_open(i):
+func choose_node(lid: String) -> void:
+	if not node_open(lid):
 		return
-	_start_level(i, last_carry)
+	_start_level(lid, last_carry)
 	_show_panel("board")
 
 
-func node_open(i: int) -> bool:
-	return i == 0 or cleared.has(i - 1)
+## A node opens when the node before it in the same region is cleared. Regions do not depend on each other.
+func node_open(lid: String) -> bool:
+	var l := level_info(lid)
+	if l.is_empty():
+		return false
+	if int(l.index) == 0:
+		return true
+	return cleared.has(region_levels(l.region)[int(l.index) - 1].id)
 
 
 ## One chest beside each mystery tile, on the outer side like the tower pads, front turned toward the board.
@@ -1413,9 +1444,16 @@ func _play_chest(e: Dictionary) -> void:
 	await _wait(0.3)
 
 
+func _region_name() -> String:
+	for r in world.regions:
+		if r.id == level_info(level_id).region:
+			return r.name
+	return "Node"
+
+
 func refresh() -> void:
 	var s := engine.state
-	node_label.text = "Node %d  %s" % [level_index + 1, data.enemies.levels[level_index].node]
+	node_label.text = "%s  %d  %s" % [_region_name(), level_index + 1, level_info(level_id).node]
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
@@ -1464,6 +1502,7 @@ func refresh() -> void:
 			var maxed: bool = pad.level >= engine.pad_max_level(t)
 			p.badge_text.text = "MAX" if maxed else str(engine.pad_upgrade_cost(t))
 			p.badge_arrow.visible = not maxed
+			_pad_state_look(t, p, pad)
 		else:
 			base.material_override = Models.mat(Color("1f7a4a"), 0.0, 0.9)
 			p.brackets.visible = true
@@ -1479,7 +1518,8 @@ func refresh() -> void:
 	_update_weak_tag()
 
 	for i in enemy_nodes.size():
-		enemy_nodes[i].node.visible = s.enemies[i].life > 0
+		enemy_nodes[i].node.visible = s.enemies[i].life > 0 and not s.enemies[i].get("burrowed", false)
+	_update_boss_tags()
 
 	for t in hazard_nodes.keys():
 		if not s.hazards.has(t):
@@ -1553,6 +1593,56 @@ func _update_unlock_hint() -> void:
 		unlock_hint.position = pads[here].area.position + Vector3(0, 0.25, 0)
 		var afford: bool = engine.state.gold >= engine.pad_unlock_cost(here)
 		(unlock_hint.get_child(0) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
+
+
+## Role tag, health and a broken look for one unlocked tower pad.
+func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
+	if not p.has("role_tag"):
+		var rt := _label3d("", 22)
+		rt.position = Vector3(0, 2.2, 0)
+		p.area.add_child(rt)
+		p["role_tag"] = rt
+		var ht := _label3d("", 30)
+		ht.position = Vector3(0, 1.75, 0)
+		p.area.add_child(ht)
+		p["hp_tag"] = ht
+	var role: String = Threats.role_of(engine, pad.weapon)
+	p.role_tag.text = role.to_upper() + ("  AIR" if Threats.anti_air(engine, pad.weapon) else "")
+	p.role_tag.modulate = Color("e8dcc0")
+	var broken: bool = pad.get("broken", false)
+	var hurt: bool = Threats.pad_needs_repair(engine, t)
+	p.weapon.rotation_degrees.z = 24.0 if broken else 0.0
+	p.hp_tag.visible = hurt
+	if hurt:
+		p.hp_tag.text = "BROKEN" if broken else "HP %d / %d" % [int(pad.hp), int(pad.max_hp)]
+		p.hp_tag.modulate = Color("ff6b6b") if broken else Color("ffd27a")
+		p.badge_text.text = "FIX %d" % Threats.repair_cost(engine, t)
+		p.badge_arrow.visible = false
+
+
+## Armour plates, altitude, burrow, phase and a pending charge, shown over each boss.
+func _update_boss_tags() -> void:
+	for i in enemy_nodes.size():
+		var en: Dictionary = engine.state.enemies[i]
+		var lines: Array = []
+		if en.get("boss", false):
+			if en.get("burrowed", false):
+				lines.append("BURROWED")
+			if en.has("plates") and not (en.plates as Dictionary).is_empty():
+				var bits: Array = []
+				for el in en.plates:
+					if int(en.plates[el]) > 0:
+						bits.append("%s plate %d" % [str(el).capitalize(), int(en.plates[el])])
+				lines.append(", ".join(bits) if not bits.is_empty() else "PLATES BROKEN")
+			if en.has("max_altitude"):
+				lines.append("GROUNDED %d" % int(en.grounded) if int(en.get("grounded", 0)) > 0 else "FLYING  altitude %d / %d" % [int(en.altitude), int(en.max_altitude)])
+			if en.has("phase") and int(en.get("phase", 1)) > 1:
+				lines.append("PHASE %d" % int(en.phase))
+			if en.has("charge") and not (en.charge as Dictionary).is_empty():
+				lines.append("CHARGING!")
+		var tag: Label3D = enemy_nodes[i].tag
+		tag.text = "\n".join(lines)
+		tag.visible = en.life > 0 and not lines.is_empty()
 
 
 ## A purple tag over the hero while a weakening splash is in effect for the next roll.
@@ -1647,7 +1737,7 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		node.add_child(mi)
 	# the sparkle sits above the splat, in a lighter shade of it, so the splat does not hide it
 	node.add_child(vfx.ambient(element, base_col, 0.45))
-	var l := _label3d("WEAKEN" if kind == "weaken" else "DMG", 26)
+	var l := _label3d({"weaken": "WEAKEN", "freeze": "FROZEN", "scorch": "SCORCH", "poison": "POISON", "rust": "RUST"}.get(kind, "DMG"), 26)
 	l.position = Vector3(0, 1.0, 0)
 	node.add_child(l)
 	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
@@ -1753,7 +1843,13 @@ func _release_pad() -> void:
 func press_pad(tile: int) -> void:
 	if not engine.state.pads.has(tile):
 		return
-	var ev: Array = engine.upgrade_pad(tile) if engine.state.pads[tile].unlocked else engine.unlock_pad(tile)
+	var ev: Array
+	if Threats.pad_needs_repair(engine, tile):
+		ev = engine.repair_pad(tile)
+	elif engine.state.pads[tile].unlocked:
+		ev = engine.upgrade_pad(tile)
+	else:
+		ev = engine.unlock_pad(tile)
 	_report_prepare(ev)
 
 
@@ -1776,6 +1872,12 @@ func _report_prepare(ev: Array) -> void:
 				var pos: Vector3 = pads[e.tile].area.position + Vector3(0, 0.3, 0)
 				vfx.ring(pos, vfx.color_of(wd.element), 1.6, 0.5)
 				vfx.burst(pos + Vector3(0, 0.5, 0), wd.element, 1.0)
+			"pad_repaired":
+				_say("Tower repaired for %d gold." % e.cost)
+				var rp: Vector3 = pads[e.tile].area.position
+				vfx.ring(rp + Vector3(0, 0.3, 0), Color("7dd3ff"), 1.8, 0.5)
+				vfx.burst(rp + Vector3(0, 0.6, 0), "water", 1.0)
+				vfx.float_text(rp + Vector3(0, 2.0, 0), "REPAIRED", Color("7dd3ff"), 44)
 			"pad_upgraded":
 				_say("Weapon upgraded to level %d." % e.level)
 				var pp: Vector3 = pads[e.tile].area.position
@@ -1909,9 +2011,80 @@ func _play(events: Array) -> void:
 				await _play_enemy_attack(e)
 			"hazard_expired":
 				_remove_hazard(e.tile)
+			"minion_spawned":
+				_spawn_minion_node(e)
+				await _wait(0.12)
+			"minion_attack":
+				await _play_minion_attack(e)
+			"minion_fuse":
+				_minion_fuse(e)
+			"minion_exploded":
+				await _minion_exploded(e)
+			"minion_hit":
+				_minion_hit(e)
+			"minion_defeated":
+				await _minion_gone(e.uid, "+%d" % int(e.gold), true)
+				gold_label.text = str(engine.state.gold)
+			"minion_left":
+				await _minion_gone(e.uid, "", false)
+			"enemy_healed":
+				_play_healed(e)
+			"pad_damaged":
+				_pad_hurt(e.tile, "-%d" % int(e.amount))
+				refresh()
+			"pad_broken":
+				_pad_broke(e.tile)
+				refresh()
+			"pad_skipped":
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "TOWER BROKEN", Color("ff6b6b"), 40)
+				_say("That tower is broken. Tap it to repair.")
+			"pad_repaired":
+				refresh()
+			"boulder_strike":
+				await _play_boulder(e)
+			"blocker_hit":
+				_hero_hurt_amount(e.amount, e.life, "GUARDIAN HIT")
+				await _wait(0.4)
+			"burn_tick":
+				_hero_hurt_amount(e.amount, e.life, "BURNING")
+				await _wait(0.3)
+			"gold_skipped":
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.4, 0), "FROZEN: no gold", Color("8fd3f0"), 36)
+			"plate_broken":
+				var pb: Vector3 = enemy_nodes[e.enemy].node.position + Vector3(0, 2.2, 0)
+				vfx.float_text(pb, "PLATE BROKEN!", Color("ffd23f"), 52)
+				vfx.burst(pb, str(e.element), 1.6)
+				vfx.camera_shake(cam, 0.3, 0.3)
+				await _wait(0.3)
+			"boss_burrow":
+				await _play_burrow(e)
+			"charge_start":
+				_charge_mark(e.tile)
+				_flash_banner("DANGER! CHARGING", Color("ff6b6b"))
+				await _wait(0.5)
+				banner.text = ""
+			"charge_hit":
+				await _play_charge(e)
+			"boss_fall":
+				await _play_altitude(e.enemy, false)
+			"boss_rise":
+				await _play_altitude(e.enemy, true)
+			"boss_phase":
+				_flash_banner("PHASE %d!" % int(e.phase), Color("ff9d3a"))
+				vfx.hit_flash(enemy_nodes[e.enemy].mesh, 5.0)
+				vfx.camera_shake(cam, 0.5, 0.5)
+				await _wait(0.7)
+				banner.text = ""
+			"boss_cycle":
+				var cn: Node3D = enemy_nodes[e.enemy].node
+				_flash_banner("NOW %s!" % str(e.element).to_upper(), vfx.color_of(str(e.element)))
+				vfx.burst(cn.position + Vector3(0, 1.5, 0), str(e.element), 2.0)
+				await _wait(0.6)
+				banner.text = ""
 			"game_won", "game_lost":
 				pass
 	_sync_chests()
+	_update_boss_tags()
 
 
 # --- enemy throws hazards onto the board
@@ -1993,14 +2166,23 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	add_child(burst)
 	burst.emitting = true
 	vfx._free_later(burst, 1.2)
-	if e.kind == "damage":
+	if e.kind == "damage" or e.kind == "scorch":
 		wfx.hero_hurt(hero, e.element, col)
 	vfx.dark = false
 	vfx.hit_flash(hero_body, 3.0)
-	if e.kind == "damage":
+	if e.kind == "freeze":
+		_say("Frozen! Your next step earns no gold.")
+		vfx.float_text(pos + Vector3(0, 1.0, 0), "FROZEN", Color("8fd3f0"), 56)
+		vfx.float_text(pos + Vector3(0, 1.9, 0), "next step: no gold", Color("d6f1ff"), 30)
+	elif e.kind == "rust" or e.kind == "poison":
+		_say("You cleaned the %s off the tower." % e.kind)
+		vfx.float_text(pos + Vector3(0, 1.0, 0), "CLEANSED", Color("7dff9a"), 52)
+	elif e.kind == "damage" or e.kind == "scorch":
 		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
 		_say("Landed on a %s splash! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
+		if e.kind == "scorch":
+			vfx.float_text(pos + Vector3(0, 1.9, 0), "BURNING for 2 rolls", Color("ffb347"), 30)
 		vfx.camera_shake(cam, 0.25 + 0.1 * tier, 0.3)
 	else:
 		_say("Landed on a weakening splash: your next weapon hit is %d%% weaker." % int(round((1.0 - e.factor) * 100.0)))
@@ -2087,6 +2269,9 @@ func _play_fire(e: Dictionary) -> void:
 	var aim: Array = []
 	for ti in e.targets:
 		aim.append(enemy_nodes[ti].node.position + Vector3(0, 1.0, 0))
+	for uid in e.get("minion_targets", []):
+		if minion_nodes.has(uid):
+			aim.append(minion_nodes[uid].node.position + Vector3(0, 0.8, 0))
 	var spec: Dictionary = tfx.combo_spec(e.prev_element, e.element, level) if e.double else tfx.weapon_spec(e.weapon, level)
 	last_fire["thrown"] = spec.get("kind", "") == "throw"
 	if not spec.is_empty():
@@ -2110,6 +2295,14 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var enemy: Dictionary = engine.state.enemies[e.enemy]
 	var elem: String = last_fire.element
+	if str(e.get("immune", "")) != "":
+		var why := {"burrowed": "UNDERGROUND", "shield": "SHIELDED", "airborne": "TOO HIGH: use Air/Shock", "element": "WRONG ELEMENT"}
+		var ip: Vector3 = en.node.position + Vector3(0, 1.6, 0)
+		vfx.float_text(ip, "IMMUNE", Color("c8d0e0"), 56)
+		vfx.float_text(ip + Vector3(0, 0.9, 0), str(why.get(e.immune, "")), Color("9aa0b5"), 30)
+		vfx.ring(Vector3(ip.x, 0.15, ip.z), Color("c8d0e0"), 1.8, 0.4)
+		await _wait(0.5)
+		return
 	var col := vfx.color_of(elem)
 	var big: bool = last_fire.double
 	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
@@ -2188,6 +2381,244 @@ func _shake(node: Node3D) -> void:
 	await tw.finished
 
 
+# --- minions, tower damage and boss powers
+
+const ARENA_KINDS := ["swarmer", "healer", "shielder"]
+
+
+func _minion_home(kind: String, tile: int, pad: int) -> Vector3:
+	if kind == "blocker" and tile >= 0:
+		return tile_pos(tile)
+	if (kind == "biter" or kind == "bomber") and pad >= 0 and pads.has(pad):
+		return pads[pad].area.position + outward(pad) * 1.2
+	if kind == "flyer":
+		return Vector3(randf_range(-3.2, 3.2), 3.4, randf_range(0.2, 1.4))
+	var idx := 0
+	for uid in minion_nodes:
+		if ARENA_KINDS.has(minion_nodes[uid].kind):
+			idx += 1
+	return Vector3((float(idx % 5) - 2.0) * 1.5, 0, 0.9 + float(idx / 5) * 1.0)
+
+
+func _spawn_minion_node(e: Dictionary) -> void:
+	var m := Models.minion(str(e.kind))
+	var node: Node3D = m.node
+	var home := _minion_home(str(e.kind), int(e.tile), int(e.pad))
+	node.position = home
+	node.rotation.y = atan2(-home.x, -home.z)
+	add_child(node)
+	if e.kind == "flyer":
+		(node.get_child(1) as Node3D).visible = false  # no shadow on the ground under a hovering hawk
+	var tag := _label3d(str(e.life), 30)
+	tag.position = Vector3(0, 2.1, 0)
+	tag.modulate = Color("ffe9a8")
+	node.add_child(tag)
+	minion_nodes[e.uid] = {"node": node, "mesh": m.body, "kind": e.kind, "tag": tag, "tile": e.tile, "pad": e.pad}
+	node.scale = Vector3.ONE * 0.05
+	create_tween().tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	vfx.ring(Vector3(home.x, 0.15, home.z), Color("c9a6ff"), 1.2, 0.4)
+
+
+func _play_minion_attack(e: Dictionary) -> void:
+	if not minion_nodes.has(e.uid) or not pads.has(e.tile):
+		return
+	var mn: Dictionary = minion_nodes[e.uid]
+	var node: Node3D = mn.node
+	var origin := node.position
+	var target: Vector3 = pads[e.tile].area.position
+	var tw := create_tween()
+	if mn.kind == "flyer":
+		tw.tween_property(node, "position", target + Vector3(0, 1.0, 0), 0.25 / anim_speed)
+	else:
+		tw.tween_property(node, "position", origin.lerp(target, 0.7), 0.15 / anim_speed)
+	await tw.finished
+	vfx.burst(target + Vector3(0, 0.8, 0), "fire", 0.7)
+	await _wait(0.1)
+	var back := create_tween()
+	back.tween_property(node, "position", origin, 0.2 / anim_speed)
+	await back.finished
+
+
+func _pad_hurt(tile: int, text: String) -> void:
+	if not pads.has(tile):
+		return
+	var pp: Vector3 = pads[tile].area.position
+	vfx.float_text(pp + Vector3(0, 2.4, 0), text, Color("ff6b6b"), 48)
+	vfx.ring(pp + Vector3(0, 0.2, 0), Color("ff6b6b"), 1.4, 0.4)
+	if pads[tile].weapon != null:
+		vfx.hit_flash(Models._first_mesh(pads[tile].weapon), 3.0)
+	vfx.camera_shake(cam, 0.15, 0.2)
+
+
+func _pad_broke(tile: int) -> void:
+	if not pads.has(tile):
+		return
+	var pp: Vector3 = pads[tile].area.position
+	vfx.burst(pp + Vector3(0, 0.8, 0), "fire", 1.6)
+	vfx.float_text(pp + Vector3(0, 2.9, 0), "TOWER BROKEN!", Color("ff6b6b"), 44)
+	_say("A tower broke! Tap it to repair it.")
+
+
+func _minion_fuse(e: Dictionary) -> void:
+	if not minion_nodes.has(e.uid):
+		return
+	var node: Node3D = minion_nodes[e.uid].node
+	vfx.float_text(node.position + Vector3(0, 2.4, 0), "BOOM IN %d" % int(e.fuse), Color("ffb347"), 44)
+	vfx.hit_flash(minion_nodes[e.uid].mesh, 4.0)
+	vfx.pulse(node, 1.3, 0.3)
+
+
+func _minion_exploded(e: Dictionary) -> void:
+	if minion_nodes.has(e.uid):
+		var node: Node3D = minion_nodes[e.uid].node
+		await _minion_gone(e.uid, "", false)
+		var _n := node
+	if pads.has(e.tile):
+		var pp: Vector3 = pads[e.tile].area.position + Vector3(0, 0.6, 0)
+		vfx.burst(pp, "fire", 2.6)
+		vfx.ring(Vector3(pp.x, 0.2, pp.z), Color("ff9d3a"), 2.6, 0.5)
+		vfx.flash(pp, Color("ffb347"), 4.0, 0.4)
+		vfx.camera_shake(cam, 0.4, 0.35)
+	await _wait(0.3)
+
+
+func _minion_hit(e: Dictionary) -> void:
+	if not minion_nodes.has(e.uid):
+		return
+	var mn: Dictionary = minion_nodes[e.uid]
+	var pos: Vector3 = mn.node.position + Vector3(0, 1.2, 0)
+	vfx.hit_flash(mn.mesh, 3.0)
+	vfx.burst(pos, last_fire.element if last_fire.element != "" else "fire", 0.9)
+	vfx.float_text(pos + Vector3(0, 0.6, 0), "-%d" % int(e.damage), Color("ffd23f") if e.get("crit", false) else Color("ffffff"), 48)
+	mn.tag.text = str(maxi(0, int(e.life)))
+
+
+func _minion_gone(uid: int, text: String, reward: bool) -> void:
+	if not minion_nodes.has(uid):
+		return
+	var mn: Dictionary = minion_nodes[uid]
+	minion_nodes.erase(uid)
+	var node: Node3D = mn.node
+	var pos := node.position + Vector3(0, 1.0, 0)
+	if reward:
+		vfx.burst(pos, "shock", 1.6)
+		if text != "":
+			vfx.float_text(pos + Vector3(0, 1.0, 0), text, Color("ffd23f"), 44)
+	var tw := create_tween()
+	tw.tween_property(node, "scale", Vector3.ONE * 0.05, 0.25 / anim_speed).set_ease(Tween.EASE_IN)
+	await tw.finished
+	node.queue_free()
+
+
+func _play_healed(e: Dictionary) -> void:
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var pos: Vector3 = en.node.position + Vector3(0, 1.6, 0)
+	vfx.float_text(pos, "+%d" % int(e.amount), Color("7dff9a"), 56)
+	vfx.ring(Vector3(pos.x, 0.2, pos.z), Color("7dff9a"), 2.0, 0.5)
+	if minion_nodes.has(e.get("uid", -1)):
+		vfx.hit_flash(minion_nodes[e.uid].mesh, 2.0)
+	_update_bars()
+
+
+func _play_boulder(e: Dictionary) -> void:
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var from: Vector3 = en.node.position + Vector3(0, 2.2, 0)
+	var landing := tile_pos(e.tile) + Vector3(0, 0.2, 0)
+	if pads.has(e.tile):
+		landing = pads[e.tile].area.position + Vector3(0, 0.4, 0)
+	var pending := {"n": 1}
+	vfx.launch(from, landing, "fire", 0.5, 0.7, 4.0, func(): pending.n -= 1, Color("7a6a58"))
+	var guard := 0
+	while pending.n > 0 and guard < 900:
+		guard += 1
+		await get_tree().process_frame
+	vfx.burst(landing, "fire", 1.8)
+	vfx.ring(Vector3(landing.x, 0.2, landing.z), Color("a89478"), 2.2, 0.5)
+	vfx.camera_shake(cam, 0.35, 0.3)
+	_say("A boulder smashes a tower!")
+	await _wait(0.2)
+
+
+func _hero_hurt_amount(amount: int, life: int, label: String) -> void:
+	var pos: Vector3 = hero_chest()
+	vfx.hit_flash(hero_body, 3.0)
+	vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % amount, Color("ff6b6b"), 64)
+	vfx.float_text(pos + Vector3(0, 1.9, 0), label, Color("ffb347"), 30)
+	vfx.camera_shake(cam, 0.25, 0.3)
+	_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, life, engine.max_life(), amount)
+
+
+func _play_burrow(e: Dictionary) -> void:
+	var en: Dictionary = enemy_nodes[e.enemy]
+	var node: Node3D = en.node
+	var base := Vector3(node.position.x, 0, node.position.z)
+	vfx.burst(base + Vector3(0, 0.3, 0), "fire", 1.8)
+	vfx.ring(base + Vector3(0, 0.15, 0), Color("c9a86a"), 2.8, 0.6)
+	if e.burrowed:
+		_flash_banner("IT BURROWS!", Color("c9a86a"))
+		var tw := create_tween()
+		tw.tween_property(node, "position:y", -2.6, 0.4 / anim_speed).set_ease(Tween.EASE_IN)
+		await tw.finished
+		node.visible = false
+	else:
+		node.visible = true
+		var tw2 := create_tween()
+		tw2.tween_property(node, "position:y", 0.0, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		await tw2.finished
+		vfx.camera_shake(cam, 0.4, 0.3)
+	await _wait(0.3)
+	banner.text = ""
+
+
+func _play_altitude(idx: int, up: bool) -> void:
+	var en: Dictionary = enemy_nodes[idx]
+	var node: Node3D = en.node
+	var rig: Node3D = en.rig
+	if up:
+		_flash_banner("IT TAKES FLIGHT!", Color("9fd8e8"))
+	else:
+		_flash_banner("GROUNDED! Hit it with anything!", Color("7dff9a"))
+		vfx.camera_shake(cam, 0.4, 0.3)
+		vfx.ring(Vector3(node.position.x, 0.15, node.position.z), Color("9fd8e8"), 2.8, 0.5)
+	var tw := create_tween()
+	tw.tween_property(node, "position:y", 1.6 if up else 0.0, 0.5 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await tw.finished
+	await _wait(0.4)
+	banner.text = ""
+	rig.position.y = rig.position.y
+
+
+func _charge_mark(tile: int) -> void:
+	if charge_marks.has(tile):
+		return
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.55
+	tm.outer_radius = 0.75
+	ring.mesh = tm
+	ring.material_override = Models.unshaded(Color("ff3b3b"))
+	var pp: Vector3 = pads[tile].area.position if pads.has(tile) else tile_pos(tile)
+	ring.position = Vector3(pp.x, 0.2, pp.z)
+	add_child(ring)
+	var loop := ring.create_tween().set_loops()
+	loop.tween_property(ring, "scale", Vector3(1.4, 1.0, 1.4), 0.4)
+	loop.tween_property(ring, "scale", Vector3(0.8, 1.0, 0.8), 0.4)
+	charge_marks[tile] = ring
+	vfx.float_text(ring.position + Vector3(0, 2.4, 0), "INCOMING!", Color("ff6b6b"), 44)
+
+
+func _play_charge(e: Dictionary) -> void:
+	if charge_marks.has(e.tile):
+		charge_marks[e.tile].queue_free()
+		charge_marks.erase(e.tile)
+	if pads.has(e.tile):
+		var pp: Vector3 = pads[e.tile].area.position + Vector3(0, 0.6, 0)
+		vfx.burst(pp, "fire", 2.4)
+		vfx.ring(Vector3(pp.x, 0.2, pp.z), Color("ff6b6b"), 3.0, 0.5)
+		vfx.camera_shake(cam, 0.5, 0.4)
+	await _wait(0.4)
+
+
 # ------------------------------------------------------------------ end of level
 
 func _check_end() -> void:
@@ -2196,12 +2627,12 @@ func _check_end() -> void:
 		return
 	end_panel.visible = true
 	if s.status == "won":
-		cleared[level_index] = true
+		cleared[level_id] = true
 		last_carry = engine.carry_over()
-		var all_done := cleared.size() >= engine_level_count()
-		if all_done:
-			end_label.text = "ALL NODES CLEARED!\nWon in %d rolls." % s.rolls_used
-			end_button.text = "Play again"
+		var rid: String = level_info(level_id).region
+		if region_cleared(rid):
+			end_label.text = "%s CLEARED!\nWon in %d rolls." % [_region_name().to_upper(), s.rolls_used]
+			end_button.text = "Back to the map"
 		else:
 			end_label.text = "VICTORY!\nWon in %d rolls.\n+%d scrolls  +%d sundust so far" % [s.rolls_used, s.scrolls, s.sundust]
 			end_button.text = "Choose next node"
@@ -2214,12 +2645,6 @@ func _on_end_pressed() -> void:
 	var s := engine.state
 	if s.status == "won":
 		end_panel.visible = false
-		if cleared.size() >= engine_level_count():
-			cleared.clear()
-			last_carry = {}
-			_start_level(0, {})
-		else:
-			selected_node = mini(level_index + 1, engine_level_count() - 1)
-			_show_panel("map")
+		_show_panel("map")
 	else:
-		_start_level(level_index, level_carry)
+		_start_level(level_id, level_carry)

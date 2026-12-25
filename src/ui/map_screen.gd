@@ -5,14 +5,13 @@ extends Control
 ## and the labels stay the same size on screen while the land scales. Past the coast are greyed-out islands for future regions.
 ## Rules live in PlayerProfile; the three real levels are the first three lairs of the starting region.
 
-signal play_level(index: int)
+signal play_level(level_id: String)
 signal open_shop
 signal region_opened(id: String)
 
 const ZOOM_MAX := 1.4
 const TOP_PAD := 84.0  # the top bar covers this much of the map
 const BOTTOM_PAD := 8.0
-const LEVEL_LAIRS := 3  # the first three lairs of the start region are the three levels that exist so far
 
 const SEA := Color("1d4663")
 const LAND := {"meadow": Color("b2c451"), "forest": Color("76ad4c"), "desert": Color("e8c56a"), "rock": Color("bfa77c"), "snow": Color("dfeaf0")}
@@ -233,18 +232,12 @@ func animate_to(target_center: Vector2, target_zoom: float, secs := 0.6) -> void
 
 ## Where the hero is on the map: the lair of the level you are on, or the start town.
 func hero_spot() -> Vector2:
-	var start: Dictionary = region_by_id[world.rules.startRegion]
-	var i := current_level()
-	if i < LEVEL_LAIRS and i < start.lairs.size():
-		return start.lairs[i]
-	return start.town
-
-
-func current_level() -> int:
-	for i in main.engine_level_count():
-		if not main.cleared.has(i):
-			return i
-	return main.engine_level_count()
+	var l: Dictionary = main.level_info(main.level_id)
+	if not l.is_empty() and region_by_id.has(l.region) and profile.is_open(l.region):
+		var r: Dictionary = region_by_id[l.region]
+		if int(l.index) < r.lairs.size():
+			return r.lairs[int(l.index)]
+	return region_by_id[world.rules.startRegion].town
 
 
 func locate_hero() -> void:
@@ -262,7 +255,7 @@ func on_show() -> void:
 # ------------------------------------------------------------------ state
 
 func refresh(force := false) -> void:
-	var key := "%s|%s|%d" % [str(profile.unlocked), str(main.cleared), current_level()]
+	var key := "%s|%s|%s" % [str(profile.unlocked), str(main.cleared), main.level_id]
 	if key == _state_key and not force:
 		return
 	_state_key = key
@@ -281,14 +274,22 @@ func region_state(id: String) -> String:
 	return "locked"
 
 
+func level_at(rid: String, i: int) -> Dictionary:
+	var ls: Array = main.region_levels(rid)
+	return ls[i] if i < ls.size() else {}
+
+
 func lair_state(rid: String, i: int) -> String:
-	if rid == world.rules.startRegion and i < LEVEL_LAIRS and i < main.engine_level_count():
-		if main.cleared.has(i):
-			return "done"
-		if i == current_level():
-			return "cur"
-		return "todo"
-	return "soon"
+	var l := level_at(rid, i)
+	if l.is_empty():
+		return "soon"
+	if main.cleared.has(l.id):
+		return "done"
+	if not main.node_open(l.id):
+		return "soon"
+	if l.id == main.level_id:
+		return "cur"
+	return "todo"
 
 
 func _process(delta: float) -> void:
@@ -598,7 +599,8 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	var box := _sheet_frame()
 	var badge := LairBadge.new()
 	badge.state = st
-	if st == "soon" or i >= main.engine_level_count():
+	var lv: Dictionary = level_at(rid, i)
+	if lv.is_empty():
 		_sheet_header(box, "Lair %d" % (i + 1), "%s · coming soon" % r.name, badge)
 		var l := Label.new()
 		l.text = "This level isn't ready yet. More levels are on the way."
@@ -607,22 +609,29 @@ func show_lair_sheet(rid: String, i: int) -> void:
 		l.add_theme_color_override("font_color", HeroScreen.INK)
 		box.add_child(l)
 		return
-	var lv: Dictionary = data.enemies.levels[i]
-	_sheet_header(box, lv.node, "%s · level %d" % [r.name, i + 1], badge)
+	_sheet_header(box, lv.node, "%s · node %d of 4" % [r.name, i + 1], badge)
 	var names := []
 	for eid in lv.enemies:
 		for e in data.enemies.enemies:
 			if e.id == eid:
 				names.append("%s (%s)" % [e.name, e.element])
+	# what is new at this node: threats the node before it did not have
+	var before: Array = []
+	if i > 0:
+		before = level_at(rid, i - 1).get("threats", [])
+	var fresh: Array = (lv.get("threats", []) as Array).filter(func(t): return not before.has(t))
+	var text := "%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.narrative, ", ".join(names), lv.roundLimit]
+	for t in fresh:
+		text += "\nNEW: " + str(data.enemies.threatInfo.get(t, t))
 	var body := Label.new()
-	body.text = "%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.narrative, ", ".join(names), lv.roundLimit]
+	body.text = text
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 19)
 	body.add_theme_color_override("font_color", HeroScreen.INK)
 	box.add_child(body)
-	var open: bool = main.node_open(i)
+	var open: bool = main.node_open(lv.id)
 	var go := Button.new()
-	go.text = ("Play again" if main.cleared.has(i) else "Play") if open else "Locked: clear the earlier level first"
+	go.text = ("Play again" if main.cleared.has(lv.id) else "Play") if open else "Locked: clear the earlier node first"
 	go.disabled = not open
 	go.custom_minimum_size = Vector2(0, 62)
 	go.add_theme_font_size_override("font_size", 26)
@@ -634,7 +643,7 @@ func show_lair_sheet(rid: String, i: int) -> void:
 		go.add_theme_color_override(c, HeroScreen.INK if open else Color("7c6a4c"))
 	go.pressed.connect(func():
 		close_sheet()
-		play_level.emit(i))
+		play_level.emit(lv.id))
 	box.add_child(go)
 
 
@@ -790,8 +799,9 @@ class MapOverlay extends Control:
 				m.hits.append({"kind": "lair", "id": r.id, "index": i, "pos": lp, "radius": 30.0 * s})
 				if k > 0.5:
 					var nm := "Coming soon"
-					if ls != "soon" and i < m.main.engine_level_count() and r.id == m.world.rules.startRegion:
-						nm = "%s · Lv %d" % [m.data.enemies.levels[i].node, i + 1]
+					var nl: Dictionary = m.level_at(r.id, i)
+					if not nl.is_empty():
+						nm = "%d · %s" % [i + 1, nl.node]
 					_text(f, nm, lp + Vector2(0, 50 * s), 14.0 * s, MapScreen.PALE, MapScreen.DARK)
 			if open:
 				var cp: Vector2 = m.w2s(r.chest)
