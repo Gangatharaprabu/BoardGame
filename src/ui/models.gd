@@ -982,3 +982,87 @@ static func projectile(kind: String) -> Node3D:
 				add(r, box(Vector3(0.06, 0.4, 0.4)), pv(Color("ffb800"), 1.6, 0.3), Vector3(s * 0.3, 0, -0.45))
 			add(r, torus(0.1, 0.16), pv(Color("ffe27a"), 1.6), Vector3(0, 0, -0.45), Vector3(0, 90, 0))
 	return r
+
+
+# ------------------------------------------------------------------ mystery chests and the rewards inside
+
+const CHESTS := {
+	"wood": {"body": Color("8f4a1c"), "band": Color("3a4658"), "trim": Color("e0a830"), "glow": Color("ffd23f")},
+	"rare": {"body": Color("4f6fa0"), "band": Color("c8d6f0"), "trim": Color("7fd0ff"), "glow": Color("7fd0ff")},
+	"gold": {"body": Color("e8b730"), "band": Color("a8780a"), "trim": Color("ff4ad8"), "glow": Color("ff4ad8")},
+}
+
+
+## A treasure chest on a tile. Metadata: "lid" (pivot at the back edge, rotate X to open), "inner" (the glow inside).
+static func chest(kind: String) -> Node3D:
+	var c: Dictionary = CHESTS[kind]
+	var r := Node3D.new()
+	r.add_child(shadow(0.7, 0.3))
+	r.scale = Vector3.ONE * 1.45
+	var body := vivid(c.body, 0.0, 0.8, 0.1 if kind != "wood" else 0.0)
+	var band := vivid(c.band, 0.0, 0.35, 0.5)
+	var trim := vivid(c.trim, 0.3, 0.3, 0.5)
+	add(r, box(Vector3(0.95, 0.46, 0.62), 0.25), body, Vector3(0, 0.23, 0))
+	for x in [-0.34, 0.34]:
+		add(r, box(Vector3(0.1, 0.48, 0.66), 0.2), band, Vector3(x, 0.23, 0))
+	add(r, box(Vector3(1.0, 0.07, 0.66), 0.2), band, Vector3(0, 0.05, 0))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			add(r, box(Vector3(0.1, 0.1, 0.1), 0.3), trim, Vector3(sx * 0.46, 0.44, sz * 0.3))
+	var inner := add(r, box(Vector3(0.82, 0.03, 0.5), 0.1), vivid(c.glow, 2.2, 0.3), Vector3(0, 0.46, 0))
+	inner.visible = false
+	var lid := Node3D.new()
+	lid.position = Vector3(0, 0.46, 0.3)
+	r.add_child(lid)
+	# a lid made of stepped slabs gives a domed, chest-like top (no cylinders: they read as a barrel)
+	add(lid, box(Vector3(0.95, 0.12, 0.62), 0.25), body, Vector3(0, 0.06, -0.3))
+	add(lid, box(Vector3(0.9, 0.1, 0.5), 0.3), body, Vector3(0, 0.16, -0.3))
+	add(lid, box(Vector3(0.84, 0.07, 0.34), 0.4), body, Vector3(0, 0.235, -0.3))
+	for x in [-0.34, 0.34]:
+		add(lid, box(Vector3(0.1, 0.12, 0.66), 0.2), band, Vector3(x, 0.06, -0.3))
+		add(lid, box(Vector3(0.1, 0.1, 0.54), 0.2), band, Vector3(x, 0.16, -0.3))
+		add(lid, box(Vector3(0.1, 0.07, 0.38), 0.3), band, Vector3(x, 0.235, -0.3))
+	add(lid, box(Vector3(0.18, 0.2, 0.08), 0.3), trim, Vector3(0, 0.02, -0.63))
+	add(lid, sphere(0.045), vivid(Color("1a1208")), Vector3(0, 0.0, -0.68))
+	r.set_meta("lid", lid)
+	r.set_meta("inner", inner)
+	return r
+
+
+## The things a chest can hold, as little 3D objects about 0.4 across. They bob and spin when shown.
+static func reward(kind: String) -> Node3D:
+	var r := Node3D.new()
+	var gold := vivid(Color("ffc21a"), 0.5, 0.25, 0.6)
+	match kind:
+		"coins":
+			for i in 5:
+				add(r, cyl(0.17, 0.17, 0.045, 16), gold, Vector3(0.0, i * 0.05, 0.0))
+				add(r, torus(0.14, 0.18), vivid(Color("e09a10"), 0.2, 0.3, 0.6), Vector3(0.0, i * 0.05 + 0.02, 0.0))
+			add(r, cyl(0.15, 0.15, 0.04, 16), gold, Vector3(0.1, 0.12, 0.18), Vector3(75, 0, 0))
+			add(r, cyl(0.12, 0.12, 0.04, 16), gold, Vector3(-0.18, 0.1, -0.1), Vector3(60, 30, 0))
+		"energy":
+			var b := vivid(Color("ffe03a"), 1.6, 0.3)
+			add(r, box(Vector3(0.12, 0.3, 0.08), 0.2), b, Vector3(0.05, 0.22, 0), Vector3(0, 0, 18))
+			add(r, box(Vector3(0.12, 0.3, 0.08), 0.2), b, Vector3(-0.05, 0.02, 0), Vector3(0, 0, 18))
+			add(r, box(Vector3(0.26, 0.09, 0.08), 0.2), b, Vector3(0.0, 0.14, 0))
+			add(r, torus(0.27, 0.31), vivid(Color("5ac8ff"), 1.2), Vector3(0, 0.14, 0), Vector3(90, 0, 0))
+		"shield":
+			add(r, cyl(0.24, 0.24, 0.06, 20), vivid(Color("2f7bff"), 0.2, 0.35, 0.3), Vector3(0, 0.15, 0), Vector3(90, 0, 0))
+			add(r, torus(0.22, 0.27), gold, Vector3(0, 0.15, 0), Vector3(0, 0, 0))
+			add(r, sphere(0.07), gold, Vector3(0, 0.15, -0.04))
+			add(r, box(Vector3(0.06, 0.34, 0.02), 0.2), gold, Vector3(0, 0.15, -0.034))
+		"card":
+			add(r, box(Vector3(0.34, 0.46, 0.02), 0.1), gold, Vector3(0, 0.22, 0))
+			add(r, box(Vector3(0.29, 0.41, 0.025), 0.1), vivid(Color("7a3ae0"), 0.3, 0.4), Vector3(0, 0.22, -0.003))
+			add(r, sphere(0.07), vivid(Color("ff9ae8"), 1.6, 0.2), Vector3(0, 0.25, -0.02))
+			add(r, box(Vector3(0.2, 0.05, 0.02), 0.2), vivid(Color("d9b8ff"), 0.6), Vector3(0, 0.1, -0.02))
+		"fire":
+			r.add_child(projectile("fireball"))
+			r.get_child(0).position = Vector3(0, 0.22, 0)
+			r.get_child(0).rotation_degrees.y = 90.0
+		"gem":
+			var g := vivid(Color("ff4ad8"), 1.6, 0.15, 0.2)
+			add(r, cyl(0.0, 0.2, 0.26, 6), g, Vector3(0, 0.32, 0))
+			add(r, cyl(0.2, 0.0, 0.26, 6), g, Vector3(0, 0.06, 0))
+			add(r, torus(0.22, 0.25), gold, Vector3(0, 0.19, 0))
+	return r
