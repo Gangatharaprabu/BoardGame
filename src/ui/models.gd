@@ -297,7 +297,7 @@ static func hero() -> Dictionary:
 	var rig := Node3D.new()
 	root.add_child(rig)
 	var model := toon("res://assets/models/c_hero.glb")
-	model.scale = Vector3.ONE * 1.3
+	model.scale = Vector3.ONE * 0.78
 	rig.add_child(model)
 	# the shawl-cape sways from its top edge
 	var cape := _part(model, "cape")
@@ -323,17 +323,17 @@ static func enemy(element: String) -> Dictionary:
 	root.add_child(rig)
 	var col: Color = ELEMENT_COLORS[element]
 	var model := toon("res://assets/models/c_rakshasa_%s.glb" % element)
-	model.scale = Vector3.ONE * 0.9
+	model.scale = Vector3.ONE * 1.17
 	rig.add_child(model)
 	# element accents on top of the sculpted body
 	if element == "shock":
-		var ring := add(rig, torus(1.15, 1.25), mat(col, 1.5), Vector3(0, 1.1, 0), Vector3(70, 0, 0))
+		var ring := add(rig, torus(1.5, 1.6), mat(col, 1.5), Vector3(0, 1.4, 0), Vector3(70, 0, 0))
 		spin(ring, 3.0, Vector3(0, 0, 1))
 	elif element == "fire":
 		for i in 3:
-			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 2.45 + (1 - abs(i - 1)) * 0.2, -0.1))
+			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 3.1 + (1 - abs(i - 1)) * 0.2, -0.1))
 	elif element == "water":
-		add(rig, torus(0.9, 1.0), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
+		add(rig, torus(1.2, 1.3), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
 	root.add_child(shadow(1.05, 0.3))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)

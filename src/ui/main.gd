@@ -596,7 +596,7 @@ func _build_enemies() -> void:
 		var e: Dictionary = engine.state.enemies[i]
 		var m := Models.enemy(e.element)
 		var node: Node3D = m.node
-		var x := (float(i) - float(n - 1) / 2.0) * 2.5
+		var x := (float(i) - float(n - 1) / 2.0) * 3.0
 		node.position = Vector3(x, 0, -0.9)
 		node.rotation_degrees = Vector3(0, 40, 0)
 		add_child(node)
