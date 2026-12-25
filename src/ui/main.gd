@@ -32,6 +32,7 @@ var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var scroll_node: Node3D
+const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
 var chests := {}        # tile -> chest node, beside the path like the tower pads
 var card_node: Node3D
 var card_node_tower := ""
@@ -1326,23 +1327,36 @@ func _build_chests() -> void:
 		var c := Models.chest("wood")
 		c.position = tile_pos(t) + out * TILE * 1.25 + Vector3(0, 0.0, 0)
 		c.rotation.y = atan2(out.x, out.z)
+		var tag := _flat_label("", 80, Color("ffffff"))
+		tag.outline_size = 14
+		tag.outline_modulate = Color(0.1, 0.1, 0.15)
+		tag.position = Vector3(0, 1.1, 0)
+		tag.rotation_degrees = Vector3(0, 0, 0)
+		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		tag.visible = false
+		c.add_child(tag)
+		c.set_meta("tag", tag)
 		add_child(c)
 		chests[t] = c
 	_sync_chests()
 
 
-## A chest is shown while it is ready and tucks away while it recharges.
+## Chests stay on the board at one fixed size. While one recharges it is dimmed and shows how many rolls are left.
+## (The engine is already ahead of the animation, so this only runs once a roll has finished playing.)
 func _sync_chests() -> void:
 	for t in chests:
-		var ready: bool = int(engine.state.chest_ready_at.get(t, 0)) <= engine.state.rolls_used
+		var left: int = int(engine.state.chest_ready_at.get(t, 0)) - engine.state.rolls_used
 		var c: Node3D = chests[t]
-		if ready and not c.visible:
-			c.visible = true
-			c.scale = Vector3.ONE * 0.1
-			var tw := create_tween()
-			tw.tween_property(c, "scale", Vector3.ONE * 1.0, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		elif not ready:
-			c.visible = false
+		var tag: Label3D = c.get_meta("tag")
+		var cooling := left > 0
+		tag.visible = cooling
+		tag.text = str(left)
+		for m in c.find_children("*", "MeshInstance3D", true, false):
+			(m as MeshInstance3D).material_overlay = CHEST_DIM if cooling else null
+		if cooling:
+			var lid: Node3D = c.get_meta("lid")
+			lid.rotation.x = 0.0
+			(c.get_meta("inner") as MeshInstance3D).visible = false
 
 
 ## The hero lands beside a chest: it rattles, the lid swings up, the reward rises out spinning and pops.
@@ -1403,7 +1417,6 @@ func _play_chest(e: Dictionary) -> void:
 	_say("Mystery chest: %s" % label)
 	refresh()
 	await _wait(0.3)
-	_sync_chests()
 
 
 func refresh() -> void:
@@ -1827,7 +1840,6 @@ func _play(events: Array) -> void:
 		match e.type:
 			"roll":
 				_say("Rolled %d, moving %d." % [e.value, e.move])
-				_sync_chests()
 				await _roll_dice(e.value)
 				if e.weakened:
 					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "WEAKENED: weapons hit softer", Color("c9a6ff"), 34)
@@ -1905,6 +1917,7 @@ func _play(events: Array) -> void:
 				_remove_hazard(e.tile)
 			"game_won", "game_lost":
 				pass
+	_sync_chests()
 
 
 # --- enemy throws hazards onto the board
