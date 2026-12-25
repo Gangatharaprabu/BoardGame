@@ -980,7 +980,7 @@ func _throw(s: Dictionary, from: Vector3, to: Vector3, el: String, done: Callabl
 	var n := int(s.get("n", 1))
 	var finish := _group(n, done)
 	var side := _side(from, to)
-	var scl := float(d.size) * float(s.get("scale", 1.0)) * 1.9
+	var scl := float(d.size) * float(s.get("scale", 1.0)) * 1.3
 	for i in n:
 		var spread := 0.0 if n == 1 else (float(i) - (n - 1) * 0.5)
 		var aim := to + side * spread * 0.32 + Vector3(0, spread * 0.05, 0)
