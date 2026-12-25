@@ -28,11 +28,13 @@ func _init() -> void:
 		n.rotation_degrees.y = 25
 		vp.add_child(n)
 		var big := ["ice_titan", "sand_wurm", "wind_wraith", "iron_colossus"].has(kind)
+		var mid: bool = kind.begins_with("rakshasa")
+		var hero: bool = kind == "hero"
 		var cam := Camera3D.new()
 		cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-		cam.size = 6.0 if big else 2.7
+		cam.size = 6.0 if big else (4.6 if mid else (2.9 if hero else 2.7))
 		vp.add_child(cam)
-		var focus := Vector3(0, 1.9 if big else 0.75, 0)
+		var focus := Vector3(0, 1.9 if big else (1.2 if mid else (0.95 if hero else 0.75)), 0)
 		cam.look_at_from_position(focus + Vector3(2.6, 2.0, 3.6), focus, Vector3.UP)
 		for i in 8:
 			await process_frame
