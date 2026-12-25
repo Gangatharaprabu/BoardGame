@@ -416,6 +416,14 @@ static func sand_naga() -> Dictionary:
 ## Only the air tower (a great bow, dhanush) has its new weapon so far.
 static func tower(element: String, level := 3, tier := 1) -> Node3D:
 	var root := Node3D.new()
+	var top := tower_body(root, element, level, tier)
+	if element == "air":
+		dhanush(root, top, Models.ELEMENT_COLORS[element])
+	return root
+
+
+## Builds the tower into `root` and returns the Node3D the siege weapon sits on (already scaled for the tier).
+static func tower_body(root: Node3D, element: String, level := 3, tier := 1) -> Node3D:
 	var col: Color = Models.ELEMENT_COLORS[element]
 	level = clampi(level, 1, 5)
 	root.add_child(Models.shadow(0.85, 0.3))
@@ -494,18 +502,19 @@ static func tower(element: String, level := 3, tier := 1) -> Node3D:
 		Models.flicker(tl, 0.5, 1.2)
 		Paint.part(root, Lathe.limb(0.015, 0.015, 0.2, 6), wood, Vector3(0.43, 0.7, -0.28))
 		Paint.part(root, Lathe.cone(0.05, 0.12, 8), Models.unshaded(Color("ff9a2a")), Vector3(0.43, 0.9, -0.28))
-	# a fine lotus finial / dome crown on level 5 sits on the banner side
-	if level >= 5:
-		Paint.part(root, Lathe.dome(24), gold, Vector3(0.0, deck_y + 0.5, 0.0), Vector3.ZERO, Vector3(0.1, 0.1, 0.1)).visible = false
 	# the weapon
 	var top := Node3D.new()
 	top.position = Vector3(0, deck_y + 0.12, 0)
 	top.scale = Vector3.ONE * (1.0 if tier == 1 else 1.2)
 	root.add_child(top)
 	root.set_meta("element", element)
-	if element == "air":
-		_dhanush(root, top, wood, bronze, gold, col)
-	return root
+	return top
+
+
+## The great bow with its own materials.
+static func dhanush(root: Node3D, top: Node3D, col: Color) -> void:
+	var wood := Paint.mat("wood", Color("a8703a"), 1.6, false, 0.8, 0.0, 0.0, 0.8, 0.01)
+	_dhanush(root, top, wood, _metal(Color("d0905a"), 0.4), _metal(Color("ffd070"), 0.3), col)
 
 
 ## The great bow (dhanush) on a carved swivel post: recurved limbs, a bronze grip, a twisted string and a fletched arrow.

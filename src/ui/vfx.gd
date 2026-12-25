@@ -223,6 +223,17 @@ func pulse(node: Node3D, factor := 1.3, seconds := 0.25) -> void:
 
 ## Make a mesh's emissive material flare and settle. Used for "I just got hit".
 func hit_flash(mesh: MeshInstance3D, strength := 4.0) -> void:
+	if mesh == null:
+		return
+	if mesh.has_meta("flash_all"):
+		# a sculpted character: flash every part, not just the main one
+		for part in mesh.get_meta("flash_all"):
+			_flash_one(part as MeshInstance3D, strength)
+		return
+	_flash_one(mesh, strength)
+
+
+func _flash_one(mesh: MeshInstance3D, strength: float) -> void:
 	var m := mesh.material_override as StandardMaterial3D
 	if m == null:
 		return

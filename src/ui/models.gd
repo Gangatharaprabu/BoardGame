@@ -255,52 +255,64 @@ static func flicker(light: Light3D, low: float, high: float) -> void:
 
 # ------------------------------------------------------------------ the hero
 
+## Sculpted chibi models (assets/models/*.glb). Every part is one flat colour, painted into the mesh, and gets
+## a soft matte material here. Returns a node whose children are the parts; the first MeshInstance3D named
+## `main` is used for the hit flash and all parts flash with it.
+static var _glb_cache := {}
+
+
+static func toon(path: String) -> Node3D:
+	if not _glb_cache.has(path):
+		_glb_cache[path] = load(path)
+	var node: Node3D = (_glb_cache[path] as PackedScene).instantiate()
+	var parts: Array = []
+	for c in node.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.albedo_color = Color(0.88, 0.88, 0.88)
+		m.roughness = 0.78
+		m.metallic_specular = 0.25
+		m.rim_enabled = true
+		m.rim = 0.2
+		if mi.name.begins_with("flame"):
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		elif mi.name.begins_with("eyes"):
+			m.roughness = 0.4
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parts.append(mi)
+	for c in parts:
+		(c as MeshInstance3D).set_meta("flash_all", parts)
+	node.set_meta("parts", parts)
+	return node
+
+
+static func _part(node: Node3D, part_name: String) -> MeshInstance3D:
+	return node.find_child(part_name, true, false) as MeshInstance3D
+
+
 static func hero() -> Dictionary:
 	var root := Node3D.new()
 	var rig := Node3D.new()
 	root.add_child(rig)
-	var skin := mat(Color("d9a070"))
-	var cream := mat(Color("f1e0b8"))
-	var red := mat(Color("b23a2e"))
-	var wood := mat(Color("7a4a24"))
-	var hair := mat(Color("4a2c1c"))
-	# legs and sandals
-	for x in [-0.12, 0.12]:
-		add(rig, cyl(0.07, 0.08, 0.5), skin, Vector3(x, 0.3, 0))
-		add(rig, box(Vector3(0.17, 0.06, 0.26)), wood, Vector3(x, 0.05, 0.03))
-	# wrap skirt and sash
-	add(rig, cyl(0.2, 0.34, 0.46, 16), cream, Vector3(0, 0.66, 0))
-	add(rig, cyl(0.235, 0.235, 0.09, 16), red, Vector3(0, 0.86, 0))
-	# torso
-	var torso := add(rig, sphere(0.22), skin, Vector3(0, 1.05, 0))
-	torso.scale = Vector3(1.0, 1.15, 0.8)
-	# arms
-	add(rig, cyl(0.055, 0.055, 0.42), skin, Vector3(-0.28, 1.0, 0), Vector3(0, 0, 14))
-	add(rig, cyl(0.055, 0.055, 0.42), skin, Vector3(0.28, 1.0, 0.05), Vector3(0, 0, -14))
-	for x in [-0.33, 0.33]:
-		add(rig, cyl(0.075, 0.075, 0.07), mat(Color("e3b341"), 0.2), Vector3(x, 1.12, 0))
-	# head, hair, headband
-	var head := add(rig, sphere(0.23), skin, Vector3(0, 1.45, 0))
-	var hairc := add(rig, sphere(0.25), hair, Vector3(0, 1.52, -0.03))
-	hairc.scale = Vector3(1.0, 0.8, 1.0)
-	add(rig, cyl(0.245, 0.245, 0.05, 16), red, Vector3(0, 1.5, 0))
-	for x in [-0.08, 0.08]:
-		add(rig, sphere(0.035), mat(Color("1f1410")), Vector3(x, 1.45, 0.2))
-	# cape
-	var cape := add(rig, box(Vector3(0.55, 0.75, 0.04)), red, Vector3(0, 0.98, -0.25), Vector3(8, 0, 0))
-	cape.name = "cape"
-	# spear held in the right hand
-	var spear := Node3D.new()
-	spear.position = Vector3(0.38, 0.9, 0.08)
-	spear.rotation_degrees = Vector3(0, 0, -6)
-	rig.add_child(spear)
-	add(spear, cyl(0.03, 0.03, 1.9, 8), wood, Vector3(0, 0.25, 0))
-	add(spear, cyl(0.0, 0.09, 0.28, 8), mat(Color("dfe3ea"), 0.1, 0.3), Vector3(0, 1.34, 0))
+	var model := toon("res://assets/models/c_hero.glb")
+	model.scale = Vector3.ONE * 1.3
+	rig.add_child(model)
+	# the shawl-cape sways from its top edge
+	var cape := _part(model, "cape")
+	if cape != null:
+		var pivot := Node3D.new()
+		pivot.name = "cape"
+		pivot.position = Vector3(0, 1.1, -0.4)
+		model.add_child(pivot)
+		cape.reparent(pivot, false)
+		cape.position = -pivot.position
+		loop_prop(pivot, "rotation_degrees:x", 4.0, 14.0, 0.9)
 	loop_prop(rig, "position:y", 0.0, 0.07, 0.6)
-	loop_prop(cape, "rotation_degrees:x", 6.0, 16.0, 0.9)
-	root.add_child(shadow(0.45))
-	root.scale = Vector3.ONE * 0.95
-	return {"node": root, "body": head}
+	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.02, 0.98, 1.02), 0.6)
+	root.add_child(shadow(0.5))
+	return {"node": root, "body": _part(model, "skin")}
 
 
 # ------------------------------------------------------------------ enemies
@@ -310,29 +322,22 @@ static func enemy(element: String) -> Dictionary:
 	var rig := Node3D.new()
 	root.add_child(rig)
 	var col: Color = ELEMENT_COLORS[element]
-	var body_mat := mat(col.darkened(0.42), 0.7, 0.4)
-	var body := add(rig, sphere(0.95), body_mat, Vector3(0, 1.05, 0))
-	body.scale = Vector3(1.0, 1.05, 0.95)
-	var horn_mat := mat(col.lightened(0.55), 0.35, 0.3)
-	for s in [-1.0, 1.0]:
-		add(rig, cyl(0.0, 0.18, 0.7, 8), horn_mat, Vector3(0.55 * s, 1.95, 0.0), Vector3(0, 0, -22 * s))
-		var eye := add(rig, sphere(0.14), unshaded(Color("ffffff")), Vector3(0.34 * s, 1.2, 0.8))
-		eye.scale = Vector3(1.0, 1.35, 0.6)
-		add(rig, sphere(0.06), unshaded(Color("20103a")), Vector3(0.34 * s, 1.2, 0.9))
-		add(rig, cyl(0.1, 0.13, 0.5, 8), body_mat, Vector3(0.95 * s, 0.9, 0.1), Vector3(0, 0, 55 * s))
-	add(rig, box(Vector3(0.5, 0.12, 0.1)), mat(Color("1b0f2e")), Vector3(0, 0.78, 0.88))
+	var model := toon("res://assets/models/c_rakshasa_%s.glb" % element)
+	model.scale = Vector3.ONE * 0.9
+	rig.add_child(model)
+	# element accents on top of the sculpted body
 	if element == "shock":
 		var ring := add(rig, torus(1.15, 1.25), mat(col, 1.5), Vector3(0, 1.1, 0), Vector3(70, 0, 0))
 		spin(ring, 3.0, Vector3(0, 0, 1))
 	elif element == "fire":
 		for i in 3:
-			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 2.05 + (1 - abs(i - 1)) * 0.2, -0.35))
+			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 2.45 + (1 - abs(i - 1)) * 0.2, -0.1))
 	elif element == "water":
 		add(rig, torus(0.9, 1.0), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
 	root.add_child(shadow(1.05, 0.3))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
-	return {"node": root, "body": body}
+	return {"node": root, "body": _part(model, "skin")}
 
 
 # ------------------------------------------------------------------ weapons
@@ -517,12 +522,7 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
 	root.add_child(shadow(0.8, 0.3))
-	var deck := _tower_body(root, level, col)
-	var top := Node3D.new()
-	top.position = Vector3(0, deck, 0)
-	top.scale = Vector3.ONE * (1.0 if tier == 1 else 1.22)
-	root.add_child(top)
-	root.set_meta("element", element)
+	var top: Node3D = Ancient.tower_body(root, element, level, tier)
 	var wood := vivid(Color("8f4a1c"), 0.0, 0.85)
 	var wood_dark := vivid(Color("55290c"), 0.0, 0.9)
 	var iron := vivid(Color("3a4658"), 0.0, 0.4, 0.4)
@@ -604,34 +604,8 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 			mz.position = Vector3(0, 0.1, -0.7)
 			stock.add_child(mz)
 			root.set_meta("muzzle", mz)
-		_:  # air: a great bow on a swivel post
-			root.set_meta("kind", "bow")
-			add(top, cyl(0.07, 0.1, 0.5, 8), wood_dark, Vector3(0, 0.25, 0))
-			add(top, cyl(0.16, 0.16, 0.05, 12), brass, Vector3(0, 0.5, 0))
-			var bow := Node3D.new()
-			bow.position = Vector3(0, 0.95, -0.05)
-			top.add_child(bow)
-			var limbs := Node3D.new()
-			bow.add_child(limbs)
-			for sy in [-1, 1]:
-				var l := add(limbs, box(Vector3(0.07, 0.55, 0.07), 0.2), wood, Vector3(0, sy * 0.25, -0.05 - 0.0), Vector3(sy * -18, 0, 0))
-				add(limbs, sphere(0.05), brass, Vector3(0, sy * 0.52, -0.2))
-			add(bow, box(Vector3(0.1, 0.18, 0.1), 0.2), brass, Vector3(0, 0, 0.02))
-			var string := add(bow, box(Vector3(0.012, 1.05, 0.012), 0.1), vivid(Color("efe4c4")), Vector3(0, 0, -0.2))
-			var bolt := Node3D.new()
-			bow.add_child(bolt)
-			add(bolt, cyl(0.02, 0.02, 0.85, 6), wood, Vector3(0, 0, -0.35), Vector3(90, 0, 0))
-			add(bolt, cyl(0.0, 0.05, 0.14, 6), vivid(Color("dfe8f5"), 0.0, 0.3, 0.5), Vector3(0, 0, -0.84), Vector3(-90, 0, 0))
-			for a in [0, 90, 180, 270]:
-				add(bolt, box(Vector3(0.12, 0.01, 0.2), 0.1), vivid(Color("14c4bb"), 0.4), Vector3(0, 0, 0.02), Vector3(0, 0, a))
-			root.set_meta("limbs", limbs)
-			root.set_meta("string", string)
-			root.set_meta("bolt", bolt)
-			root.set_meta("stock", bow)
-			var mz := Node3D.new()
-			mz.position = Vector3(0, 0.0, -0.8)
-			bow.add_child(mz)
-			root.set_meta("muzzle", mz)
+		_:  # air: the dhanush, a great bow on a carved post
+			Ancient.dhanush(root, top, col)
 	if level >= 5:
 		var halo := add(top, sphere(0.62), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.6, 0))
 		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -264,8 +264,8 @@ if __name__ == "__main__":
             rakshasa("fire", (232, 84, 52)).save(f"{out}/c_rakshasa_fire.glb")
         elif w == "water":
             rakshasa("water", (66, 136, 220)).save(f"{out}/c_rakshasa_water.glb")
-        elif w == "storm":
-            rakshasa("storm", (150, 96, 206)).save(f"{out}/c_rakshasa_storm.glb")
+        elif w == "shock":
+            rakshasa("shock", (240, 170, 30)).save(f"{out}/c_rakshasa_shock.glb")
         elif w == "bomber":
             pot_bomber().save(f"{out}/c_bomber.glb")
         elif w == "naga":
