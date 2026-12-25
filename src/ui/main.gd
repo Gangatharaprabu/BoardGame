@@ -332,15 +332,9 @@ func _emblem_material() -> StandardMaterial3D:
 
 
 func _build_sky() -> void:
-	# open water around the island and a few drifting clouds
+	# open water around the island
 	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("3d7592"), 0.0, 0.5), Vector3(0, -3.2, 0))
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 6:
-		var c := Models.cloud(1.1 + randf() * 0.8)
-		var a := TAU * float(i) / 6.0 + 0.4
-		c.position = Vector3(cos(a), 0, sin(a)) * (9.5 + randf() * 3.0) + Vector3(0, -1.0 + randf() * 3.0, 0)
-		add_child(c)
-		Models.loop_prop(c, "position:x", c.position.x - 0.8, c.position.x + 0.8, 7.0 + randf() * 4.0)
 
 
 ## The central ground: a soft, painterly pink-beige patch with irregular angular edges, a few pale
