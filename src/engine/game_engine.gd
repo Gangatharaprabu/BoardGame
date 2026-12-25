@@ -593,12 +593,14 @@ func _fire(tile: int, ev: Array) -> void:
 
 	for t in targets:
 		var mult := matchup(element, t.element)
-		var dmg := maxi(1, int(round(base * mult * float(combo.damageMultiplier) * (1.0 + gear_hunt(t.element)))))
+		var crit: bool = rng.randf() < float(data.board.get("critChance", 0.0))
+		var crit_mult: float = float(data.board.get("critMultiplier", 2.0)) if crit else 1.0
+		var dmg := maxi(1, int(round(base * mult * crit_mult * float(combo.damageMultiplier) * (1.0 + gear_hunt(t.element)))))
 		t.life = maxi(0, t.life - dmg)
 		if combo.get("stunRolls", 0) > 0:
 			t.stun = int(combo.stunRolls)
 		ev.append({"type": "enemy_hit", "enemy": state.enemies.find(t), "damage": dmg,
-			"life": t.life, "stunned": t.stun > 0,
+			"life": t.life, "stunned": t.stun > 0, "crit": crit,
 			"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else "")})
 		if t.life <= 0:
 			var dust := int(data.board.sundustPerKill)

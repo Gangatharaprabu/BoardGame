@@ -2020,18 +2020,43 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	if big:
 		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
 	vfx.hit_flash(en.mesh, 2.5)
-	vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffffff"), 64 if big else 56)
+	var crit: bool = e.get("crit", false)
+	if crit:
+		# a critical hit: bigger gold number, a CRITICAL tag, extra sparks, ring and shake
+		vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffd23f"), 92)
+		vfx.float_text(pos + Vector3(0, 2.1, 0), "CRITICAL!", Color("ff5a2a"), 56)
+		vfx.burst(pos, elem, 2.2)
+		vfx.ring(Vector3(pos.x, 0.15, pos.z), Color("ffd23f"), 2.2, 0.45, 0.18)
+		vfx.flash(pos, Color("ffd23f"), 2.5, 0.3)
+		vfx.pulse(en.node, 1.25, 0.25)
+	else:
+		vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffffff"), 64 if big else 56)
 	if e.effect == "strong":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "STRONG!", Color("7dff7d"), 40)
 	elif e.effect == "weak":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
-	vfx.camera_shake(cam, 0.35 if big else 0.18, 0.3)
+	vfx.camera_shake(cam, 0.5 if crit else (0.35 if big else 0.18), 0.3)
 	_life_hit(enemy_bar, enemy_ghost, enemy_bar_label, enemy_status, e.life, enemy.max_life, e.damage)
 	_say("Hit for %d!" % e.damage)
 	await _shake(en.node)
 
 
+## The killing blow: a short slow-motion and a quick zoom in. Skipped when tests run the game fast.
+func _finisher() -> void:
+	if anim_speed > 3.0 or not is_inside_tree():
+		return
+	var base := cam.size
+	Engine.time_scale = 0.3
+	var tw: Tween = create_tween().set_ignore_time_scale(true)
+	tw.tween_property(cam, "size", base * 0.86, 0.2)
+	await get_tree().create_timer(0.6, true, false, true).timeout
+	Engine.time_scale = 1.0
+	var tb := create_tween()
+	tb.tween_property(cam, "size", base, 0.3)
+
+
 func _play_defeated(e: Dictionary) -> void:
+	await _finisher()
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var elem: String = engine.state.enemies[e.enemy].element
 	var col := vfx.color_of(elem)

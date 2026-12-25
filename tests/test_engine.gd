@@ -35,6 +35,7 @@ func _init() -> void:
 	test_profile()
 	test_vfx_data()
 	test_multiplier()
+	test_crit()
 	test_determinism_and_save()
 	print("%d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
@@ -523,3 +524,21 @@ func test_multiplier() -> void:
 			boosted = x.damage
 	check(boosted >= base_dmg * 2 - 1, "the next attack does double damage")
 	check(float(e.state.attack_mult) == 1.0, "the multiplier is used up by one attack")
+
+
+func test_crit() -> void:
+	var dmg := {}
+	for chance in [0.0, 1.0]:
+		var d2 := GameEngine.load_data()
+		d2.board.critChance = chance
+		var e := GameEngine.new(d2)
+		e.new_game("level_01", 1)
+		e.state.gold = 9999
+		e.unlock_pad(1)
+		var ev: Array = []
+		e._fire(1, ev)
+		for x in ev:
+			if x.type == "enemy_hit":
+				dmg[chance] = x.damage
+				check(bool(x.crit) == (chance > 0.5), "enemy_hit reports crit=%s at chance %s" % [chance > 0.5, chance])
+	check(dmg[1.0] >= dmg[0.0] * 2 - 1, "a critical hit does double damage")
