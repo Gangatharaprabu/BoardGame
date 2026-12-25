@@ -193,8 +193,8 @@ static func coin(radius := 0.34) -> Node3D:
 static var _shadow_tex: GradientTexture2D
 
 
-## A soft dark blob under an object so it sits on the ground instead of floating. It fades out to nothing at the edge.
-static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
+## A soft round falloff (white in the middle, clear at the edge): shadows and dust puffs use it.
+static func soft_tex() -> GradientTexture2D:
 	if _shadow_tex == null:
 		var g := Gradient.new()
 		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
@@ -206,9 +206,15 @@ static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
 		_shadow_tex.fill_to = Vector2(1.0, 0.5)
 		_shadow_tex.width = 64
 		_shadow_tex.height = 64
+	return _shadow_tex
+
+
+## A soft dark blob under an object so it sits on the ground instead of floating. It fades out to nothing at the edge.
+static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
+	var tex := soft_tex()
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_texture = _shadow_tex
+	m.albedo_texture = tex
 	m.albedo_color = Color(0.05, 0.1, 0.0, minf(1.0, strength * 1.3))
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.disable_receive_shadows = true

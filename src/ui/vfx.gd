@@ -77,6 +77,52 @@ func particles(color: Color, amount: int, life: float, size: float, one_shot: bo
 	return p
 
 
+## A soft puff of dust or smoke: grey-brown clouds that billow outward, rise a little and fade.
+## `loop` makes a steady wisp instead (smoke from a damaged tower).
+func dust(pos: Vector3, size := 1.0, color := Color("cdbd9a"), count := 8, loop := false) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * 0.8 * size
+	p.mesh = q
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_texture = Models.soft_tex()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.disable_receive_shadows = true
+	p.material_override = m
+	p.amount = count
+	p.lifetime = (1.6 if loop else 0.95) / (1.0 if loop else spd())
+	p.one_shot = not loop
+	p.explosiveness = 0.0 if loop else 0.85
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(color.r, color.g, color.b, 0.0), Color(color.r, color.g, color.b, 0.7), Color(color.r, color.g, color.b, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.2, 1.0])
+	p.color_ramp = g
+	var c := Curve.new()
+	c.add_point(Vector2(0, 0.35))
+	c.add_point(Vector2(1, 1.7))
+	p.scale_amount_curve = c
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.2
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35 * size
+	p.direction = Vector3.UP
+	p.spread = 85.0
+	p.initial_velocity_min = 0.5 * size
+	p.initial_velocity_max = 1.5 * size
+	p.gravity = Vector3(0, 0.5, 0)
+	p.damping_min = 1.2
+	p.damping_max = 2.0
+	p.position = pos
+	host.add_child(p)
+	p.emitting = true
+	if not loop:
+		_free_later(p, p.lifetime * spd() + 0.2)
+	return p
+
+
 ## A one-off burst of sparks. The look depends on the element.
 func burst(pos: Vector3, element: String, scale := 1.0) -> void:
 	var c := color_of(element)

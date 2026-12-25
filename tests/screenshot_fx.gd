@@ -1,55 +1,63 @@
 extends SceneTree
-## Plays each weapon's attack and saves a strip of frames per weapon.
-##   xvfb-run -a godot --path . --rendering-method gl_compatibility -s tests/screenshot_fx.gd -- /out/dir [weapon_id ...] [hazard:fire ...]
+## Frames from the middle of the new effects: tower activation, the demon's throw, a summon, a hit reaction.
+##   xvfb-run -a godot --path . --rendering-method gl_compatibility -s tests/screenshot_fx.gd -- /out/dir level_id
+var out := ""
+
+
+func shot(name: String) -> void:
+	root.get_viewport().get_texture().get_image().save_png("%s/fx_%s.png" % [out, name])
+
+
+func wait(sec: float) -> void:
+	await create_timer(sec).timeout
+
 
 func _init() -> void:
-	var args := OS.get_cmdline_user_args()
-	var out := args[0] if args.size() > 0 else "/tmp"
-	var items: Array = []
-	for i in range(1, args.size()):
-		items.append(args[i])
-	if items.is_empty():
-		items = ["w_water", "w_water2", "w_shock", "w_shock2", "w_air", "w_air2", "w_fire", "w_fire2"]
-	for item in items:
-		var main: Node3D = load("res://src/ui/main.tscn").instantiate()
-		root.add_child(main)
-		for i in 4:
-			await process_frame
-		main.engine.state.gold = 1000
-		var eng = main.engine
-		for e in eng.state.enemies:
-			e.life = 9999
-			e.max_life = 9999
-		if item.begins_with("hazard:"):
-			var parts: PackedStringArray = item.substr(7).split(":")  # element[:tier|weaken]
-			var wk: bool = parts.size() > 1 and parts[1] == "weaken"
-			eng.state.hazards[3] = {"kind": "weaken" if wk else "damage", "element": parts[0], "damage": 20, "weaken": 0.5,
-				"tier": int(parts[1]) if parts.size() > 1 and not wk else 0, "remaining": 3}
-			for h in [1, 2]:
-				eng.state.hazards[h + 6] = {"kind": "damage", "element": parts[0], "damage": 20, "tier": h, "remaining": 3}
-			eng.state.hazards[9] = {"kind": "weaken", "element": parts[0], "damage": 0, "weaken": 0.5, "tier": 0, "remaining": 3}
-			eng.state.hero.pos = 0
-			main.refresh()
-		else:
-			eng.state.pads[4].weapon = item
-			eng.state.pads[4].unlocked = true
-			eng.state.pads[4].level = 1
-			eng.state.hero.pos = 0
-			main.refresh()
-		Engine.time_scale = 0.12  # slow motion: the software renderer is slow, this gives one frame per ~0.05s of game time
-		main.do_roll(3 if item.begins_with("hazard:") else 4)
-		var shots: Array = []
-		var t := 0.0
-		while main.busy and t < 400.0:
-			await process_frame
-			t += 1.0
-			shots.append(root.get_viewport().get_texture().get_image())
-		var n := 0
-		for im in shots:
-			im.save_png("%s/%s_%03d.png" % [out, item.replace(":", "_"), n])
-			n += 1
-		print(item, " frames ", n, " enemy life ", eng.state.enemies[0].life, " pos ", eng.state.hero.pos, " last_fire ", main.last_fire)
-		Engine.time_scale = 1.0
-		main.queue_free()
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	var main: Node3D = load("res://src/ui/main.tscn").instantiate()
+	main.anim_speed = 1.0
+	root.add_child(main)
+	for i in 6:
 		await process_frame
+	main._start_level(a[1], {})
+	for i in 4:
+		await process_frame
+	var s: Dictionary = main.engine.state
+	s.gold = 99999
+	for pair in [[1, 3], [4, 1], [6, 5], [9, 2]]:
+		main.engine.unlock_pad(pair[0], true)
+		s.pads[pair[0]].level = pair[1]
+	main.refresh()
+	for i in 20:
+		await process_frame
+	# 1. the hero stands on tile 4 and the tower there activates
+	s.hero.pos = 4
+	main.hero.position = main.tile_pos(4)
+	main._play_fire({"tile": 4, "element": "fire", "double": false, "weapon": s.pads[4].weapon, "prev_element": "", "multiplier": 1.0, "damage": 5, "targets": []})
+	await wait(0.35)
+	shot("1_tower")
+	await wait(2.5)
+	# 2. the demon winds up and throws
+	main._play_enemy_attack({"enemy": 0, "hazards": [{"tile": 7, "element": "fire", "kind": "damage", "tier": 0}, {"tile": 8, "element": "fire", "kind": "scorch", "tier": 0}]})
+	await wait(0.35)
+	shot("2_windup")
+	await wait(0.45)
+	shot("3_throw")
+	await wait(2.5)
+	# 3. a summon
+	for u in 3:
+		main._spawn_minion_node({"kind": "swarmer", "tile": -1, "pad": -1, "uid": 900 + u, "life": 3})
+		await wait(0.5)
+	shot("4_summon")
+	await wait(1.5)
+	main._spawn_minion_node({"kind": "swarmer", "tile": -1, "pad": -1, "uid": 910, "life": 3})
+	await wait(1.6)
+	shot("5_cluster")
+	# 4. a damaged and a broken tower
+	Threats.damage_pad(main.engine, 4, 1, "test", [])
+	Threats.damage_pad(main.engine, 6, 9, "test", [])
+	main.refresh()
+	await wait(2.0)
+	shot("6_damaged")
 	quit()

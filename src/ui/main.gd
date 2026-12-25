@@ -32,6 +32,7 @@ var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var minion_nodes := {}  # uid -> {node, mesh, kind, tag, tile, pad}
+var _summoned := false  # the demon already did its summoning pose this roll
 var _callouts := {}     # minion kinds already announced during this roll
 var hero_fire: CPUParticles3D
 var hero_ice: Node3D
@@ -1779,7 +1780,25 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 		p["hp_tag"] = ht
 	var broken: bool = pad.get("broken", false)
 	var hurt: bool = Threats.pad_needs_repair(engine, t)
-	p.weapon.rotation_degrees.z = 24.0 if broken else 0.0
+	# a damaged tower leans more the more it is hurt; a broken one slumps and smokes
+	var miss := 1.0 - float(pad.hp) / maxf(1.0, float(pad.max_hp))
+	var tilt := 24.0 if broken else (5.0 + 13.0 * miss if hurt else 0.0)
+	if int(p.get("tilt_node", 0)) != p.weapon.get_instance_id():
+		p["tilt_node"] = p.weapon.get_instance_id()
+		p["tilt"] = 0.0
+	if absf(float(p.tilt) - tilt) > 0.1:
+		p["tilt"] = tilt
+		var lean := create_tween().set_parallel(true)
+		lean.tween_property(p.weapon, "rotation_degrees:z", tilt, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK)
+		lean.tween_property(p.weapon, "rotation_degrees:x", tilt * 0.35, 0.35 / anim_speed)
+	var smoke_key := 2 if broken else (1 if hurt else 0)
+	if int(p.get("smoke_key", 0)) != smoke_key:
+		p["smoke_key"] = smoke_key
+		if p.has("smoke") and is_instance_valid(p.smoke):
+			p.smoke.queue_free()
+			p.erase("smoke")
+		if smoke_key > 0:
+			p["smoke"] = vfx.dust(p.area.position + Vector3(0, 1.1, 0), 0.5 if smoke_key == 1 else 0.9, Color("6a6560"), 4 if smoke_key == 1 else 8, true)
 	p.hp_tag.visible = hurt
 	var frac: float = float(pad.hp) / maxf(1.0, float(pad.max_hp))
 	_pips(p.hp_tag, int(pad.hp), int(pad.max_hp), Color("ff6b6b") if frac <= 0.34 else (Color("ffd27a") if frac < 1.0 else Color("7dff9a")), Color("3a3a3a"), 0.08, 0.22)
@@ -2215,6 +2234,7 @@ func _roll_dice(value: int) -> void:
 
 func _play(events: Array) -> void:
 	_callouts.clear()
+	_summoned = false
 	for e in events:
 		match e.type:
 			"roll":
@@ -2234,6 +2254,7 @@ func _play(events: Array) -> void:
 				tw.tween_property(hero, "position", target + Vector3(0, 0.55, 0), 0.08 / anim_speed)
 				tw.tween_property(hero, "position", target, 0.08 / anim_speed)
 				await tw.finished
+				vfx.dust(target + Vector3(0, 0.1, 0), 0.32, Color("d8cba8"), 3)
 			"start_passed":
 				var before := profile.level
 				profile.add_xp(int(world.rules.xpPerStart))
@@ -2298,7 +2319,7 @@ func _play(events: Array) -> void:
 				_remove_hazard(e.tile)
 			"minion_spawned":
 				_spawn_minion_node(e)
-				await _wait(0.25)
+				await _wait(0.55 if not _summoned else 0.3)
 			"minion_attack":
 				await _play_minion_attack(e)
 			"minion_fuse":
@@ -2348,6 +2369,7 @@ func _play(events: Array) -> void:
 			"boss_burrow":
 				await _play_burrow(e)
 			"charge_start":
+				await _enemy_stomp(e.enemy)
 				_charge_mark(e.tile)
 				_flash_banner("DANGER! CHARGING", Color("ff6b6b"))
 				await _wait(0.5)
@@ -2378,34 +2400,52 @@ func _play(events: Array) -> void:
 
 # --- enemy throws hazards onto the board
 
+## Where the demon's raised hand is, in world space.
+func _hand_local(idx: int) -> Vector3:
+	return Vector3(0.95, 2.0, 0.5) * float(engine.state.enemies[idx].get("scale", 1.0))
+
+
+func _lean(node: Node3D, x: float, secs: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(node, "rotation:x", x, secs / anim_speed).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+
+
 func _play_enemy_attack(e: Dictionary) -> void:
 	if e.hazards.is_empty():
 		return
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var enemy: Dictionary = engine.state.enemies[e.enemy]
-	var col := Models.hazard_color(enemy.element, "damage", 1)
+	var node: Node3D = en.node
 	_say("%s attacks the board!" % enemy.name)
-
-	# wind-up: the enemy swells, glows and gathers energy
-	var base: Vector3 = en.node.position
-	vfx.pulse(en.node, 1.4, 0.4)
-	vfx.hit_flash(en.mesh, 5.0)
-	vfx.dark = true
-	vfx.ring(base + Vector3(0, 0.1, 0), col, 2.4, 0.5, 0.2)
-	vfx.dark = false
-	vfx.burst(base + Vector3(0, 1.2, 0), enemy.element, 0.9)
-	await _wait(0.4)
-
-	# throw one glowing ball per hazard, in a high arc
-	var from := base + Vector3(0, 1.7, 0)
+	var base: Vector3 = node.position
+	vfx.dust(base + Vector3(0, 0.1, 0), 1.1, Color("cdbd9a"), 6)
+	# the demon winds up, an orb swelling in its raised hand, then throws it overhand. One orb per hazard.
 	var pending := {"n": e.hazards.size()}
 	for h in e.hazards:
-		var landing := tile_pos(h.tile) + Vector3(0, 0.2, 0)
 		var shade := Models.hazard_color(h.element, h.kind, int(h.get("tier", 0)))
+		var orb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.3
+		sm.height = 0.6
+		orb.mesh = sm
+		orb.material_override = vfx.glow(shade.lightened(0.25), 0.95)
+		orb.position = _hand_local(e.enemy) * Vector3(1, 0.7, 1)
+		orb.scale = Vector3.ONE * 0.15
+		node.add_child(orb)
+		var up := create_tween().set_parallel(true)
+		up.tween_property(orb, "scale", Vector3.ONE, 0.22 / anim_speed)
+		up.tween_property(orb, "position", _hand_local(e.enemy), 0.22 / anim_speed)
+		vfx.hit_flash(en.mesh, 2.5)
+		await _lean(node, -0.3, 0.22)
+		await _lean(node, 0.38, 0.09)   # the throw
+		var from := orb.global_position
+		orb.queue_free()
+		var landing := tile_pos(h.tile) + Vector3(0, 0.2, 0)
 		vfx.launch(from, landing, enemy.element, 0.34, 0.6, 3.4, func():
 			_hazard_impact(h)
 			pending.n -= 1, shade)
-		await _wait(0.15)
+		await _lean(node, 0.0, 0.12)
 	var guard := 0
 	while pending.n > 0 and guard < 900:
 		guard += 1
@@ -2418,6 +2458,7 @@ func _hazard_impact(h: Dictionary) -> void:
 	vfx.dark = true
 	vfx.ring(pos + Vector3(0, 0.1, 0), col, 1.5, 0.5, 0.22)
 	vfx.ring(pos + Vector3(0, 0.1, 0), col.lightened(0.3), 0.9, 0.4, 0.3)
+	vfx.dust(pos, 0.7, Color("cdbd9a"), 4)
 	var p := vfx.particles(col.lightened(0.2), 22, 0.7, 0.12, true)  # a splash of droplets
 	p.direction = Vector3.UP
 	p.spread = 70.0
@@ -2531,13 +2572,16 @@ func _play_fire(e: Dictionary) -> void:
 
 	if float(e.get("multiplier", 1.0)) > 1.0:
 		_flash_banner("%dX DAMAGE!" % int(e.multiplier), Color("ffd23f"))
-	# 1. landing: a ring and a column of light on the tile
-	vfx.ring(tpos + Vector3(0, 0.05, 0), col, 1.5, 0.45)
-	vfx.beam(tpos, col, 4.0, 0.7)
-	vfx.burst(tpos + Vector3(0, 0.3, 0), e.element, 1.0)
-	vfx.flash(tpos + Vector3(0, 1.0, 0), col, 3.5, 0.4)
-	vfx.pulse(hero, 1.2, 0.25)
-	await _wait(0.25)
+	# 1. the tower wakes up: a rune ring on its base, a column of light up its body, a swell and a glow. Nothing on the hero.
+	var base_p := pad_node.position
+	vfx.ring(Vector3(base_p.x, 0.12, base_p.z), col, 1.9, 0.55, 0.16)
+	vfx.ring(Vector3(base_p.x, 0.12, base_p.z), col.lightened(0.3), 1.1, 0.4, 0.22)
+	vfx.beam(base_p, col, 4.5, 0.8)
+	vfx.dust(base_p + Vector3(0, 0.15, 0), 0.8, Color("d8cba8"), 6)
+	vfx.flash(base_p + Vector3(0, 1.6, 0), col, 3.5, 0.45)
+	if pads[tile].weapon != null:
+		vfx.pulse(pads[tile].weapon, 1.14, 0.35)
+	await _wait(0.3)
 
 	# 2. the weapon pad charges up
 	wfx.weapon_anim(pads[tile].weapon, e.weapon)
@@ -2635,7 +2679,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	vfx.camera_shake(cam, 0.5 if crit else (0.35 if big else 0.18), 0.3)
 	_life_hit(enemy_bar, enemy_ghost, enemy_bar_label, enemy_status, e.life, enemy.max_life, e.damage)
 	_say("Hit for %d!" % e.damage)
-	await _shake(en.node)
+	await _hit_react(en, elem, big or crit)
 
 
 ## The killing blow: a short slow-motion and a quick zoom in. Skipped when tests run the game fast.
@@ -2659,6 +2703,7 @@ func _play_defeated(e: Dictionary) -> void:
 	var col := vfx.color_of(elem)
 	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
 	vfx.burst(pos, elem, 3.0)
+	vfx.dust(en.node.position + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 18)
 	vfx.ring(en.node.position + Vector3(0, 0.2, 0), col, 4.0, 0.7, 0.2)
 	vfx.beam(en.node.position, col, 6.0, 0.9)
 	vfx.flash(pos, col, 6.0, 0.5)
@@ -2671,6 +2716,42 @@ func _play_defeated(e: Dictionary) -> void:
 	en.node.scale = Vector3.ONE
 	await _wait(0.4)
 	banner.text = ""
+
+
+## The demon reacts differently to each element: fire rocks it back, water squashes it like jelly,
+## shock makes it judder and flicker, air spins it round.
+func _hit_react(en: Dictionary, elem: String, heavy: bool) -> void:
+	var node: Node3D = en.node
+	var k := 1.5 if heavy else 1.0
+	var sp := anim_speed
+	var pos0 := node.position
+	var tw := create_tween()
+	match elem:
+		"fire":
+			vfx.dust(pos0 + Vector3(0, 1.0, 0), 0.8 * k, Color("5a4a40"), 5)  # scorched smoke
+			tw.tween_property(node, "rotation:x", -0.32 * k, 0.09 / sp).set_trans(Tween.TRANS_BACK)
+			tw.tween_property(node, "position:z", pos0.z - 0.25 * k, 0.09 / sp)
+			tw.tween_property(node, "rotation:x", 0.0, 0.25 / sp)
+			tw.parallel().tween_property(node, "position:z", pos0.z, 0.25 / sp)
+		"water":
+			tw.tween_property(node, "scale", Vector3(1.0 + 0.25 * k, 1.0 - 0.28 * k, 1.0 + 0.25 * k), 0.07 / sp)
+			tw.tween_property(node, "scale", Vector3(1.0 - 0.12 * k, 1.0 + 0.18 * k, 1.0 - 0.12 * k), 0.1 / sp)
+			tw.tween_property(node, "scale", Vector3(1.0 + 0.06, 1.0 - 0.06, 1.0 + 0.06), 0.08 / sp)
+			tw.tween_property(node, "scale", Vector3.ONE, 0.1 / sp)
+		"shock":
+			for i in 6:
+				var x := (0.16 if i % 2 == 0 else -0.16) * k
+				tw.tween_property(node, "position:x", pos0.x + x, 0.03 / sp)
+				if i % 2 == 0:
+					tw.parallel().tween_callback(func(): vfx.hit_flash(en.mesh, 5.0))
+			tw.tween_property(node, "position:x", pos0.x, 0.03 / sp)
+		_:  # air
+			vfx.dust(pos0 + Vector3(0, 0.15, 0), 1.3 * k, Color("e8e4d8"), 8)
+			tw.tween_property(node, "position:z", pos0.z - 0.4 * k, 0.1 / sp)
+			tw.parallel().tween_property(node, "rotation:y", node.rotation.y + 0.7 * k, 0.1 / sp)
+			tw.tween_property(node, "position:z", pos0.z, 0.2 / sp)
+			tw.parallel().tween_property(node, "rotation:y", node.rotation.y, 0.2 / sp)
+	await tw.finished
 
 
 func _shake(node: Node3D) -> void:
@@ -2698,93 +2779,170 @@ func _minion_home(kind: String, tile: int, pad: int) -> Vector3:
 	if (kind == "biter" or kind == "bomber") and pad >= 0 and pads.has(pad):
 		return pads[pad].area.position + outward(pad) * 1.2
 	if kind == "flyer":
-		return Vector3(randf_range(-3.2, 3.2), 3.4, randf_range(0.2, 1.4))
+		return Vector3(randf_range(-2.0, 2.0), 3.4, randf_range(0.2, 1.4))
+	# imps, healers and shield bearers gather in a loose huddle in front of the demon
 	var idx := 0
 	for uid in minion_nodes:
 		if ARENA_KINDS.has(minion_nodes[uid].kind):
 			idx += 1
-	return Vector3((float(idx % 5) - 2.0) * 1.5, 0, 0.9 + float(idx / 5) * 1.0)
+	var ang := float(idx) * 2.4
+	var r := 0.35 + 0.3 * sqrt(float(idx))
+	return Vector3(-1.9 + cos(ang) * r, 0, 0.5 + sin(ang) * r * 0.8)
 
 
-## Hop (or glide) a minion to a spot, facing the way it goes.
+## Hop (or glide) a minion to a spot, facing the way it goes, with a small puff of dust where it lands.
 func _minion_travel(node: Node3D, to: Vector3, secs: float, hop := 0.35) -> void:
 	var from := node.position
 	var dir := to - from
 	if dir.length() < 0.05:
 		return
 	node.rotation.y = atan2(dir.x, dir.z)
-	var hops := maxf(2.0, dir.length() * 1.2)
-	var tw := create_tween()
+	var hops := maxf(1.0, dir.length() * 1.2)
+	if node.has_meta("travel"):
+		(node.get_meta("travel") as Tween).kill()
+	var tw := node.create_tween()   # bound to the minion, so it stops if the minion is removed
+	node.set_meta("travel", tw)
 	tw.tween_method(func(k: float):
-		if is_instance_valid(node):
-			node.position = from.lerp(to, k) + Vector3(0, absf(sin(k * PI * hops)) * hop, 0), 0.0, 1.0, secs / anim_speed)
+		node.position = from.lerp(to, k) + Vector3(0, absf(sin(k * PI * hops)) * hop, 0), 0.0, 1.0, secs / anim_speed)
 	await tw.finished
-
-
-## A small looping motion that shows each kind is alive and what it is about.
-func _minion_idle(mn: Dictionary) -> void:
-	var node: Node3D = mn.node
-	if mn.has("idle") and mn.idle != null:
-		mn.idle.kill()
-	var home: Vector3 = mn.home
-	var tw := node.create_tween().set_loops()
-	match str(mn.kind):
-		"swarmer":
-			tw.tween_property(node, "position", home + Vector3(0.35, 0, 0.1), 0.5 / anim_speed)
-			tw.tween_property(node, "position", home + Vector3(-0.35, 0, -0.1), 0.5 / anim_speed)
-		"flyer":
-			tw.tween_property(node, "position", home + Vector3(0.9, 0.25, 0), 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(node, "position", home + Vector3(-0.9, -0.15, 0), 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
-		"biter":
-			tw.tween_property(node, "scale", Vector3(1.0, 0.85, 1.1), 0.3 / anim_speed)
-			tw.tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed)
-		"healer", "shielder":
-			tw.tween_property(node, "rotation:y", node.rotation.y + 0.3, 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
-			tw.tween_property(node, "rotation:y", node.rotation.y - 0.3, 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
-		_:
-			tw.tween_property(node, "scale", Vector3.ONE * 1.06, 0.5 / anim_speed)
-			tw.tween_property(node, "scale", Vector3.ONE, 0.5 / anim_speed)
-	mn["idle"] = tw
+	if is_instance_valid(node) and to.y < 1.0 and dir.length() > 0.5:
+		vfx.dust(to + Vector3(0, 0.05, 0), 0.3, Color("d8cba8"), 3)
 
 
 func _minion_busy(mn: Dictionary) -> void:
+	mn["gen"] = int(mn.get("gen", 0)) + 1
+	if mn.node.has_meta("travel"):
+		(mn.node.get_meta("travel") as Tween).kill()
 	if mn.has("idle") and mn.idle != null:
 		mn.idle.kill()
 		mn.idle = null
 	mn.node.scale = Vector3.ONE
 
 
+## Idle life: each minion mills about near its post in its own rhythm, so a group reads as a huddle, not a line.
+func _minion_idle(mn: Dictionary) -> void:
+	_minion_busy(mn)
+	if str(mn.kind) == "blocker":
+		var br := (mn.node as Node3D).create_tween().set_loops()
+		br.tween_property(mn.node, "scale", Vector3.ONE * 1.05, 0.7 / anim_speed)
+		br.tween_property(mn.node, "scale", Vector3.ONE, 0.7 / anim_speed)
+		mn["idle"] = br
+		return
+	_wander(mn, int(mn.gen))
+
+
+func _wander(mn: Dictionary, gen: int) -> void:
+	var node: Node3D = mn.node
+	var kind := str(mn.kind)
+	var radius := {"swarmer": 0.55, "bomber": 0.3, "biter": 0.25, "healer": 0.3, "shielder": 0.3, "flyer": 1.3}.get(kind, 0.4) as float
+	await get_tree().create_timer(randf_range(0.0, 0.8) / anim_speed).timeout
+	while is_instance_valid(node) and minion_nodes.has(mn.uid) and int(mn.gen) == gen:
+		var home: Vector3 = mn.home
+		var off := Vector3(randf_range(-1.0, 1.0), 0, randf_range(-1.0, 1.0)) * radius
+		if kind == "flyer":
+			off.y = randf_range(-0.3, 0.4)
+		await _minion_travel(node, home + off, randf_range(0.5, 0.95), 0.0 if kind == "flyer" else 0.22)
+		if not is_instance_valid(node) or int(mn.gen) != gen:
+			return
+		await get_tree().create_timer(randf_range(0.25, 1.0) / anim_speed).timeout
+
+
+## A purple summoning circle on the ground that pulses and fades.
+func _summon_circle(pos: Vector3) -> void:
+	var ring := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.62
+	tm.outer_radius = 0.78
+	ring.mesh = tm
+	var mt := vfx.glow(Color("b98aff"), 0.9)
+	ring.material_override = mt
+	ring.position = Vector3(pos.x, 0.1, pos.z)
+	ring.scale = Vector3.ONE * 0.2
+	add_child(ring)
+	var disc := MeshInstance3D.new()
+	disc.mesh = Models.cyl(0.62, 0.62, 0.01, 20)
+	var dm := vfx.glow(Color("7a4fc0"), 0.5)
+	disc.material_override = dm
+	disc.position = Vector3(0, 0.0, 0)
+	ring.add_child(disc)
+	var tw := ring.create_tween().set_parallel(true)
+	tw.tween_property(ring, "scale", Vector3.ONE * 1.2, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK)
+	tw.tween_property(ring, "rotation:y", 3.0, 0.9 / anim_speed)
+	tw.tween_property(mt, "albedo_color:a", 0.0, 0.4 / anim_speed).set_delay(0.55 / anim_speed)
+	tw.tween_property(dm, "albedo_color:a", 0.0, 0.4 / anim_speed).set_delay(0.55 / anim_speed)
+	tw.chain().tween_callback(ring.queue_free)
+
+
+## The demon rears up, shakes and gathers power before minions appear (once per roll).
+func _summon_pose() -> void:
+	var idx := 0
+	for i in enemy_nodes.size():
+		if engine.state.enemies[i].life > 0:
+			idx = i
+			break
+	var node: Node3D = enemy_nodes[idx].node
+	var col := Color("b98aff")
+	vfx.dark = true
+	vfx.ring(Vector3(node.position.x, 0.12, node.position.z), col, 3.0, 0.6, 0.2)
+	vfx.dark = false
+	vfx.dust(node.position + Vector3(0, 0.1, 0), 1.6, Color("9a86b8"), 10)
+	vfx.burst(node.position + Vector3(0, 2.0, 0), "shock", 0.8)
+	vfx.hit_flash(enemy_nodes[idx].mesh, 4.0)
+	var tw := create_tween()
+	tw.tween_property(node, "scale", Vector3(0.94, 1.2, 0.94), 0.22 / anim_speed).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(node, "rotation:x", -0.22, 0.22 / anim_speed)
+	for i in 4:
+		tw.tween_property(node, "position:x", node.position.x + (0.1 if i % 2 == 0 else -0.1), 0.04 / anim_speed)
+	tw.tween_property(node, "position:x", node.position.x, 0.04 / anim_speed)
+	tw.tween_property(node, "scale", Vector3.ONE, 0.2 / anim_speed)
+	tw.parallel().tween_property(node, "rotation:x", 0.0, 0.2 / anim_speed)
+	await tw.finished
+
+
 func _spawn_minion_node(e: Dictionary) -> void:
+	if not _summoned:
+		_summoned = true
+		await _summon_pose()
 	var m := Models.minion(str(e.kind))
 	var node: Node3D = m.node
 	var home := _minion_home(str(e.kind), int(e.tile), int(e.pad))
-	# it comes out of the demon
-	var src := Vector3(0, 0, -0.9)
-	for i in enemy_nodes.size():
-		if engine.state.enemies[i].life > 0:
-			src = enemy_nodes[i].node.position
-			break
-	node.position = src + Vector3(0, 0.6, 0.6)
-	add_child(node)
 	var info: Array = MINION_INFO.get(str(e.kind), ["?", ""])
-	if e.kind == "flyer":
+	var flyer: bool = e.kind == "flyer"
+	if flyer:
 		(node.get_child(1) as Node3D).visible = false  # no shadow on the ground under a hovering hawk
+		var src := Vector3(0, 2.0, -0.9)
+		for i in enemy_nodes.size():
+			if engine.state.enemies[i].life > 0:
+				src = enemy_nodes[i].node.position + Vector3(0, 2.0, 0)
+				break
+		node.position = src
+		node.scale = Vector3.ONE * 0.3
+	else:
+		# it climbs out of a summoning circle in the ground
+		node.position = home + Vector3(0, -1.3, 0)
+		node.scale = Vector3.ONE * 0.6
+		_summon_circle(home)
+	add_child(node)
 	var hud := Node3D.new()
 	hud.position = Vector3(0, 2.1, 0)
 	node.add_child(hud)
 	_gem(hud, Models.box(Vector3(0.8, 0.12, 0.03)), Color("2a2a2a"))
 	var fill := _gem(hud, Models.box(Vector3(0.76, 0.08, 0.04)), Color("7dff9a"), Vector3(0, 0, 0.01))
-	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null}
+	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "uid": e.uid, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null, "gen": 0}
 	minion_nodes[e.uid] = mn
-	node.scale = Vector3.ONE * 0.3
-	vfx.ring(Vector3(src.x, 0.15, src.z + 0.5), Color("c9a6ff"), 1.4, 0.4)
-	vfx.burst(node.position, "shock", 0.6)
-	if not _callouts.has(e.kind):
-		_callouts[e.kind] = true
-		vfx.float_text(home + Vector3(0, 2.8, 0), "%s: %s" % [info[0], info[1]], Color("e8d6ff"), 30)
-	var grow := create_tween()
-	grow.tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed)
-	await _minion_travel(node, home, 0.5, 0.5)
+	node.rotation.y = atan2(-home.x, -home.z + 0.5)
+	if flyer:
+		var grow := create_tween()
+		grow.tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed)
+		vfx.dust(node.position, 0.9, Color("9a86b8"), 6)
+		await _minion_travel(node, home, 0.6, 0.0)
+	else:
+		await get_tree().create_timer(0.25 / anim_speed).timeout
+		var rise := create_tween().set_parallel(true)
+		rise.tween_property(node, "position:y", home.y, 0.42 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		rise.tween_property(node, "scale", Vector3.ONE, 0.42 / anim_speed)
+		vfx.dust(home + Vector3(0, 0.1, 0), 1.0, Color("cdbd9a"), 8)
+		await rise.finished
 	if is_instance_valid(node):
 		node.rotation.y = atan2(-home.x, -home.z) if e.kind != "blocker" else node.rotation.y
 		_minion_idle(mn)
@@ -2832,10 +2990,16 @@ func _pad_hurt(tile: int, text: String) -> void:
 	if not pads.has(tile):
 		return
 	var pp: Vector3 = pads[tile].area.position
-	vfx.float_text(pp + Vector3(0, 2.4, 0), text, Color("ff6b6b"), 48)
+	vfx.dust(pp + Vector3(0, 0.5, 0), 1.0, Color("cdbd9a"), 7)
 	vfx.ring(pp + Vector3(0, 0.2, 0), Color("ff6b6b"), 1.4, 0.4)
-	if pads[tile].weapon != null:
-		vfx.hit_flash(Models._first_mesh(pads[tile].weapon), 3.0)
+	var w: Node3D = pads[tile].weapon
+	if w != null:
+		vfx.hit_flash(Models._first_mesh(w), 3.0)
+		var z0 := w.rotation_degrees.z
+		var wob := create_tween()
+		wob.tween_property(w, "rotation_degrees:z", z0 + 9.0, 0.06 / anim_speed)
+		wob.tween_property(w, "rotation_degrees:z", z0 - 6.0, 0.08 / anim_speed)
+		wob.tween_property(w, "rotation_degrees:z", z0, 0.08 / anim_speed)
 	vfx.camera_shake(cam, 0.15, 0.2)
 
 
@@ -2843,8 +3007,9 @@ func _pad_broke(tile: int) -> void:
 	if not pads.has(tile):
 		return
 	var pp: Vector3 = pads[tile].area.position
-	vfx.burst(pp + Vector3(0, 0.8, 0), "fire", 1.6)
-	vfx.float_text(pp + Vector3(0, 2.9, 0), "TOWER BROKEN!", Color("ff6b6b"), 44)
+	vfx.dust(pp + Vector3(0, 0.4, 0), 2.0, Color("b9a78a"), 12)
+	vfx.burst(pp + Vector3(0, 0.8, 0), "fire", 0.9)
+	vfx.camera_shake(cam, 0.25, 0.25)
 	_say("A tower broke! Tap it to repair it.")
 
 
@@ -2923,18 +3088,41 @@ func _play_healed(e: Dictionary) -> void:
 
 func _play_boulder(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
-	var from: Vector3 = en.node.position + Vector3(0, 2.2, 0)
+	var node: Node3D = en.node
+	var sc := float(engine.state.enemies[e.enemy].get("scale", 1.0))
 	var landing := tile_pos(e.tile) + Vector3(0, 0.2, 0)
 	if pads.has(e.tile):
 		landing = pads[e.tile].area.position + Vector3(0, 0.4, 0)
+	# the demon stoops, lifts a big rock over its head with both hands, then heaves it
+	var rock := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.62
+	sm.height = 1.1
+	rock.mesh = sm
+	rock.material_override = Models.mat(Color("8a7a66"), 0.0, 0.95)
+	rock.position = Vector3(0, 0.5, 0.5) * sc
+	rock.scale = Vector3.ONE * 0.2
+	node.add_child(rock)
+	vfx.dust(node.position + Vector3(0, 0.1, 0.4), 1.4, Color("b9a78a"), 10)
+	var lift := create_tween().set_parallel(true)
+	lift.tween_property(rock, "position", Vector3(0, 3.4, 0.1) * sc, 0.5 / anim_speed).set_trans(Tween.TRANS_SINE)
+	lift.tween_property(rock, "scale", Vector3.ONE, 0.5 / anim_speed)
+	lift.tween_property(node, "scale", Vector3(0.96, 1.14, 0.96), 0.5 / anim_speed)
+	await _lean(node, -0.32, 0.5)
+	await _lean(node, 0.45, 0.14)
+	var from := rock.global_position
+	rock.queue_free()
+	var settle := create_tween().set_parallel(true)
+	settle.tween_property(node, "scale", Vector3.ONE, 0.2 / anim_speed)
+	settle.tween_property(node, "rotation:x", 0.0, 0.25 / anim_speed)
 	var pending := {"n": 1}
-	vfx.launch(from, landing, "fire", 0.5, 0.7, 4.0, func(): pending.n -= 1, Color("7a6a58"))
+	vfx.launch(from, landing, "fire", 0.55, 0.84, 4.2, func(): pending.n -= 1, Color("7a6a58"))
 	var guard := 0
 	while pending.n > 0 and guard < 900:
 		guard += 1
 		await get_tree().process_frame
-	vfx.burst(landing, "fire", 1.8)
-	vfx.ring(Vector3(landing.x, 0.2, landing.z), Color("a89478"), 2.2, 0.5)
+	vfx.dust(landing, 2.0, Color("b9a78a"), 14)
+	vfx.ring(Vector3(landing.x, 0.2, landing.z), Color("a89478"), 2.4, 0.5)
 	vfx.camera_shake(cam, 0.35, 0.3)
 	_say("A boulder smashes a tower!")
 	await _wait(0.2)
@@ -2953,7 +3141,7 @@ func _play_burrow(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var node: Node3D = en.node
 	var base := Vector3(node.position.x, 0, node.position.z)
-	vfx.burst(base + Vector3(0, 0.3, 0), "fire", 1.8)
+	vfx.dust(base + Vector3(0, 0.2, 0), 2.4, Color("d2b57e"), 16)
 	vfx.ring(base + Vector3(0, 0.15, 0), Color("c9a86a"), 2.8, 0.6)
 	if e.burrowed:
 		_flash_banner("IT BURROWS!", Color("c9a86a"))
@@ -2989,6 +3177,20 @@ func _play_altitude(idx: int, up: bool) -> void:
 	rig.position.y = rig.position.y
 
 
+## The demon crouches and stamps: the ground shakes and dust rolls out.
+func _enemy_stomp(idx: int) -> void:
+	var node: Node3D = enemy_nodes[idx].node
+	var tw := create_tween()
+	tw.tween_property(node, "scale", Vector3(1.1, 0.8, 1.1), 0.18 / anim_speed)
+	tw.tween_property(node, "scale", Vector3(0.95, 1.18, 0.95), 0.1 / anim_speed)
+	tw.tween_property(node, "scale", Vector3.ONE, 0.12 / anim_speed)
+	await get_tree().create_timer(0.28 / anim_speed).timeout
+	vfx.dust(node.position + Vector3(0, 0.1, 0), 2.4, Color("c8b48a"), 14)
+	vfx.ring(Vector3(node.position.x, 0.15, node.position.z), Color("c8b48a"), 3.2, 0.5, 0.2)
+	vfx.camera_shake(cam, 0.3, 0.3)
+	await get_tree().create_timer(0.15 / anim_speed).timeout
+
+
 func _charge_mark(tile: int) -> void:
 	if charge_marks.has(tile):
 		return
@@ -3014,7 +3216,8 @@ func _play_charge(e: Dictionary) -> void:
 		charge_marks.erase(e.tile)
 	if pads.has(e.tile):
 		var pp: Vector3 = pads[e.tile].area.position + Vector3(0, 0.6, 0)
-		vfx.burst(pp, "fire", 2.4)
+		vfx.dust(pp + Vector3(0, -0.3, 0), 2.2, Color("c8b48a"), 14)
+		vfx.burst(pp, "fire", 1.2)
 		vfx.ring(Vector3(pp.x, 0.2, pp.z), Color("ff6b6b"), 3.0, 0.5)
 		vfx.camera_shake(cam, 0.5, 0.4)
 	await _wait(0.4)
