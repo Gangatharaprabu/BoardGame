@@ -329,11 +329,11 @@ func test_hazard_variants() -> void:
 	# poison on a tower tile hurts the tower, landing on it cleans it
 	var g := arena("south_3", {1: "w_water"})
 	g.state.level_cfg.minions = []
-	g.state.hazards[1] = {"element": "shock", "kind": "poison", "tier": 0, "damage": 0, "weaken": 0.5, "remaining": 5}
+	g.state.hazards[1] = {"element": "shock", "kind": "poison", "tier": 0, "damage": 0, "weaken": 0.5, "remaining": 1}
 	g.state.hero.pos = 10
 	g.roll(1)
-	g.roll(1)
-	check(g.state.pads[1].hp < int(data.board.padHp), "a poison cloud wears the tower down")
+	check(g.state.pads[1].hp < int(data.board.padHp) and not g.state.hazards.has(1), "an uncleansed poison cloud hurts the tower when it fades")
+	g.state.hazards[1] = {"element": "shock", "kind": "poison", "tier": 0, "damage": 0, "weaken": 0.5, "remaining": 1}
 	g.state.hero.pos = 0
 	var gv := g.roll(1)
 	check(not g.state.hazards.has(1) and not types(gv, "hazard_hit").is_empty(), "landing beside the tower clears the cloud")
@@ -359,6 +359,29 @@ func test_hazard_variants() -> void:
 				for h in ev.hazards:
 					kinds[h.kind] = true
 	check(kinds.has("rust"), "west_1 demons place rust")
+	# every hazard lasts one roll and lands within six tiles ahead of the hero
+	var q := GameEngine.new(data.duplicate(true))
+	q.new_game("north_2", 3)
+	var ahead_ok := true
+	var life_ok := true
+	var any := false
+	for i in 25:
+		q.state.hazards.clear()
+		q.state.hero.life = 9999
+		q.state.round_limit = 999
+		q.state.hero.pos = (i * 3) % GameEngine.RING
+		var pos0: int = q.state.hero.pos
+		var evs := q.roll(1)
+		for ev in evs:
+			if ev.type == "enemy_attack":
+				for h in ev.hazards:
+					any = true
+					var dist: int = (int(h.tile) - (pos0 + 1) + GameEngine.RING) % GameEngine.RING
+					ahead_ok = ahead_ok and dist >= 1 and dist <= 6
+		for tile in q.state.hazards:
+			life_ok = life_ok and int(q.state.hazards[tile].remaining) == 1
+	check(any and ahead_ok, "hazards land only 1-6 tiles ahead of the hero")
+	check(life_ok, "a new hazard has one roll to live")
 
 
 func test_plates() -> void:

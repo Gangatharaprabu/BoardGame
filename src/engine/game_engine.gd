@@ -701,8 +701,9 @@ func _enemy_phase(ev: Array) -> void:
 	for tile in state.hazards.keys():
 		var hz: Dictionary = state.hazards[tile]
 		hz.remaining -= 1
-		if hz.kind == "poison" and hz.remaining % 2 == 0 and state.pads.has(tile):
-			Threats.damage_pad(self, tile, 1, "poison", ev)
+		if hz.remaining <= 0 and (hz.kind == "poison" or hz.kind == "rust") and state.pads.has(tile):
+			# nobody cleansed it in time: the tower pays for it
+			Threats.damage_pad(self, tile, 1, hz.kind, ev)
 		if hz.remaining <= 0:
 			state.hazards.erase(tile)
 			ev.append({"type": "hazard_expired", "tile": tile})
@@ -728,23 +729,36 @@ func _enemy_phase(ev: Array) -> void:
 	Threats.after_demons(self, ev)
 
 
+## Hazards only land on the next HAZARD_REACH tiles ahead of the hero, so the very next roll can reach them.
+const HAZARD_REACH := 6
+
+
+func _forward_tiles() -> Array:
+	var n := RING
+	var out: Array = []
+	for d in range(1, HAZARD_REACH + 1):
+		out.append((int(state.hero.pos) + d) % n)
+	return out
+
+
 ## Puts one hazard on the board; returns its description for the event, or {} when there was no room.
 func _place_hazard(e: Dictionary, atk: Dictionary, kinds: Array) -> Dictionary:
 	var pad_kinds := ["rust", "poison"]
+	var fwd := _forward_tiles()
 	var tile := -1
 	var kind := ""
 	if kinds.any(func(k): return pad_kinds.has(k)):
 		kind = kinds[rng.randi_range(0, kinds.size() - 1)]
 		var pool: Array
 		if pad_kinds.has(kind):
-			pool = Threats.live_pads(self).filter(func(t): return not state.hazards.has(t))
+			pool = Threats.live_pads(self).filter(func(t): return not state.hazards.has(t) and fwd.has(t))
 		else:
-			pool = step_tiles().filter(func(t): return not state.hazards.has(t))
+			pool = step_tiles().filter(func(t): return not state.hazards.has(t) and fwd.has(t))
 		if pool.is_empty():
 			return {}
 		tile = pool[rng.randi_range(0, pool.size() - 1)]
 	else:
-		var free := step_tiles().filter(func(t): return not state.hazards.has(t))
+		var free := step_tiles().filter(func(t): return not state.hazards.has(t) and fwd.has(t))
 		if free.is_empty():
 			return {}
 		tile = free[rng.randi_range(0, free.size() - 1)]
@@ -753,9 +767,7 @@ func _place_hazard(e: Dictionary, atk: Dictionary, kinds: Array) -> Dictionary:
 	var mults: Array = data.board.hazardTierMultipliers
 	var tier := rng.randi_range(0, mults.size() - 1) if kind == "damage" else 0
 	var dmg_mult: float = float(mults[tier]) * (0.5 if kind == "scorch" else 1.0)
-	var life := int(atk.durationRolls)
-	if kind in ["rust", "poison"]:
-		life = int(data.board.get("padHazardRolls", 5))
+	var life := 1  # every hazard lasts only the hero's next roll
 	state.hazards[tile] = {"element": e.element, "kind": kind, "tier": tier,
 		"damage": int(round(float(atk.damage) * dmg_mult * float(state.damage_scale))),
 		"weaken": float(atk.get("weakenFactor", 0.5)),

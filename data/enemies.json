@@ -936,8 +936,8 @@
     "charge": "A charged strike lands on a tower the roll after the warning.",
     "flyers": "Hawks dive at your towers. Only Air and Shock towers can hit them.",
     "healers": "A healer mends the demon every roll. Snipers silence it.",
-    "poison": "Poison clouds wear a tower down until you land beside it.",
-    "rust": "Rust weakens a tower until you land beside it.",
+    "poison": "Poison clouds land on a tower tile ahead. Land on it next roll to cleanse it, or the tower takes 1 damage.",
+    "rust": "Rust lands on a tower tile ahead. Land on it next roll to scrape it off, or the tower takes 1 damage.",
     "waves": "Mixed waves of minions pour in.",
     "cycle": "The boss cycles its element every few rolls.",
     "phases": "Three phases: armour, a cycling element, then an enraged double attack."
