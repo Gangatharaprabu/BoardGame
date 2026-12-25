@@ -31,10 +31,10 @@ func _init() -> void:
 		for c in scene.find_children("*", "MeshInstance3D", true, false):
 			var m := StandardMaterial3D.new()
 			m.vertex_color_use_as_albedo = true
-			m.roughness = 0.32
-			m.metallic_specular = 0.7
+			m.roughness = 0.78
+			m.metallic_specular = 0.25
 			m.rim_enabled = true
-			m.rim = 0.3
+			m.rim = 0.2
 			if c.name.begins_with("eye"):
 				m.roughness = 0.15
 			(c as MeshInstance3D).material_override = m
