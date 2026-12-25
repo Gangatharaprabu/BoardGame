@@ -265,12 +265,6 @@ func _build_island() -> void:
 			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
 			add_child(l)
 
-	# scenery: ruined pillars in the middle of each side (the trees were removed)
-	for p in [Vector3(-6.4, 0, 0), Vector3(0, 0, -6.4), Vector3(6.4, 0, 0)]:
-		var pl := Models.pillar(1.1 + absf(p.x) * 0.05)
-		pl.position = p
-		add_child(pl)
-
 
 var _emblem_mat: StandardMaterial3D
 

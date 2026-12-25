@@ -436,8 +436,8 @@ const TOWER_PLAN := [
 	{"base": "metal", "shaft": "metal", "deck": "gold", "bands": false, "gold": true},
 ]
 const TOWER_COLORS := {
-	"wood": Color("a4521a"), "stone": Color("7d8fb8"), "metal": Color("3f7be0"), "gold": Color("ffb800"),
-	"wood_dark": Color("63300a"), "stone_dark": Color("4d5d86"), "metal_dark": Color("23488f"),
+	"wood": Color("8f4a1c"), "stone": Color("7d8fb8"), "metal": Color("3f7be0"), "gold": Color("ffb800"),
+	"wood_dark": Color("55290c"), "stone_dark": Color("4d5d86"), "metal_dark": Color("23488f"),
 }
 
 
@@ -464,25 +464,25 @@ static func _tower_mat(kind: String, dark := false) -> StandardMaterial3D:
 ## Builds the round tower under a weapon and returns the height of its deck.
 static func _tower_body(root: Node3D, level: int, col: Color) -> float:
 	var plan: Dictionary = TOWER_PLAN[clampi(level, 1, 5) - 1]
-	add(root, cyl(0.64, 0.7, 0.3, 24), _tower_mat(plan.base), Vector3(0, 0.15, 0))
-	add(root, cyl(0.5, 0.56, 0.95, 24), _tower_mat(plan.shaft), Vector3(0, 0.775, 0))
+	add(root, cyl(0.5, 0.56, 0.3, 24), _tower_mat(plan.base), Vector3(0, 0.15, 0))
+	add(root, cyl(0.38, 0.44, 0.95, 24), _tower_mat(plan.shaft), Vector3(0, 0.775, 0))
 	# planks or brick courses read as thin dark rings
 	var ring_mat := _tower_mat(plan.shaft, true)
 	for y in [0.55, 0.85, 1.15]:
-		add(root, torus(0.5, 0.53), ring_mat, Vector3(0, y, 0))
+		add(root, torus(0.38, 0.41), ring_mat, Vector3(0, y, 0))
 	if plan.bands:
 		for y in [0.5, 1.1]:
-			add(root, torus(0.52, 0.6), _tower_mat("metal"), Vector3(0, y, 0))
+			add(root, torus(0.4, 0.48), _tower_mat("metal"), Vector3(0, y, 0))
 	var deck_y := 1.32
-	add(root, cyl(0.66, 0.6, 0.18, 24), _tower_mat(plan.deck), Vector3(0, deck_y, 0))
+	add(root, cyl(0.5, 0.46, 0.18, 24), _tower_mat(plan.deck), Vector3(0, deck_y, 0))
 	for i in 6:
 		var a := TAU * float(i) / 6.0
-		var m := add(root, box(Vector3(0.2, 0.2, 0.15)), _tower_mat(plan.deck), Vector3(cos(a) * 0.6, deck_y + 0.17, sin(a) * 0.6))
+		var m := add(root, box(Vector3(0.16, 0.2, 0.12)), _tower_mat(plan.deck), Vector3(cos(a) * 0.46, deck_y + 0.17, sin(a) * 0.46))
 		m.rotation.y = -a + PI / 2.0
 	if plan.gold:
-		add(root, torus(0.62, 0.68), _tower_mat("gold"), Vector3(0, deck_y + 0.09, 0))
-		add(root, torus(0.64, 0.72), _tower_mat("gold"), Vector3(0, 0.3, 0))
-		add(root, sphere(0.13), vivid(col, 1.6, 0.2), Vector3(0, 0.85, 0.5))
+		add(root, torus(0.48, 0.54), _tower_mat("gold"), Vector3(0, deck_y + 0.09, 0))
+		add(root, torus(0.5, 0.58), _tower_mat("gold"), Vector3(0, 0.3, 0))
+		add(root, sphere(0.13), vivid(col, 1.6, 0.2), Vector3(0, 0.85, 0.39))
 	return deck_y + 0.09
 
 
@@ -497,7 +497,7 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	top.scale = Vector3.ONE * (0.82 if tier == 1 else 1.0)
 	root.add_child(top)
 	if level >= 5:
-		var halo := add(top, sphere(0.62), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.7, 0))
+		var halo := add(top, sphere(0.5), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.7, 0))
 		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		(halo.material_override as StandardMaterial3D).albedo_color.a = 0.16
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
