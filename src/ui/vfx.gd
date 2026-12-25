@@ -198,7 +198,16 @@ func flash(pos: Vector3, color: Color, energy := 4.0, seconds := 0.35) -> void:
 	tw.tween_callback(l.queue_free)
 
 
+## The board speaks in pictures: only numbers float up (damage, gold, XP), never words.
+static var words := false
+
+
 func float_text(pos: Vector3, text: String, color: Color, size := 56) -> void:
+	if not words:
+		var rx := RegEx.new()
+		rx.compile("[A-Za-z]{2,}")
+		if rx.search(text) != null:
+			return
 	var l := Label3D.new()
 	l.text = text
 	l.font_size = size

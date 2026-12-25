@@ -54,7 +54,7 @@ var enemy_ghost: ProgressBar
 var hero_status: Control
 var enemy_status: Control
 var unlock_hint: Node3D
-var weak_tag: Label3D
+var weak_tag: Node3D
 var hint_tile := -1
 var hint_tween: Tween
 # camera pan and zoom
@@ -154,6 +154,86 @@ func hero_chest() -> Vector3:
 
 func _material(c: Color, emissive := false) -> StandardMaterial3D:
 	return Models.mat(c, 0.6 if emissive else 0.0)
+
+
+# ---- tiny icon toolkit: everything the board says is shape and colour, not words
+
+func _gem(parent: Node3D, mesh: Mesh, color: Color, pos := Vector3.ZERO, rot := Vector3.ZERO) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = Models.unshaded(color)
+	m.position = pos
+	m.rotation_degrees = rot
+	parent.add_child(m)
+	return m
+
+
+func _ball(r: float) -> SphereMesh:
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	return sm
+
+
+func _face_cam(n: Node3D) -> void:
+	if n != null and n.is_inside_tree():
+		n.global_transform.basis = cam.global_transform.basis
+
+
+## Role of a tower as a small badge: striker one bar, sweeper a fan, sniper a crosshair, breaker a block. A chevron marks anti-air.
+func _role_icon(role: String, aa: bool) -> Node3D:
+	var n := Node3D.new()
+	_gem(n, Models.cyl(0.3, 0.3, 0.04, 20), Color("2a2418"), Vector3.ZERO, Vector3(90, 0, 0))
+	match role:
+		"sweeper":
+			for k in 3:
+				_gem(n, Models.box(Vector3(0.09, 0.3, 0.05)), Color("ffb347"), Vector3((k - 1) * 0.15, 0, 0.04), Vector3(0, 0, (k - 1) * -25))
+		"sniper":
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.1
+			tm.outer_radius = 0.15
+			_gem(n, tm, Color("6fd0ff"), Vector3(0, 0, 0.04), Vector3(90, 0, 0))
+			_gem(n, _ball(0.04), Color("6fd0ff"), Vector3(0, 0, 0.05))
+		"breaker":
+			_gem(n, Models.box(Vector3(0.26, 0.26, 0.06)), Color("c28bff"), Vector3(0, 0, 0.04), Vector3(0, 0, 45))
+		_:
+			_gem(n, Models.box(Vector3(0.12, 0.42, 0.05)), Color("ff5a4a"), Vector3(0, 0, 0.04))
+	if aa:
+		var pr := PrismMesh.new()
+		pr.size = Vector3(0.22, 0.2, 0.04)
+		_gem(n, pr, Color("ffffff"), Vector3(0.32, 0.3, 0.05))
+	return n
+
+
+## A row of small balls: `have` lit out of `total`.
+func _pips(parent: Node3D, have: int, total: int, on: Color, off := Color("3a3a3a"), r := 0.09, gap := 0.26) -> void:
+	for c in parent.get_children():
+		c.queue_free()
+	for k in total:
+		_gem(parent, _ball(r), on if k < have else off, Vector3((float(k) - float(total - 1) / 2.0) * gap, 0, 0))
+
+
+func _hazard_glyph(kind: String, col: Color) -> Node3D:
+	var n := Node3D.new()
+	match kind:
+		"freeze":
+			for k in 3:
+				_gem(n, Models.box(Vector3(0.5, 0.07, 0.07)), Color("e4f6ff"), Vector3.ZERO, Vector3(0, 0, k * 60))
+		"scorch":
+			_gem(n, Models.cyl(0.0, 0.2, 0.5, 6), Color("ff8a2a"))
+			_gem(n, Models.cyl(0.0, 0.1, 0.3, 6), Color("ffe066"), Vector3(0, -0.05, 0.02))
+		"poison":
+			for k in 3:
+				_gem(n, _ball(0.12 - 0.02 * k), Color("8fd04a"), Vector3((k - 1) * 0.2, 0.1 * (k % 2), 0))
+		"rust":
+			_gem(n, Models.box(Vector3(0.3, 0.3, 0.1)), Color("b8703a"), Vector3.ZERO, Vector3(0, 0, 45))
+		"weaken":
+			var pr := PrismMesh.new()
+			pr.size = Vector3(0.4, 0.4, 0.06)
+			_gem(n, pr, Color("b88aff"), Vector3.ZERO, Vector3(0, 0, 180))
+		_:
+			_gem(n, Models.cyl(0.0, 0.18, 0.5, 4), col.lightened(0.3), Vector3.ZERO, Vector3(180, 0, 0))
+	return n
 
 
 func _label3d(text: String, size := 40) -> Label3D:
@@ -500,7 +580,7 @@ func _build_pads() -> void:
 		area.input_event.connect(_on_pad_input.bind(t))
 		add_child(area)
 		pads[t] = {"weapon_id": "", "area": area, "base": base, "price": price, "lock": lock, "weapon": null,
-			"along_z": along_z, "brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "wide": wide}
+			"along_z": along_z, "brackets": brackets, "rim": rim, "badge": badge.node, "badge_text": badge.text, "badge_arrow": badge.arrow, "badge_plate": badge.plate, "wide": wide}
 
 
 ## The small gold coin under the price, lying flat.
@@ -586,7 +666,7 @@ func _build_badge() -> Dictionary:
 	txt.position = Vector3(0.28, 0.0, 0.03)
 	face.add_child(txt)
 	Models.loop_prop(n, "position:y", 2.6, 2.85, 0.7)
-	return {"node": n, "text": txt, "arrow": arrow}
+	return {"node": n, "text": txt, "arrow": arrow, "plate": plate}
 
 
 func _build_enemies() -> void:
@@ -609,11 +689,10 @@ func _build_enemies() -> void:
 		node.rotation_degrees = Vector3(0, 40, 0)
 		add_child(node)
 		_stage_look(node, str(e.element), int(e.get("stage", 0)))
-		var tag := _label3d("", 30)
-		tag.position = Vector3(0, 3.9 * maxf(1.0, float(e.get("scale", 1.0))), 0)
-		tag.modulate = Color("ffe9a8")
-		node.add_child(tag)
-		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "tag": tag})
+		var hud := Node3D.new()
+		hud.position = Vector3(0, 3.9 * maxf(1.0, float(e.get("scale", 1.0))), 0)
+		node.add_child(hud)
+		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "hud": hud})
 
 
 ## The demon looks more dangerous at each node: sparkles, then a ground ring, then a second spinning ring.
@@ -691,8 +770,14 @@ func _declutter_pads() -> void:
 		var near: bool = busy or cam.unproject_position(p.area.position + Vector3(0, 2.0, 0)).distance_to(hero_px) < 120.0
 		var k := 0.001 if near else 1.0
 		(p.badge as Node3D).scale = Vector3.ONE * k
-		p.role_tag.modulate.a = 0.0 if near else 1.0
-		p.hp_tag.modulate.a = 0.0 if near and not busy else (0.0 if busy else 1.0)
+		p.role_tag.scale = Vector3.ONE * k
+		p.hp_tag.scale = Vector3.ONE * (0.001 if near and not busy else 1.0)
+		_face_cam(p.role_tag)
+		_face_cam(p.hp_tag)
+	for en in enemy_nodes:
+		_face_cam(en.hud)
+	for uid in minion_nodes:
+		_face_cam(minion_nodes[uid].hud)
 
 
 # ------------------------------------------------------------------ UI
@@ -1623,16 +1708,10 @@ func _tint_button(b: Button, color: Color) -> void:
 func _update_unlock_hint() -> void:
 	if unlock_hint == null:
 		unlock_hint = Node3D.new()
-		var l := Label3D.new()
-		l.text = "TAP TO UNLOCK"
-		l.font_size = 40
-		l.pixel_size = 0.01
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.outline_size = 14
-		l.modulate = Color("fff3c4")
-		l.position = Vector3(0, 2.3, 0)
-		unlock_hint.add_child(l)
+		var pr := PrismMesh.new()
+		pr.size = Vector3(0.55, 0.5, 0.1)
+		var arrow := _gem(unlock_hint, pr, Color("ffe066"), Vector3(0, 2.1, 0), Vector3(0, 45, 180))
+		Models.loop_prop(arrow, "position:y", 2.0, 2.3, 0.5)
 		add_child(unlock_hint)
 		unlock_hint.visible = false
 	var here: int = engine.state.hero.pos
@@ -1656,31 +1735,37 @@ func _update_unlock_hint() -> void:
 	if show:
 		unlock_hint.position = pads[here].area.position + Vector3(0, 0.25, 0)
 		var afford: bool = engine.state.gold >= engine.pad_unlock_cost(here)
-		(unlock_hint.get_child(0) as Label3D).text = "TAP TO UNLOCK" if afford else "NEED %d GOLD" % engine.pad_unlock_cost(here)
+		((unlock_hint.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = Color("ffe066") if afford else Color("ff6b6b")
 
 
-## Role tag, health and a broken look for one unlocked tower pad.
+## Role icon, health pips and a broken look for one unlocked tower pad.
 func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
-	if not p.has("role_tag"):
-		var rt := _label3d("", 22)
-		rt.position = Vector3(0, 2.2, 0)
+	var role: String = Threats.role_of(engine, pad.weapon)
+	var aa: bool = Threats.anti_air(engine, pad.weapon)
+	var key := "%s|%s" % [role, aa]
+	if not p.has("role_tag") or p.get("role_key", "") != key:
+		if p.has("role_tag"):
+			p.role_tag.queue_free()
+		var rt := _role_icon(role, aa)
+		rt.position = Vector3(0, 2.15, 0)
 		p.area.add_child(rt)
 		p["role_tag"] = rt
-		var ht := _label3d("", 30)
-		ht.position = Vector3(0, 1.75, 0)
+		p["role_key"] = key
+	if not p.has("hp_tag"):
+		var ht := Node3D.new()
+		ht.position = Vector3(0, 1.7, 0)
 		p.area.add_child(ht)
 		p["hp_tag"] = ht
-	var role: String = Threats.role_of(engine, pad.weapon)
-	p.role_tag.text = role.to_upper() + ("  AIR" if Threats.anti_air(engine, pad.weapon) else "")
-	p.role_tag.modulate = Color("e8dcc0")
 	var broken: bool = pad.get("broken", false)
 	var hurt: bool = Threats.pad_needs_repair(engine, t)
 	p.weapon.rotation_degrees.z = 24.0 if broken else 0.0
 	p.hp_tag.visible = hurt
+	var frac: float = float(pad.hp) / maxf(1.0, float(pad.max_hp))
+	_pips(p.hp_tag, int(pad.hp), int(pad.max_hp), Color("ff6b6b") if frac <= 0.34 else (Color("ffd27a") if frac < 1.0 else Color("7dff9a")), Color("3a3a3a"), 0.08, 0.22)
+	var plate: StandardMaterial3D = p.badge_plate.material_override
+	plate.albedo_color = Color("d9542a") if hurt else Color("3aa845")
 	if hurt:
-		p.hp_tag.text = "BROKEN" if broken else "HP %d / %d" % [int(pad.hp), int(pad.max_hp)]
-		p.hp_tag.modulate = Color("ff6b6b") if broken else Color("ffd27a")
-		p.badge_text.text = "FIX %d" % Threats.repair_cost(engine, t)
+		p.badge_text.text = str(Threats.repair_cost(engine, t))
 		p.badge_arrow.visible = false
 
 
@@ -1706,54 +1791,72 @@ func _shield_bubble(i: int, on: bool) -> void:
 		en.erase("bubble")
 
 
-## Armour plates, altitude, burrow, phase and a pending charge, shown over each boss.
+## Over each demon, in pictures: form pips, armour plates, altitude bar, phase flames and its current element.
 func _update_boss_tags() -> void:
 	for i in enemy_nodes.size():
 		var en: Dictionary = engine.state.enemies[i]
-		var lines: Array = []
-		if int(en.get("stage", 0)) > 0:
-			lines.append("%s · %s  (%d/4)" % [str(en.name).to_upper(), str(en.title).to_upper(), int(en.stage)])
-		if en.get("boss", false):
-			if en.get("burrowed", false):
-				lines.append("BURROWED")
-			if en.has("plates") and not (en.plates as Dictionary).is_empty():
-				var bits: Array = []
-				for el in en.plates:
-					if int(en.plates[el]) > 0:
-						bits.append("%s plate %d" % [str(el).capitalize(), int(en.plates[el])])
-				lines.append(", ".join(bits) if not bits.is_empty() else "PLATES BROKEN")
-			if en.has("max_altitude"):
-				lines.append("GROUNDED %d" % int(en.grounded) if int(en.get("grounded", 0)) > 0 else "FLYING  altitude %d / %d" % [int(en.altitude), int(en.max_altitude)])
-			if en.has("phase") and int(en.get("phase", 1)) > 1:
-				lines.append("PHASE %d" % int(en.phase))
-			if en.has("charge") and not (en.charge as Dictionary).is_empty():
-				lines.append("CHARGING!")
+		var hud: Node3D = enemy_nodes[i].hud
+		for c in hud.get_children():
+			c.queue_free()
 		var shielded := false
 		for uid in minion_nodes:
 			shielded = shielded or minion_nodes[uid].kind == "shielder"
 		_shield_bubble(i, shielded and en.life > 0)
-		var tag: Label3D = enemy_nodes[i].tag
-		tag.text = "\n".join(lines)
-		tag.visible = en.life > 0 and not lines.is_empty()
+		if en.life <= 0:
+			continue
+		var y := 0.0
+		if int(en.get("stage", 0)) > 0:
+			var row := Node3D.new()
+			hud.add_child(row)
+			_pips(row, int(en.stage), 4, Color("ffd23f"))
+			y += 0.35
+		if en.has("plates") and not (en.plates as Dictionary).is_empty():
+			var k := 0
+			var n_pl: int = (en.max_plates as Dictionary).size()
+			for el in en.max_plates:
+				var left := int(en.plates.get(el, 0))
+				var frac := float(left) / maxf(1.0, float(en.max_plates[el]))
+				var pos := Vector3((float(k) - float(n_pl - 1) / 2.0) * 0.5, y, 0)
+				if left > 0:
+					_gem(hud, Models.cyl(0.2, 0.2, 0.05, 16), vfx.color_of(str(el)).lightened(0.1), pos, Vector3(90, 0, 0))
+					_gem(hud, Models.cyl(0.26, 0.26, 0.03, 16), Color("e8e8f0"), pos + Vector3(0, 0, -0.03), Vector3(90, 0, 0)).scale = Vector3(1, 1, 0.6 + 0.4 * frac)
+				else:
+					_gem(hud, _ball(0.06), Color("555555"), pos)
+				k += 1
+			y += 0.4
+		if en.has("max_altitude"):
+			var grounded := int(en.get("grounded", 0)) > 0
+			var frac2 := 1.0 if grounded else float(en.altitude) / maxf(1.0, float(en.max_altitude))
+			_gem(hud, Models.box(Vector3(1.0, 0.12, 0.04)), Color("2a2a2a"), Vector3(0, y, 0))
+			var fill := _gem(hud, Models.box(Vector3(1.0, 0.12, 0.05)), Color("ff6b6b") if grounded else Color("8fd8ff"), Vector3(-0.5 * (1.0 - frac2), y, 0.01))
+			fill.scale.x = maxf(0.02, frac2)
+			y += 0.3
+		if int(en.get("phase", 1)) > 1:
+			for k in int(en.phase) - 1:
+				_gem(hud, Models.cyl(0.0, 0.11, 0.3, 5), Color("ff6a2a"), Vector3((float(k) - float(int(en.phase) - 2) / 2.0) * 0.28, y, 0))
+			y += 0.3
+		if en.has("cycle") and (en.powers.has("cycle") or (en.powers.has("phases") and int(en.get("phase", 1)) == 3)):
+			_gem(hud, _ball(0.17), vfx.color_of(str(en.cycle)), Vector3(0, y, 0))
+			y += 0.3
+		_face_cam(hud)
 
 
 ## A purple tag over the hero while a weakening splash is in effect for the next roll.
 func _update_weak_tag() -> void:
 	if weak_tag == null:
-		weak_tag = _label3d("WEAKENED", 30)
-		weak_tag.position = Vector3(0, 2.7, 0)
+		# a purple ring that turns slowly above the head while the next weapon hit is weakened
+		weak_tag = Node3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.28
+		tm.outer_radius = 0.36
+		_gem(weak_tag, tm, Color("b88aff"))
+		_gem(weak_tag, _ball(0.1), Color("d9c2ff"))
+		weak_tag.position = Vector3(0, 2.3, 0)
 		hero.add_child(weak_tag)
+		var spin := weak_tag.create_tween().set_loops()
+		spin.tween_property(weak_tag, "rotation:y", TAU, 1.6)
 	var h: Dictionary = engine.state.hero
-	var lines: Array = []
-	if h.weak > 0.0:
-		lines.append("WEAKENED: next hit -%d%%" % int(round((1.0 - float(h.weak)) * 100.0)))
-	if int(h.get("burn", 0)) > 0:
-		lines.append("BURNING: %d rolls" % int(h.burn))
-	if int(h.get("frozen", 0)) > 0:
-		lines.append("FROZEN: no gold next step")
-	weak_tag.text = "\n".join(lines)
-	weak_tag.modulate = Color("8fd3f0") if int(h.get("frozen", 0)) > 0 else (Color("ffb347") if int(h.get("burn", 0)) > 0 else Color("d2b3ff"))
-	weak_tag.visible = not lines.is_empty()
+	weak_tag.visible = h.weak > 0.0
 	_status_fx(int(h.get("burn", 0)) > 0, int(h.get("frozen", 0)) > 0)
 
 
@@ -1876,11 +1979,12 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		node.add_child(mi)
 	# the sparkle sits above the splat, in a lighter shade of it, so the splat does not hide it
 	node.add_child(vfx.ambient(element, base_col, 0.45))
-	var l := _label3d({"weaken": "WEAKEN", "freeze": "FROZEN", "scorch": "SCORCH", "poison": "POISON", "rust": "RUST"}.get(kind, "DMG"), 26)
-	l.position = Vector3(0, 1.0, 0)
-	node.add_child(l)
+	var glyph := _hazard_glyph(kind, base_col)
+	glyph.position = Vector3(0, 1.0, 0)
+	node.add_child(glyph)
 	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
 	add_child(node)
+	_face_cam(glyph)
 	hazard_nodes[tile] = node
 	# a gentle pulse so it reads as "live"
 	var loop := node.create_tween().set_loops()
@@ -1908,9 +2012,8 @@ func _say(text: String) -> void:
 	log_label.visible = false
 
 
-func _flash_banner(text: String, color := Color.WHITE) -> void:
-	banner.text = text
-	banner.add_theme_color_override("font_color", color)
+func _flash_banner(_text: String, _color := Color.WHITE) -> void:
+	banner.text = ""  # no words over the board: the effects and icons carry the message
 
 
 # ------------------------------------------------------------------ input
@@ -2645,11 +2748,12 @@ func _spawn_minion_node(e: Dictionary) -> void:
 	var info: Array = MINION_INFO.get(str(e.kind), ["?", ""])
 	if e.kind == "flyer":
 		(node.get_child(1) as Node3D).visible = false  # no shadow on the ground under a hovering hawk
-	var tag := _label3d("%s  %d" % [info[0], int(e.life)], 26)
-	tag.position = Vector3(0, 2.1, 0)
-	tag.modulate = Color("ffe9a8")
-	node.add_child(tag)
-	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "tag": tag, "tile": e.tile, "pad": e.pad, "home": home, "idle": null}
+	var hud := Node3D.new()
+	hud.position = Vector3(0, 2.1, 0)
+	node.add_child(hud)
+	_gem(hud, Models.box(Vector3(0.8, 0.12, 0.03)), Color("2a2a2a"))
+	var fill := _gem(hud, Models.box(Vector3(0.76, 0.08, 0.04)), Color("7dff9a"), Vector3(0, 0, 0.01))
+	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null}
 	minion_nodes[e.uid] = mn
 	node.scale = Vector3.ONE * 0.3
 	vfx.ring(Vector3(src.x, 0.15, src.z + 0.5), Color("c9a6ff"), 1.4, 0.4)
@@ -2756,7 +2860,9 @@ func _minion_hit(e: Dictionary) -> void:
 	vfx.hit_flash(mn.mesh, 3.0)
 	vfx.burst(pos, last_fire.element if last_fire.element != "" else "fire", 0.9)
 	vfx.float_text(pos + Vector3(0, 0.6, 0), "-%d" % int(e.damage), Color("ffd23f") if e.get("crit", false) else Color("ffffff"), 48)
-	mn.tag.text = "%s  %d" % [MINION_INFO.get(str(mn.kind), ["?"])[0], maxi(0, int(e.life))]
+	var frac := clampf(float(e.life) / float(mn.max), 0.0, 1.0)
+	mn.fill.scale.x = maxf(0.02, frac)
+	mn.fill.position.x = -0.38 * (1.0 - frac)
 
 
 func _minion_gone(uid: int, text: String, reward: bool) -> void:

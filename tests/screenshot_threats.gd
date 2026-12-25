@@ -16,7 +16,7 @@ func _init() -> void:
 	for pair in [[1, 3], [4, 1], [6, 5], [9, 2], [11, 4], [14, 3]]:
 		main.engine.unlock_pad(pair[0], true)
 		s.pads[pair[0]].level = pair[1]
-	for i in 7:
+	for i in 3:
 		main.do_roll()
 		while main.busy:
 			await process_frame
