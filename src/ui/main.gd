@@ -377,15 +377,15 @@ func _build_island() -> void:
 		var kind := GameEngine.tile_kind(i)
 		var col := Color("55585f")
 		if kind == "start":
-			col = Color("2fb37a")
+			col = Color("1f5a46")
 		elif kind == "mini_game":
-			col = Color("a45be8")
+			col = Color("43306a")
 		elif engine_multiplier_tiles.has(i):
-			col = Color("c9a24c")
+			col = Color("5a4a22")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step" and engine_multiplier_tiles.has(i):
-			var x2 := _flat_label("2X", 100, Color("7a3a00"))
+			var x2 := _flat_label("2X", 100, Color("d9a93a"))
 			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
 			add_child(x2)
 		elif kind == "step":
