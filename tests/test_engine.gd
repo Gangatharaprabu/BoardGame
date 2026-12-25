@@ -127,7 +127,7 @@ func test_weapon_fire_and_damage() -> void:
 
 func test_double_activation() -> void:
 	var e := GameEngine.new(GameEngine.load_data())
-	e.new_game("level_02", 1)
+	e.new_game("lab_two", 1)
 	_no_enemy_attacks(e)
 	e.state.gold = 2000
 	e.unlock_pad(1, true)
@@ -292,7 +292,7 @@ func test_win_and_lose() -> void:
 
 	var h := fresh()
 	check(h.state.enemies.size() == 1, "level 1 has one enemy")
-	var l3 := fresh("level_03")
+	var l3 := fresh("lab_three")
 	check(l3.state.enemies.size() == 3, "level 3 has three enemies")
 
 
@@ -328,7 +328,7 @@ func test_gear() -> void:
 	check(e2.state.hero.gear.bracelet.level == 2, "equipping uses the piece's own level")
 	var carry := e2.carry_over()
 	var e3 := GameEngine.new(GameEngine.load_data())
-	e3.new_game("level_02", 9, carry)
+	e3.new_game("lab_two", 9, carry)
 	check(e3.item_level("g_b1") == 2 and e3.state.hero.gear.bracelet.id == "g_b1", "levels and worn pieces carry over")
 	# traits: a hunter piece hits matching enemies harder; locked traits do nothing
 	var e4 := GameEngine.new(GameEngine.load_data())
@@ -390,7 +390,7 @@ func test_towers() -> void:
 	# carry across levels
 	var c := e.carry_over()
 	var f := GameEngine.new(data)
-	f.new_game("level_02", 3, c)
+	f.new_game("lab_two", 3, c)
 	check(f.tower_level("w_water") == 4 and f.state.loadout == e.state.loadout, "towers and loadout carry over")
 	# cards appear on the board now and then
 	var seen := 0
@@ -405,8 +405,8 @@ func test_towers() -> void:
 
 
 func test_determinism_and_save() -> void:
-	var a := fresh("level_02", 42)
-	var b := fresh("level_02", 42)
+	var a := fresh("lab_two", 42)
+	var b := fresh("lab_two", 42)
 	for i in 6:
 		a.roll()
 		b.roll()

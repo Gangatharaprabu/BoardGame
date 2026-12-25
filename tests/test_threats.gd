@@ -50,6 +50,7 @@ func _init() -> void:
 	test_minions_spawn()
 	test_minion_behaviour()
 	test_swarmers_scatter()
+	test_phase_one_and_two()
 	test_targeting_by_role()
 	test_hazard_variants()
 	test_plates()
@@ -63,7 +64,7 @@ func _init() -> void:
 
 
 func test_data() -> void:
-	var levels: Array = data.enemies.levels
+	var levels: Array = data.enemies.levels.filter(func(l): return l.region != "lab")
 	check(levels.size() == 20, "20 levels: 5 regions x 4 nodes")
 	for rid in ["meadow", "north", "east", "south", "west"]:
 		var mine := levels.filter(func(l): return l.region == rid)
@@ -219,6 +220,66 @@ func test_minion_behaviour() -> void:
 	k2.state.level_cfg.minions = []
 	k2.state.hero.pos = 0
 	check(types(k2.roll(4), "blocker_hit").is_empty(), "no blocker, no damage")
+
+
+func test_phase_one_and_two() -> void:
+	# one demon in every region level, growing from node to node
+	for rid in ["meadow", "north", "east", "south", "west"]:
+		var nodes: Array = data.enemies.levels.filter(func(l): return l.region == rid)
+		nodes.sort_custom(func(a, b): return int(a.index) < int(b.index))
+		var same := nodes.all(func(l): return l.enemies.size() == 1 and l.enemies[0] == nodes[0].enemies[0])
+		check(same, "%s: one demon at every node" % rid)
+		var life_up := true
+		var prev := 0.0
+		for n in nodes:
+			var f := GameEngine.new(data)
+			f.new_game(n.id, 1)
+			var life := float(f.state.enemies[0].max_life)
+			life_up = life_up and life > prev
+			prev = life
+			check(int(f.state.enemies[0].stage) == int(n.index) + 1, "%s has a stage" % n.id)
+		check(life_up, "%s: the demon's health rises at every node" % rid)
+		check(bool(nodes[3].demon.boss), "%s node 4 is a boss" % rid)
+	# powers are learned at the node that adds them
+	var n2 := GameEngine.new(data)
+	n2.new_game("east_2", 1)
+	check(n2.state.enemies[0].powers.has("burrow") and not n2.state.enemies[0].powers.has("charge"), "the naga burrows at node 2 but does not charge yet")
+	var n3 := GameEngine.new(data)
+	n3.new_game("east_3", 1)
+	check(n3.state.enemies[0].powers.has("charge"), "the naga charges at node 3")
+	# rising tower prices
+	var pr := GameEngine.new(data)
+	pr.new_game("level_01", 1)
+	pr.state.gold = 99999
+	var tiles := GameEngine.pad_tiles()
+	var c0 := pr.pad_unlock_cost(tiles[0])
+	pr.unlock_pad(tiles[0], true)
+	check(pr.pad_unlock_cost(tiles[1]) > int(pr.weapon_def(pr.state.pads[tiles[1]].weapon).unlockCost), "each tower built makes the next dearer")
+	check(c0 == int(pr.weapon_def(pr.state.pads[tiles[0]].weapon).unlockCost), "the first tower is full base price")
+	# re-roll costs sundust, once per roll, dearer each time
+	var rr := GameEngine.new(data)
+	rr.new_game("level_01", 5)
+	rr.state.sundust = 0
+	rr.begin_roll()
+	check(not rr.can_reroll(), "no sundust, no re-roll")
+	rr.state.sundust = 20
+	var v1 := rr.begin_roll()
+	check(rr.begin_roll() == v1, "the pending die value stays until the roll")
+	var c1 := rr.reroll_cost()
+	var evr := rr.reroll()
+	check(types(evr, "rerolled").size() == 1 and rr.state.sundust == 20 - c1, "a re-roll costs sundust")
+	check(not rr.can_reroll(), "only one re-roll per roll")
+	var shown: int = rr.state.pending_roll
+	var ev_roll := rr.roll()
+	check(types(ev_roll, "roll")[0].value == shown, "the roll uses the re-rolled value")
+	rr.begin_roll()
+	check(rr.reroll_cost() == c1 + 1, "the next re-roll costs a little more")
+	# the briefing says what to bring, and whether your towers cover it
+	var lv_n3: Dictionary = data.enemies.levels.filter(func(l): return l.id == "north_3")[0]
+	var br := Threats.briefing(data, lv_n3, ["w_water", "w_air", "w_shock", "w_fire"])
+	check(br.any(func(b): return "plates" in b.text.to_lower() or "Armour" in b.text and not b.ok), "north_3 asks for a breaker you do not have")
+	br = Threats.briefing(data, lv_n3, ["w_fire2", "w_air", "w_shock", "w_water"])
+	check(br.any(func(b): return "Armour" in b.text and b.ok), "with a breaker in the loadout the plates line is covered")
 
 
 func test_swarmers_scatter() -> void:
@@ -538,7 +599,7 @@ func test_phases() -> void:
 
 
 func test_every_level() -> void:
-	for lid in GameEngine.new(data).level_ids():
+	for lid in GameEngine.new(data).level_ids().filter(func(x): return not str(x).begins_with("lab_")):
 		var ok := true
 		for s in 3:
 			var e := GameEngine.new(data)
@@ -559,7 +620,7 @@ func test_every_level() -> void:
 
 func test_regions_are_independent() -> void:
 	# any region's first node needs nothing from another region
-	var levels: Array = data.enemies.levels
+	var levels: Array = data.enemies.levels.filter(func(l): return l.region != "lab")
 	for rid in ["north", "east", "south", "west"]:
 		var first: Dictionary = levels.filter(func(l): return l.region == rid and int(l.index) == 0)[0]
 		var th: Array = first.get("threats", [])

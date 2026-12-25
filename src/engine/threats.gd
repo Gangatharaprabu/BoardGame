@@ -38,8 +38,14 @@ static func setup(e: GameEngine, level: Dictionary) -> void:
 		var d := e.enemy_def(en.id)
 		en.life = int(round(float(d.life) * s.life_scale))
 		en.max_life = en.life
-		en.boss = bool(d.get("boss", false))
-		var pw: Dictionary = d.get("powers", {})
+		var demon: Dictionary = level.get("demon", {})
+		en.boss = bool(demon.get("boss", d.get("boss", false)))
+		en.stage = int(demon.get("stage", 0))
+		en.title = str(demon.get("title", ""))
+		en.scale = float(demon.get("scale", 1.0))
+		# the level decides which powers this demon has learned by now
+		var pw: Dictionary = (d.get("powers", {}) as Dictionary).duplicate(true)
+		pw.merge(demon.get("powers", {}), true)
 		en.powers = pw
 		if pw.has("plates"):
 			en.plates = {}
@@ -439,3 +445,73 @@ static func _start_charge(e: GameEngine, en: Dictionary, idx: int, ev: Array) ->
 		return
 	en.charge = {"tile": t, "roll": e.state.rolls_used}
 	ev.append({"type": "charge_start", "enemy": idx, "tile": t})
+
+
+# ---------------------------------------------------------------- briefing
+
+const BRIEF := {
+	"plates": ["breaker", "Armour plates: a Breaker cracks them 3x faster."],
+	"shields": ["sniper", "A shield guard protects the demon: Snipers and Breakers take it out."],
+	"flyers": ["air", "Hawks dive on your towers: only Air and Shock towers can hit them."],
+	"airborne": ["air", "The demon floats: Air and Shock towers bring it down."],
+	"swarmers": ["sweeper", "Imp swarms: a Sweeper hits them all at once."],
+	"waves": ["sweeper", "Waves of minions: Sweepers earn their place."],
+	"healers": ["sniper", "A healer mends the demon: a Sniper silences it."],
+	"biters": ["sniper", "A makara gnaws one tower: a Sniper finds it first."],
+	"bombers": ["sniper", "Clay-pot bombers: shoot them before the fuse ends."],
+	"blockers": ["striker", "A guardian on the path: a Striker smashes it."],
+	"cycle": ["two", "The element keeps changing: carry two different elements."],
+}
+const TIPS := {
+	"frost": "Frozen tiles take your gold: spend carefully.",
+	"scorch": "Scorch burns you for two rolls: avoid the orange tiles.",
+	"burrow": "It hides underground every other roll: save your big hits for when it is up.",
+	"charge": "A red ring warns of a slam: repair the tower afterwards.",
+	"boulders": "Boulders and attacks damage towers: keep gold for repairs.",
+	"rust": "Rust and poison: land beside a tower to scrape it off.",
+	"poison": "Poison clouds: land beside a tower to cleanse it.",
+	"phases": "Three phases, the last one enraged: bring your best towers.",
+}
+
+
+## What to bring to a node: [{ok, text}] where ok says whether the loadout already covers it.
+static func briefing(data: Dictionary, level: Dictionary, loadout: Array) -> Array:
+	var roles := {}
+	var aa := false
+	var els := {}
+	for id in loadout:
+		for w in data.weapons.weapons:
+			if w.id == id:
+				roles[str(w.get("role", "striker"))] = true
+				aa = aa or bool(w.get("antiAir", false))
+				els[str(w.element)] = true
+	var out := []
+	var seen := {}
+	for t in level.get("threats", []):
+		if BRIEF.has(t):
+			var need: String = BRIEF[t][0]
+			if seen.has(need):
+				continue
+			seen[need] = true
+			var ok := false
+			match need:
+				"air": ok = aa
+				"two": ok = els.size() >= 2
+				"sniper": ok = roles.has("sniper") or roles.has("breaker")
+				_: ok = roles.has(need)
+			out.append({"ok": ok, "text": BRIEF[t][1]})
+	for t in level.get("threats", []):
+		if TIPS.has(t):
+			out.append({"ok": true, "text": TIPS[t], "tip": true})
+	# the demon's element: which of your elements is strong against it
+	for en_id in level.get("enemies", []):
+		for en in data.enemies.enemies:
+			if en.id == en_id:
+				var strong := []
+				for el in data.elements.matchups:
+					if (data.elements.matchups[el].strongAgainst as Array).has(en.element):
+						strong.append(el)
+				if not strong.is_empty():
+					var have := strong.any(func(x): return els.has(x))
+					out.push_front({"ok": have, "text": "%s is %s: %s is strong against it." % [en.name, en.element, " / ".join(strong)]})
+	return out

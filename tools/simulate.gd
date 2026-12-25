@@ -15,7 +15,7 @@ func _init() -> void:
 			for k in ["minions", "threats", "hazardKinds", "lifeScale", "damageScale"]:
 				l.erase(k)
 	print("Bot simulation, %d games per level" % n)
-	for lid in GameEngine.new(data).level_ids():
+	for lid in GameEngine.new(data).level_ids().filter(func(x): return not str(x).begins_with("lab_")):
 		var wins := 0
 		var rolls := 0
 		var life := 0.0

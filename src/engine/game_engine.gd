@@ -252,8 +252,14 @@ func is_equipped(gear_id: String) -> bool:
 
 # ---------------------------------------------------------------- costs
 
+## Each tower you have already built makes the next one dearer, so you cannot afford everything at once.
 func pad_unlock_cost(tile: int) -> int:
-	return int(weapon_def(state.pads[tile].weapon).unlockCost)
+	var built := 0
+	for t in state.pads:
+		if state.pads[t].unlocked:
+			built += 1
+	var growth := float(data.board.get("unlockGrowth", 0.0))
+	return int(round(float(weapon_def(state.pads[tile].weapon).unlockCost) * (1.0 + growth * built)))
 
 
 func pad_upgrade_cost(tile: int) -> int:
@@ -455,6 +461,43 @@ func _refit_life(before: int) -> void:
 
 # ---------------------------------------------------------------- the roll
 
+func _draw_die() -> int:
+	var r := 0
+	for i in int(data.board.dice.count):
+		r += rng.randi_range(1, int(data.board.dice.faces))
+	return r
+
+
+## The value the next roll will use. The player may pay sundust to throw again before the hero moves.
+func begin_roll() -> int:
+	if state.status != "playing":
+		return 0
+	if int(state.get("pending_roll", 0)) <= 0:
+		state.pending_roll = _draw_die()
+		state.rerolls_this_roll = 0
+	return int(state.pending_roll)
+
+
+func reroll_cost() -> int:
+	return int(data.board.get("rerollBase", 2)) + int(data.board.get("rerollStep", 1)) * int(state.get("rerolls_used", 0))
+
+
+func can_reroll() -> bool:
+	return state.status == "playing" and int(state.get("pending_roll", 0)) > 0 \
+		and int(state.get("rerolls_this_roll", 0)) < 1 and state.sundust >= reroll_cost()
+
+
+func reroll() -> Array:
+	if not can_reroll():
+		return [_err("Can't re-roll")]
+	var cost := reroll_cost()
+	state.sundust -= cost
+	state.rerolls_used = int(state.get("rerolls_used", 0)) + 1
+	state.rerolls_this_roll = 1
+	state.pending_roll = _draw_die()
+	return [{"type": "rerolled", "value": state.pending_roll, "cost": cost, "sundust": state.sundust}]
+
+
 func roll(forced: int = 0) -> Array:
 	var ev: Array = []
 	if state.status != "playing":
@@ -462,10 +505,12 @@ func roll(forced: int = 0) -> Array:
 	var hero: Dictionary = state.hero
 
 	var r := forced
+	if r <= 0 and int(state.get("pending_roll", 0)) > 0:
+		r = int(state.pending_roll)
+	state.pending_roll = 0
+	state.rerolls_this_roll = 0
 	if r <= 0:
-		r = 0
-		for i in int(data.board.dice.count):
-			r += rng.randi_range(1, int(data.board.dice.faces))
+		r = _draw_die()
 	# A weakening splash only lasts for the next roll: weapons that fire during it deal less damage.
 	state.weak_now = float(hero.weak)
 	hero.weak = 0.0

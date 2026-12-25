@@ -71,5 +71,8 @@
   "repairPerLevel": 6,
   "boulderChance": 0.35,
   "burnDamage": 5,
-  "padHazardRolls": 5
+  "padHazardRolls": 5,
+  "unlockGrowth": 0.2,
+  "rerollBase": 2,
+  "rerollStep": 1
 }

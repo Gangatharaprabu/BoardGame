@@ -11,7 +11,8 @@ func _init() -> void:
 	var played := 0
 	var run: Array = []
 	for l in main.data.enemies.levels:
-		run.append(l.id)
+		if l.region != "lab":
+			run.append(l.id)
 	for level in run.size():
 		if level > 0:
 			main._start_level(run[level], main.last_carry)
