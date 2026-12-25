@@ -1,10 +1,48 @@
 {
   "_note": "Towers are the weapons on the board pads. Cards drop on the board like scrolls; a tower's first card unlocks it, more cards plus gold raise its level here, and that level caps how far its pads can be upgraded with gold. Placeholder numbers.",
-  "startLevels": {"w_water": 3, "w_air": 3, "w_shock": 3, "w_fire": 3},
-  "startLoadout": ["w_water", "w_shock", "w_fire", "w_air"],
-  "cardsPerLevel": [2, 3, 5, 8],
-  "goldPerLevel": [50, 100, 200, 400],
+  "startLevels": {
+    "w_water": 3,
+    "w_air": 3,
+    "w_shock": 3,
+    "w_fire": 3
+  },
+  "startLoadout": [
+    "w_water",
+    "w_shock",
+    "w_fire",
+    "w_air"
+  ],
+  "cardsPerLevel": [
+    2,
+    3,
+    5,
+    8
+  ],
+  "goldPerLevel": [
+    50,
+    100,
+    200,
+    400
+  ],
   "tier2Multiplier": 1.5,
   "cardChance": 0.25,
-  "tier2CardShare": 0.35
+  "tier2CardShare": 0.35,
+  "roles": {
+    "striker": {
+      "bossFactor": 1.15,
+      "note": "One big hit on a blocker or the main target."
+    },
+    "sweeper": {
+      "manyFactor": 0.7,
+      "note": "Hits every ground enemy at once."
+    },
+    "sniper": {
+      "note": "Picks the most dangerous small target first."
+    },
+    "breaker": {
+      "shieldFactor": 3.0,
+      "plateFactor": 3,
+      "note": "Cracks armour plates and shields."
+    }
+  }
 }

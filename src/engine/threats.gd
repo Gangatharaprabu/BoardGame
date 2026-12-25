@@ -1,0 +1,441 @@
+class_name Threats
+extends RefCounted
+## Tower roles, minions, tower damage and repair, hazard variants and boss powers.
+## Static helpers that work on a GameEngine's `state` and return events, so the main engine stays small.
+## Everything here is data-driven: which threats a level uses comes from the level in data/enemies.json,
+## so every region can teach its own threats in its own order, whichever regions the player opened first.
+
+## Snipers go for the dangerous small targets. Swarmers are left to sweepers (and scatter on their own).
+const SNIPER_ORDER := ["shielder", "healer", "biter", "bomber", "flyer", "blocker"]
+
+
+# ---------------------------------------------------------------- setup
+
+static func new_pad(e: GameEngine, weapon: String) -> Dictionary:
+	var hp := int(e.data.board.get("padHp", 3))
+	return {"weapon": weapon, "unlocked": false, "level": 0, "hp": hp, "max_hp": hp}
+
+
+static func minion_def(e: GameEngine, kind: String) -> Dictionary:
+	return e.data.enemies.get("minions", {}).get(kind, {})
+
+
+static func has_threat(e: GameEngine, name: String) -> bool:
+	return (e.state.get("threats", []) as Array).has(name)
+
+
+## Called by new_game once the base state exists: scales enemies for the level and prepares boss powers.
+static func setup(e: GameEngine, level: Dictionary) -> void:
+	var s := e.state
+	s.minions = []
+	s.next_uid = 1
+	s.threats = level.get("threats", []).duplicate()
+	s.level_cfg = {"minions": level.get("minions", []), "hazardKinds": level.get("hazardKinds", []),
+		"boulderChance": float(level.get("boulderChance", e.data.board.get("boulderChance", 0.35)))}
+	s.life_scale = float(level.get("lifeScale", 1.0))
+	s.damage_scale = float(level.get("damageScale", 1.0))
+	for en in s.enemies:
+		var d := e.enemy_def(en.id)
+		en.life = int(round(float(d.life) * s.life_scale))
+		en.max_life = en.life
+		en.boss = bool(d.get("boss", false))
+		var pw: Dictionary = d.get("powers", {})
+		en.powers = pw
+		if pw.has("plates"):
+			en.plates = {}
+			for el in pw.plates:
+				en.plates[el] = int(round(float(pw.plates[el]) * s.life_scale))
+			en.max_plates = en.plates.duplicate()
+		if pw.has("burrow"):
+			en.burrowed = false
+		if pw.has("airborne"):
+			en.max_altitude = int(round(float(pw.airborne.altitude) * s.life_scale))
+			en.altitude = en.max_altitude
+			en.grounded = 0
+		if pw.has("phases"):
+			en.phase = 1
+			en.cycle = "fire"
+		if pw.has("cycle"):
+			en.cycle = "fire"
+		en.charge = {}
+
+
+# ---------------------------------------------------------------- pads: damage and repair
+
+static func live_pads(e: GameEngine) -> Array:
+	var out := []
+	for t in e.state.pads:
+		var p: Dictionary = e.state.pads[t]
+		if p.unlocked and not p.get("broken", false):
+			out.append(t)
+	return out
+
+
+static func damage_pad(e: GameEngine, tile: int, amount: int, source: String, ev: Array) -> void:
+	var p: Dictionary = e.state.pads[tile]
+	if not p.unlocked or p.get("broken", false):
+		return
+	p.hp = maxi(0, int(p.hp) - amount)
+	ev.append({"type": "pad_damaged", "tile": tile, "hp": p.hp, "max_hp": p.max_hp, "amount": amount, "source": source})
+	if p.hp <= 0:
+		p.broken = true
+		ev.append({"type": "pad_broken", "tile": tile, "source": source})
+
+
+static func repair_cost(e: GameEngine, tile: int) -> int:
+	var p: Dictionary = e.state.pads[tile]
+	return int(e.data.board.get("repairBase", 30)) + int(e.data.board.get("repairPerLevel", 12)) * int(p.level)
+
+
+static func pad_needs_repair(e: GameEngine, tile: int) -> bool:
+	if not e.state.pads.has(tile):
+		return false
+	var p: Dictionary = e.state.pads[tile]
+	return p.unlocked and (p.get("broken", false) or int(p.hp) < int(p.max_hp))
+
+
+static func repair_pad(e: GameEngine, tile: int) -> Array:
+	if e.state.status != "playing" or not pad_needs_repair(e, tile):
+		return [e._err("Nothing to repair")]
+	var cost := repair_cost(e, tile)
+	if e.state.gold < cost:
+		return [e._err("Need %d gold" % cost)]
+	e.state.gold -= cost
+	var p: Dictionary = e.state.pads[tile]
+	p.hp = p.max_hp
+	p.broken = false
+	return [{"type": "pad_repaired", "tile": tile, "cost": cost}]
+
+
+## Effective level of a pad for damage: a rust hazard on its tile takes one level away.
+static func effective_level(e: GameEngine, tile: int) -> int:
+	var lv := int(e.state.pads[tile].level)
+	var h: Dictionary = e.state.hazards.get(tile, {})
+	if h.get("kind", "") == "rust":
+		lv -= 1
+	return maxi(1, lv)
+
+
+# ---------------------------------------------------------------- minions
+
+static func alive_minions(e: GameEngine, kind := "") -> Array:
+	return e.state.minions.filter(func(m): return m.life > 0 and (kind == "" or m.kind == kind))
+
+
+static func spawn_minion(e: GameEngine, kind: String, ev: Array) -> Dictionary:
+	var d := minion_def(e, kind)
+	var s := e.state
+	var life := int(round(float(d.life) * float(s.life_scale)))
+	var m := {"uid": s.next_uid, "kind": kind, "life": life, "max_life": life, "tile": -1, "pad": -1, "fuse": int(d.get("fuse", 0)), "age": 0}
+	s.next_uid += 1
+	var pads := live_pads(e)
+	if kind in ["biter", "bomber"] and not pads.is_empty():
+		m.pad = pads[e.rng.randi_range(0, pads.size() - 1)]
+	if kind == "blocker":
+		var taken: Array = s.minions.filter(func(x): return x.kind == "blocker" and x.life > 0).map(func(x): return x.tile)
+		var free: Array = GameEngine.step_tiles().filter(func(t): return not taken.has(t) and t != s.hero.pos and t > 2)
+		m.tile = free[e.rng.randi_range(0, free.size() - 1)]
+	s.minions.append(m)
+	ev.append({"type": "minion_spawned", "uid": m.uid, "kind": kind, "life": life, "tile": m.tile, "pad": m.pad})
+	return m
+
+
+static func spawn_wave(e: GameEngine, ev: Array) -> void:
+	var s := e.state
+	for cfg in s.level_cfg.minions:
+		var first := int(cfg.get("first", 1))
+		var every := maxi(1, int(cfg.get("every", 5)))
+		if s.rolls_used < first or (s.rolls_used - first) % every != 0:
+			continue
+		var pool: Array = cfg.get("pool", [cfg.get("kind", "swarmer")])
+		var count_range: Array = cfg.get("count", [1, 1])
+		var n := e.rng.randi_range(int(count_range[0]), int(count_range[1]))
+		for i in n:
+			var kind: String = pool[e.rng.randi_range(0, pool.size() - 1)]
+			var cap := int(cfg.get("maxAlive", 5))
+			if alive_minions(e, kind).size() >= cap:
+				continue
+			spawn_minion(e, kind, ev)
+
+
+static func random_live_pad(e: GameEngine) -> int:
+	var pads := live_pads(e)
+	if pads.is_empty():
+		return -1
+	return pads[e.rng.randi_range(0, pads.size() - 1)]
+
+
+## Minions act once per roll, after the demons.
+static func minions_act(e: GameEngine, ev: Array) -> void:
+	var s := e.state
+	for m in s.minions:
+		if m.life <= 0:
+			continue
+		m.age += 1
+		var d := minion_def(e, m.kind)
+		match m.kind:
+			"swarmer":
+				if e.rng.randf() < float(d.get("chipChance", 0.25)):
+					var t := random_live_pad(e)
+					if t >= 0:
+						ev.append({"type": "minion_attack", "uid": m.uid, "tile": t})
+						damage_pad(e, t, 1, "swarmer", ev)
+			"biter":
+				if m.pad < 0 or not live_pads(e).has(m.pad):
+					m.pad = random_live_pad(e)
+				if m.pad >= 0:
+					ev.append({"type": "minion_attack", "uid": m.uid, "tile": m.pad})
+					damage_pad(e, m.pad, 1, "biter", ev)
+			"bomber":
+				m.fuse -= 1
+				if m.fuse > 0:
+					ev.append({"type": "minion_fuse", "uid": m.uid, "fuse": m.fuse})
+				else:
+					if m.pad < 0 or not live_pads(e).has(m.pad):
+						m.pad = random_live_pad(e)
+					m.life = 0
+					ev.append({"type": "minion_exploded", "uid": m.uid, "tile": m.pad})
+					if m.pad >= 0:
+						damage_pad(e, m.pad, int(d.get("blast", 2)), "bomber", ev)
+			"flyer":
+				if m.age % 2 == 0:
+					var t2 := random_live_pad(e)
+					if t2 >= 0:
+						ev.append({"type": "minion_attack", "uid": m.uid, "tile": t2})
+						damage_pad(e, t2, 1, "flyer", ev)
+			"healer":
+				for en in e._alive_enemies():
+					var heal := int(ceil(float(en.max_life) * float(d.get("healPct", 0.05))))
+					en.life = mini(en.max_life, en.life + heal)
+					ev.append({"type": "enemy_healed", "enemy": s.enemies.find(en), "amount": heal, "life": en.life, "uid": m.uid})
+					break
+	# some minions scatter after a while
+	for m in s.minions:
+		var span := int(minion_def(e, m.kind).get("lifespan", 0))
+		if m.life > 0 and span > 0 and m.age >= span:
+			m.life = 0
+			ev.append({"type": "minion_left", "uid": m.uid, "kind": m.kind})
+	s.minions = s.minions.filter(func(m): return m.life > 0)
+
+
+## A blocker on the tile the hero steps onto hurts the hero until it is destroyed.
+static func on_step(e: GameEngine, tile: int, ev: Array) -> void:
+	for m in alive_minions(e, "blocker"):
+		if m.tile == tile:
+			var dmg := int(round(float(minion_def(e, "blocker").get("hitDamage", 10)) * float(e.state.damage_scale)))
+			e.state.hero.life = maxi(0, e.state.hero.life - dmg)
+			ev.append({"type": "blocker_hit", "uid": m.uid, "tile": tile, "amount": dmg, "life": e.state.hero.life})
+
+
+# ---------------------------------------------------------------- tower roles and targeting
+
+static func role_of(e: GameEngine, weapon_id: String) -> String:
+	return str(e.weapon_def(weapon_id).get("role", "striker"))
+
+
+static func anti_air(e: GameEngine, weapon_id: String) -> bool:
+	return bool(e.weapon_def(weapon_id).get("antiAir", false))
+
+
+static func _reachable_minions(e: GameEngine, aa: bool) -> Array:
+	return e.state.minions.filter(func(m): return m.life > 0 and (m.kind != "flyer" or aa))
+
+
+## Who a tower shoots at, by role. Enemy entries are the enemy dictionaries, minion entries the minion dictionaries.
+static func pick_targets(e: GameEngine, role: String, aa: bool, combo: Dictionary) -> Array:
+	var mains := e._alive_enemies()
+	var near := _reachable_minions(e, aa)
+	var out := []
+	match role:
+		"sweeper":
+			out = mains + near
+		"sniper":
+			for kind in SNIPER_ORDER:
+				var found := near.filter(func(m): return m.kind == kind)
+				if not found.is_empty():
+					out = [found[0]]
+					break
+			if out.is_empty():
+				out = [mains[0]]
+		"breaker":
+			var sh := near.filter(func(m): return m.kind == "shielder")
+			out = [sh[0]] if not sh.is_empty() else [mains[0]]
+		_:
+			var bl := near.filter(func(m): return m.kind == "blocker")
+			out = [bl[0]] if not bl.is_empty() else [mains[0]]
+	if combo.get("hitsAll", false):
+		for m in mains:
+			if not out.has(m):
+				out.append(m)
+	return out
+
+
+static func _is_minion(t: Dictionary) -> bool:
+	return t.has("uid")
+
+
+static func idx_of(e: GameEngine, t: Dictionary) -> int:
+	for i in e.state.enemies.size():
+		if is_same(e.state.enemies[i], t):
+			return i
+	return -1
+
+
+## One tower shot at one target, with role bonuses, immunities and boss powers applied.
+static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role: String, aa: bool, combo: Dictionary, many: bool, ev: Array) -> void:
+	var s := e.state
+	var crit: bool = e.rng.randf() < float(e.data.board.get("critChance", 0.0))
+	var crit_mult: float = float(e.data.board.get("critMultiplier", 2.0)) if crit else 1.0
+	var rolecfg: Dictionary = e.data.towers.get("roles", {}).get(role, {})
+	if _is_minion(t):
+		var raw := base * crit_mult * float(combo.damageMultiplier)
+		if role == "breaker" and t.kind == "shielder":
+			raw *= float(rolecfg.get("shieldFactor", 3.0))
+		var dmg := maxi(1, int(round(raw)))
+		t.life = maxi(0, t.life - dmg)
+		ev.append({"type": "minion_hit", "uid": t.uid, "kind": t.kind, "damage": dmg, "life": t.life, "crit": crit})
+		if t.life <= 0:
+			var gold := int(minion_def(e, t.kind).get("gold", 5))
+			s.gold += gold
+			ev.append({"type": "minion_defeated", "uid": t.uid, "kind": t.kind, "gold": gold, "tile": t.tile})
+		return
+	# a main enemy
+	var mult := e.matchup(element, t.element)
+	var raw2 := base * mult * crit_mult * float(combo.damageMultiplier) * (1.0 + e.gear_hunt(t.element))
+	if role == "sweeper" and many:
+		raw2 *= float(rolecfg.get("manyFactor", 0.7))
+	if role == "striker" and t.get("boss", false):
+		raw2 *= float(rolecfg.get("bossFactor", 1.15))
+	var immune := ""
+	var plate_el := ""
+	var altitude_hit := false
+	if t.get("burrowed", false):
+		immune = "burrowed"
+	elif not alive_minions(e, "shielder").is_empty():
+		immune = "shield"
+	elif t.has("altitude") and t.altitude > 0 and not aa:
+		immune = "airborne"
+	elif t.has("plates") and int(t.plates.get(element, 0)) > 0:
+		plate_el = element
+	elif t.get("phase", 1) >= 3 and t.has("cycle") and t.cycle == element:
+		immune = "element"
+	elif t.has("cycle") and t.get("phase", 0) == 0 and t.powers.has("cycle") and t.cycle == element:
+		immune = "element"
+	if immune == "" and plate_el == "" and t.has("altitude") and t.altitude > 0 and aa:
+		altitude_hit = true
+	if immune == "" and t.get("phase", 1) == 2 and role != "breaker":
+		raw2 *= float(t.powers.get("armour", 0.6))
+	var dmg2 := maxi(1, int(round(raw2)))
+	var ev_hit := {"type": "enemy_hit", "enemy": idx_of(e, t), "damage": 0, "life": t.life, "stunned": t.stun > 0, "crit": crit,
+		"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else ""), "immune": immune}
+	if immune != "":
+		ev.append(ev_hit)
+		return
+	if plate_el != "":
+		var pd := dmg2 * (int(rolecfg.get("plateFactor", 3)) if role == "breaker" else 1)
+		t.plates[plate_el] = maxi(0, int(t.plates[plate_el]) - pd)
+		ev_hit.plate = plate_el
+		ev_hit.plate_hp = t.plates[plate_el]
+		ev.append(ev_hit)
+		if t.plates[plate_el] <= 0:
+			ev.append({"type": "plate_broken", "enemy": idx_of(e, t), "element": plate_el})
+		return
+	if altitude_hit:
+		t.altitude = maxi(0, int(t.altitude) - dmg2)
+		ev_hit.altitude = t.altitude
+		ev_hit.damage = dmg2
+		ev.append(ev_hit)
+		if t.altitude <= 0:
+			t.grounded = int(t.powers.airborne.get("groundRolls", 4))
+			ev.append({"type": "boss_fall", "enemy": idx_of(e, t), "rolls": t.grounded})
+		return
+	t.life = maxi(0, t.life - dmg2)
+	if combo.get("stunRolls", 0) > 0:
+		t.stun = int(combo.stunRolls)
+		ev_hit.stunned = true
+	ev_hit.damage = dmg2
+	ev_hit.life = t.life
+	ev.append(ev_hit)
+	if t.life > 0 and t.powers.has("phases"):
+		_check_phase(e, t, ev)
+	if t.life <= 0:
+		var dust := int(e.data.board.sundustPerKill)
+		s.sundust += dust
+		ev.append({"type": "enemy_defeated", "enemy": idx_of(e, t), "sundust": dust})
+
+
+static func _check_phase(e: GameEngine, t: Dictionary, ev: Array) -> void:
+	var frac := float(t.life) / float(t.max_life)
+	var want := 1
+	if frac <= 0.25:
+		want = 4
+	elif frac <= 0.5:
+		want = 3
+	elif frac <= 0.75:
+		want = 2
+	if want > int(t.phase):
+		t.phase = want
+		ev.append({"type": "boss_phase", "enemy": idx_of(e, t), "phase": want})
+
+
+# ---------------------------------------------------------------- the demons' extra turn
+
+## Runs after the demons place their hazards: boulders, boss powers, minions, then new arrivals.
+static func after_demons(e: GameEngine, ev: Array) -> void:
+	var s := e.state
+	if has_threat(e, "boulders"):
+		for i in s.enemies.size():
+			var en: Dictionary = s.enemies[i]
+			if en.life <= 0 or en.stun > 0:
+				continue
+			if e.rng.randf() < float(s.level_cfg.boulderChance):
+				var t := random_live_pad(e)
+				if t >= 0:
+					ev.append({"type": "boulder_strike", "enemy": i, "tile": t})
+					damage_pad(e, t, 1, "boulder", ev)
+	for i in s.enemies.size():
+		var en2: Dictionary = s.enemies[i]
+		if en2.life > 0:
+			_boss_turn(e, en2, i, ev)
+	minions_act(e, ev)
+	spawn_wave(e, ev)
+
+
+static func _boss_turn(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> void:
+	var s := e.state
+	var pw: Dictionary = en.powers
+	# a charged strike lands the roll after it was wound up
+	if not en.charge.is_empty() and s.rolls_used > int(en.charge.roll):
+		var tile := int(en.charge.tile)
+		en.charge = {}
+		ev.append({"type": "charge_hit", "enemy": idx, "tile": tile})
+		if e.state.pads.has(tile):
+			damage_pad(e, tile, int(pw.get("charge", {}).get("damage", 2)), "charge", ev)
+	if pw.has("burrow"):
+		if s.rolls_used % 2 == 1:
+			en.burrowed = true
+		else:
+			en.burrowed = false
+		ev.append({"type": "boss_burrow", "enemy": idx, "burrowed": en.burrowed})
+		if not en.burrowed and pw.has("charge"):
+			_start_charge(e, en, idx, ev)
+	elif pw.has("charge") and s.rolls_used % int(pw.charge.get("every", 3)) == 0:
+		_start_charge(e, en, idx, ev)
+	if pw.has("airborne") and int(en.grounded) > 0:
+		en.grounded -= 1
+		if en.grounded <= 0:
+			en.altitude = en.max_altitude
+			ev.append({"type": "boss_rise", "enemy": idx, "altitude": en.altitude})
+	if (pw.has("phases") and int(en.phase) >= 3) or pw.has("cycle"):
+		if s.rolls_used % int(pw.get("cycleEvery", 3)) == 0:
+			var order: Array = ["fire", "water", "shock", "air"]
+			en.cycle = order[(order.find(en.cycle) + 1) % order.size()]
+			ev.append({"type": "boss_cycle", "enemy": idx, "element": en.cycle})
+
+
+static func _start_charge(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> void:
+	var t := random_live_pad(e)
+	if t < 0:
+		return
+	en.charge = {"tile": t, "roll": e.state.rolls_used}
+	ev.append({"type": "charge_start", "enemy": idx, "tile": t})

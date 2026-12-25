@@ -24,6 +24,15 @@ static func _spend_once(engine: GameEngine) -> bool:
 		if d >= 1 and d <= 6:
 			reach.append(t)
 
+	# 0. Mend broken towers first, then damaged ones.
+	var worst := -1
+	for t in s.pads:
+		if Threats.pad_needs_repair(engine, t) and s.gold >= Threats.repair_cost(engine, t):
+			if worst == -1 or (s.pads[t].get("broken", false) and not s.pads[worst].get("broken", false)):
+				worst = t
+	if worst != -1 and (s.pads[worst].get("broken", false) or s.pads[worst].hp <= 1):
+		return engine.repair_pad(worst)[0].type != "error"
+
 	# 1. Weapons can only be unlocked by standing on their tile: do it as soon as we can afford it.
 	var here: int = s.hero.pos
 	if s.pads.has(here) and not s.pads[here].unlocked and s.gold >= engine.pad_unlock_cost(here):

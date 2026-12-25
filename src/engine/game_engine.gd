@@ -135,7 +135,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 	var pads := {}
 	var idx := 0
 	for t in pad_tiles():
-		pads[t] = {"weapon": loadout[idx % LOADOUT_SIZE], "unlocked": false, "level": 0}
+		pads[t] = Threats.new_pad(self, loadout[idx % LOADOUT_SIZE])
 		idx += 1
 
 	var enemies := []
@@ -168,6 +168,9 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"chest_ready_at": {},
 	}
 	state.hero.life = max_life()
+	state.hero.frozen = 0
+	state.hero.burn = 0
+	Threats.setup(self, level)
 
 
 func carry_over() -> Dictionary:
@@ -343,13 +346,13 @@ func equip_tower(id: String, slot: int) -> Array:
 			continue
 		var tiles := pad_tiles()
 		for j in [k, k + LOADOUT_SIZE]:
-			state.pads[tiles[j]] = {"weapon": state.loadout[k], "unlocked": false, "level": 0}
+			state.pads[tiles[j]] = Threats.new_pad(self, state.loadout[k])
 	return [{"type": "tower_equipped", "id": id, "slot": slot, "replaced": other if from < 0 else ""}]
 
 
 func weapon_damage(tile: int) -> float:
 	var pad: Dictionary = state.pads[tile]
-	return _scaled(weapon_def(pad.weapon).damage, pad.level)
+	return _scaled(weapon_def(pad.weapon).damage, Threats.effective_level(self, tile))
 
 
 func gear_upgrade_cost(slot: String) -> int:
@@ -469,6 +472,14 @@ func roll(forced: int = 0) -> Array:
 	var move := r
 	state.rolls_used += 1
 	ev.append({"type": "roll", "value": r, "move": move, "weakened": state.weak_now > 0.0})
+	if int(hero.get("burn", 0)) > 0:
+		hero.burn -= 1
+		var burn := maxi(1, int(round(float(data.board.get("burnDamage", 5)) * float(state.damage_scale))))
+		hero.life = maxi(0, hero.life - burn)
+		ev.append({"type": "burn_tick", "amount": burn, "life": hero.life})
+		if hero.life <= 0:
+			_lose("Your hero burned.", ev)
+			return ev
 
 	# Move one tile at a time. Gold is paid on every step tile crossed or landed on.
 	# Hazards do NOT trigger while crossing: only when the hero lands on the tile (see _land).
@@ -478,9 +489,17 @@ func roll(forced: int = 0) -> Array:
 		if hero.pos == 0:
 			ev.append({"type": "start_passed"})
 		if tile_kind(hero.pos) == "step":
-			var g := int(data.board.goldPerStepTile)
-			state.gold += g
-			ev.append({"type": "gold", "amount": g, "tile": hero.pos})
+			if int(hero.get("frozen", 0)) > 0:
+				hero.frozen = 0
+				ev.append({"type": "gold_skipped", "tile": hero.pos})
+			else:
+				var g := int(data.board.goldPerStepTile)
+				state.gold += g
+				ev.append({"type": "gold", "amount": g, "tile": hero.pos})
+		Threats.on_step(self, hero.pos, ev)
+		if hero.life <= 0:
+			_lose("Your hero fell.", ev)
+			return ev
 
 	_land(hero.pos, ev)
 	if state.status != "playing":
@@ -602,6 +621,10 @@ func _land(tile: int, ev: Array) -> void:
 		ev.append({"type": "multiplier_armed", "tile": tile, "value": state.attack_mult})
 	if kind == "step" and state.pads.has(tile):
 		var pad: Dictionary = state.pads[tile]
+		if pad.unlocked and pad.get("broken", false):
+			ev.append({"type": "pad_skipped", "tile": tile})
+			state.last_weapon_element = ""
+			return
 		if pad.unlocked:
 			_fire(tile, ev)
 			return
@@ -647,31 +670,23 @@ func _fire(tile: int, ev: Array) -> void:
 	var boost: float = float(state.get("attack_mult", 1.0))
 	base *= boost
 	state.attack_mult = 1.0
-	var alive := _alive_enemies()
-	var targets: Array = alive if combo.get("hitsAll", false) else [alive[0]]
-
+	var role := Threats.role_of(self, pad.weapon)
+	var aa := Threats.anti_air(self, pad.weapon)
+	var targets: Array = Threats.pick_targets(self, role, aa, combo)
+	var enemy_targets := targets.filter(func(t): return not t.has("uid"))
 	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element, "level": int(pad.level), "multiplier": boost,
-		"double": double, "weakened": weakened, "prev_element": prev, "combo": combo.name, "targets": targets.map(func(t): return state.enemies.find(t))})
-
+		"double": double, "weakened": weakened, "prev_element": prev, "combo": combo.name, "role": role,
+		"targets": enemy_targets.map(func(t): return Threats.idx_of(self, t)),
+		"minion_targets": targets.filter(func(t): return t.has("uid")).map(func(t): return t.uid)})
+	var many := targets.size() > 1
 	for t in targets:
-		var mult := matchup(element, t.element)
-		var crit: bool = rng.randf() < float(data.board.get("critChance", 0.0))
-		var crit_mult: float = float(data.board.get("critMultiplier", 2.0)) if crit else 1.0
-		var dmg := maxi(1, int(round(base * mult * crit_mult * float(combo.damageMultiplier) * (1.0 + gear_hunt(t.element)))))
-		t.life = maxi(0, t.life - dmg)
-		if combo.get("stunRolls", 0) > 0:
-			t.stun = int(combo.stunRolls)
-		ev.append({"type": "enemy_hit", "enemy": state.enemies.find(t), "damage": dmg,
-			"life": t.life, "stunned": t.stun > 0, "crit": crit,
-			"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else "")})
-		if t.life <= 0:
-			var dust := int(data.board.sundustPerKill)
-			state.sundust += dust
-			ev.append({"type": "enemy_defeated", "enemy": state.enemies.find(t), "sundust": dust})
+		Threats.hit(self, t, base, element, role, aa, combo, many, ev)
+	state.minions = state.minions.filter(func(m): return m.life > 0)
 
 	state.last_weapon_element = "" if double else element
 	if _alive_enemies().is_empty():
 		state.status = "won"
+		state.minions = []
 		ev.append({"type": "game_won", "rolls_used": state.rolls_used})
 
 
@@ -684,8 +699,11 @@ func _alive_enemies() -> Array:
 func _enemy_phase(ev: Array) -> void:
 	# Existing hazards age first, so a hazard placed this roll lasts its full duration.
 	for tile in state.hazards.keys():
-		state.hazards[tile].remaining -= 1
-		if state.hazards[tile].remaining <= 0:
+		var hz: Dictionary = state.hazards[tile]
+		hz.remaining -= 1
+		if hz.kind == "poison" and hz.remaining % 2 == 0 and state.pads.has(tile):
+			Threats.damage_pad(self, tile, 1, "poison", ev)
+		if hz.remaining <= 0:
 			state.hazards.erase(tile)
 			ev.append({"type": "hazard_expired", "tile": tile})
 
@@ -698,42 +716,86 @@ func _enemy_phase(ev: Array) -> void:
 			ev.append({"type": "enemy_stunned", "enemy": i})
 			continue
 		var atk: Dictionary = enemy_def(e.id).attack
+		var kinds: Array = atk.kinds.duplicate()
+		kinds.append_array(state.level_cfg.hazardKinds)
+		var count := int(atk.tilesPerRoll) * (2 if int(e.get("phase", 1)) >= 4 else 1)
 		var placed := []
-		for n in int(atk.tilesPerRoll):
-			var free := step_tiles().filter(func(t): return not state.hazards.has(t))
-			if free.is_empty():
-				break
-			var tile: int = free[rng.randi_range(0, free.size() - 1)]
-			var kinds: Array = atk.kinds
-			var kind: String = kinds[rng.randi_range(0, kinds.size() - 1)]
-			# damage splashes come in three strengths: the darker the shade, the harder it hits
-			var mults: Array = data.board.hazardTierMultipliers
-			var tier := rng.randi_range(0, mults.size() - 1) if kind == "damage" else 0
-			state.hazards[tile] = {"element": e.element, "kind": kind, "tier": tier,
-				"damage": int(round(float(atk.damage) * float(mults[tier]))),
-				"weaken": float(atk.get("weakenFactor", 0.5)),
-				"remaining": int(atk.durationRolls)}
-			placed.append({"tile": tile, "kind": kind, "element": e.element, "tier": tier})
+		for n in count:
+			var h := _place_hazard(e, atk, kinds)
+			if not h.is_empty():
+				placed.append(h)
 		ev.append({"type": "enemy_attack", "enemy": i, "hazards": placed})
+	Threats.after_demons(self, ev)
+
+
+## Puts one hazard on the board; returns its description for the event, or {} when there was no room.
+func _place_hazard(e: Dictionary, atk: Dictionary, kinds: Array) -> Dictionary:
+	var pad_kinds := ["rust", "poison"]
+	var tile := -1
+	var kind := ""
+	if kinds.any(func(k): return pad_kinds.has(k)):
+		kind = kinds[rng.randi_range(0, kinds.size() - 1)]
+		var pool: Array
+		if pad_kinds.has(kind):
+			pool = Threats.live_pads(self).filter(func(t): return not state.hazards.has(t))
+		else:
+			pool = step_tiles().filter(func(t): return not state.hazards.has(t))
+		if pool.is_empty():
+			return {}
+		tile = pool[rng.randi_range(0, pool.size() - 1)]
+	else:
+		var free := step_tiles().filter(func(t): return not state.hazards.has(t))
+		if free.is_empty():
+			return {}
+		tile = free[rng.randi_range(0, free.size() - 1)]
+		kind = kinds[rng.randi_range(0, kinds.size() - 1)]
+	# damage splashes come in three strengths: the darker the shade, the harder it hits
+	var mults: Array = data.board.hazardTierMultipliers
+	var tier := rng.randi_range(0, mults.size() - 1) if kind == "damage" else 0
+	var dmg_mult: float = float(mults[tier]) * (0.5 if kind == "scorch" else 1.0)
+	var life := int(atk.durationRolls)
+	if kind in ["rust", "poison"]:
+		life = int(data.board.get("padHazardRolls", 5))
+	state.hazards[tile] = {"element": e.element, "kind": kind, "tier": tier,
+		"damage": int(round(float(atk.damage) * dmg_mult * float(state.damage_scale))),
+		"weaken": float(atk.get("weakenFactor", 0.5)),
+		"remaining": life}
+	return {"tile": tile, "kind": kind, "element": e.element, "tier": tier}
 
 
 func _trigger_hazard(tile: int, ev: Array) -> void:
 	var h: Dictionary = state.hazards[tile]
 	state.hazards.erase(tile)
-	if h.kind == "damage":
-		var dmg := maxi(1, int(round(float(h.damage) * (1.0 - gear_ward(h.element)))))
-		state.hero.life = maxi(0, state.hero.life - dmg)
-		ev.append({"type": "hazard_hit", "tile": tile, "kind": "damage", "element": h.element,
-			"tier": int(h.get("tier", 0)), "amount": dmg, "life": state.hero.life})
-	else:
-		state.hero.weak = float(h.weaken)
-		ev.append({"type": "hazard_hit", "tile": tile, "kind": "weaken", "element": h.element,
-			"tier": 0, "amount": 0, "factor": float(h.weaken), "life": state.hero.life})
+	match h.kind:
+		"damage", "scorch":
+			var dmg := maxi(1, int(round(float(h.damage) * (1.0 - gear_ward(h.element)))))
+			state.hero.life = maxi(0, state.hero.life - dmg)
+			if h.kind == "scorch":
+				state.hero.burn = 2
+			ev.append({"type": "hazard_hit", "tile": tile, "kind": h.kind, "element": h.element,
+				"tier": int(h.get("tier", 0)), "amount": dmg, "life": state.hero.life})
+		"freeze":
+			state.hero.frozen = 1
+			ev.append({"type": "hazard_hit", "tile": tile, "kind": "freeze", "element": h.element,
+				"tier": 0, "amount": 0, "life": state.hero.life})
+		"rust", "poison":
+			# landing next to the tower cleans the hazard off it
+			ev.append({"type": "hazard_hit", "tile": tile, "kind": h.kind, "element": h.element,
+				"tier": 0, "amount": 0, "cleansed": true, "life": state.hero.life})
+		_:
+			state.hero.weak = float(h.weaken)
+			ev.append({"type": "hazard_hit", "tile": tile, "kind": "weaken", "element": h.element,
+				"tier": 0, "amount": 0, "factor": float(h.weaken), "life": state.hero.life})
 
 
 func _lose(reason: String, ev: Array) -> void:
 	state.status = "lost"
 	ev.append({"type": "game_lost", "reason": reason})
+
+
+## Mends a damaged or broken tower for gold (one tap in the game).
+func repair_pad(tile: int) -> Array:
+	return Threats.repair_pad(self, tile)
 
 
 func _err(msg: String) -> Dictionary:

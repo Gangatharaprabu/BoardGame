@@ -9,6 +9,11 @@ func _init() -> void:
 	if args.size() > 0:
 		n = int(args[0])
 	var data := GameEngine.load_data()
+	# `-- 100 plain` strips minions, threats and scaling, to see what a level was like before the variations
+	if args.size() > 1 and args[1] == "plain":
+		for l in data.enemies.levels:
+			for k in ["minions", "threats", "hazardKinds", "lifeScale", "damageScale"]:
+				l.erase(k)
 	print("Bot simulation, %d games per level" % n)
 	for lid in GameEngine.new(data).level_ids():
 		var wins := 0

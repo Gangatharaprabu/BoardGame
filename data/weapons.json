@@ -14,7 +14,8 @@
       "upgradeCost": {
         "base": 40,
         "growth": 1.6
-      }
+      },
+      "role": "striker"
     },
     {
       "id": "w_air",
@@ -29,7 +30,9 @@
       "upgradeCost": {
         "base": 40,
         "growth": 1.6
-      }
+      },
+      "role": "sniper",
+      "antiAir": true
     },
     {
       "id": "w_shock",
@@ -44,7 +47,9 @@
       "upgradeCost": {
         "base": 40,
         "growth": 1.6
-      }
+      },
+      "role": "sniper",
+      "antiAir": true
     },
     {
       "id": "w_fire",
@@ -59,7 +64,8 @@
       "upgradeCost": {
         "base": 40,
         "growth": 1.6
-      }
+      },
+      "role": "striker"
     },
     {
       "id": "w_water2",
@@ -75,7 +81,8 @@
       "upgradeCost": {
         "base": 70,
         "growth": 1.6
-      }
+      },
+      "role": "sweeper"
     },
     {
       "id": "w_air2",
@@ -91,7 +98,9 @@
       "upgradeCost": {
         "base": 70,
         "growth": 1.6
-      }
+      },
+      "role": "sweeper",
+      "antiAir": true
     },
     {
       "id": "w_shock2",
@@ -107,7 +116,9 @@
       "upgradeCost": {
         "base": 70,
         "growth": 1.6
-      }
+      },
+      "role": "striker",
+      "antiAir": true
     },
     {
       "id": "w_fire2",
@@ -123,7 +134,8 @@
       "upgradeCost": {
         "base": 70,
         "growth": 1.6
-      }
+      },
+      "role": "breaker"
     }
   ],
   "combos": [

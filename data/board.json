@@ -65,5 +65,11 @@
       "weight": 10,
       "gold": 400
     }
-  ]
+  ],
+  "padHp": 4,
+  "repairBase": 15,
+  "repairPerLevel": 6,
+  "boulderChance": 0.35,
+  "burnDamage": 5,
+  "padHazardRolls": 5
 }

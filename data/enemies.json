@@ -9,30 +9,670 @@
         "e_water"
       ],
       "node": "Misty Ford",
-      "narrative": "The river spirit has flooded the old road. The villagers cannot cross until its storm of water is broken."
+      "narrative": "The river spirit has flooded the old road. The villagers cannot cross until its storm of water is broken.",
+      "region": "meadow",
+      "index": 0
     },
     {
       "id": "level_02",
       "name": "Fire and Water",
-      "roundLimit": 30,
+      "roundLimit": 24,
       "enemies": [
         "e_fire",
         "e_water"
       ],
       "node": "Ember Ruins",
-      "narrative": "Fire and water demons share the ruined temple and feed on each other's rage. Strike the one the elements favour."
+      "narrative": "Fire and water demons share the ruined temple and feed on each other's rage. Strike the one the elements favour.",
+      "region": "meadow",
+      "index": 1,
+      "threats": [
+        "swarmers"
+      ],
+      "minions": [
+        {
+          "kind": "swarmer",
+          "first": 2,
+          "every": 5,
+          "count": [
+            2,
+            3
+          ],
+          "maxAlive": 4
+        }
+      ]
     },
     {
       "id": "level_03",
       "name": "The Demon Trio",
-      "roundLimit": 42,
+      "roundLimit": 34,
       "enemies": [
         "e_fire",
         "e_water",
         "e_storm"
       ],
       "node": "Storm Sanctum",
-      "narrative": "The three demons gather at the sanctum. Only a hero with a full set of gear and a lucky streak will leave it standing."
+      "narrative": "The three demons gather at the sanctum. Only a hero with a full set of gear and a lucky streak will leave it standing.",
+      "region": "meadow",
+      "index": 2,
+      "threats": [
+        "swarmers",
+        "boulders"
+      ],
+      "minions": [
+        {
+          "kind": "swarmer",
+          "first": 2,
+          "every": 5,
+          "count": [
+            2,
+            3
+          ],
+          "maxAlive": 4
+        }
+      ],
+      "boulderChance": 0.15
+    },
+    {
+      "id": "level_04",
+      "region": "meadow",
+      "index": 3,
+      "name": "Boulder Pass",
+      "roundLimit": 52,
+      "enemies": [
+        "e_fire",
+        "e_storm"
+      ],
+      "node": "Boulder Pass",
+      "narrative": "Two demons rain boulders on the pass, and the makara crawl up to gnaw your towers. Strike them down before the towers fall.",
+      "threats": [
+        "swarmers",
+        "boulders",
+        "biters"
+      ],
+      "minions": [
+        {
+          "kind": "swarmer",
+          "first": 2,
+          "every": 5,
+          "count": [
+            2,
+            3
+          ],
+          "maxAlive": 4
+        },
+        {
+          "kind": "biter",
+          "first": 3,
+          "every": 7,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "boulderChance": 0.15
+    },
+    {
+      "id": "north_1",
+      "region": "north",
+      "index": 0,
+      "name": "Frozen Pass",
+      "roundLimit": 34,
+      "enemies": [
+        "e_water"
+      ],
+      "node": "Frozen Pass",
+      "narrative": "An ice demon hides behind an asura shield bearer. Break the shield first, then the demon.",
+      "threats": [
+        "shields"
+      ],
+      "minions": [
+        {
+          "kind": "shielder",
+          "first": 2,
+          "every": 8,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "lifeScale": 1.2,
+      "damageScale": 1.1
+    },
+    {
+      "id": "north_2",
+      "region": "north",
+      "index": 1,
+      "name": "Icy Ledge",
+      "roundLimit": 38,
+      "enemies": [
+        "e_water"
+      ],
+      "node": "Icy Ledge",
+      "narrative": "The ledge is glazed with frost. Step on a frozen tile and your next step earns no gold.",
+      "threats": [
+        "shields",
+        "frost"
+      ],
+      "minions": [
+        {
+          "kind": "shielder",
+          "first": 2,
+          "every": 8,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "freeze"
+      ],
+      "lifeScale": 1.25,
+      "damageScale": 1.1
+    },
+    {
+      "id": "north_3",
+      "region": "north",
+      "index": 2,
+      "name": "Crystal Cave",
+      "roundLimit": 40,
+      "enemies": [
+        "e_frost_mini"
+      ],
+      "node": "Crystal Cave",
+      "narrative": "A frost rakshasa wears one plate of crystal armour. Water bounces off it until the plate breaks.",
+      "threats": [
+        "shields",
+        "frost",
+        "plates"
+      ],
+      "minions": [
+        {
+          "kind": "shielder",
+          "first": 3,
+          "every": 9,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "freeze"
+      ],
+      "lifeScale": 1.3,
+      "damageScale": 1.15
+    },
+    {
+      "id": "north_4",
+      "region": "north",
+      "index": 3,
+      "name": "Hima Rakshasa",
+      "roundLimit": 52,
+      "enemies": [
+        "e_ice_titan"
+      ],
+      "node": "Snow Throne",
+      "narrative": "The Snow Titan floats three mandala plates, one for each element. Break a plate and that element bites again.",
+      "threats": [
+        "shields",
+        "frost",
+        "plates"
+      ],
+      "minions": [
+        {
+          "kind": "shielder",
+          "first": 3,
+          "every": 10,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "freeze"
+      ],
+      "lifeScale": 1.45,
+      "damageScale": 1.2
+    },
+    {
+      "id": "east_1",
+      "region": "east",
+      "index": 0,
+      "name": "Dune Road",
+      "roundLimit": 38,
+      "enemies": [
+        "e_fire"
+      ],
+      "node": "Dune Road",
+      "narrative": "Clay-pot bombers waddle toward your towers with a lit wick. Shoot them before the fuse runs out.",
+      "threats": [
+        "bombers"
+      ],
+      "minions": [
+        {
+          "kind": "bomber",
+          "first": 2,
+          "every": 5,
+          "count": [
+            1,
+            2
+          ],
+          "maxAlive": 2
+        }
+      ],
+      "lifeScale": 1.6,
+      "damageScale": 1.1
+    },
+    {
+      "id": "east_2",
+      "region": "east",
+      "index": 1,
+      "name": "Scorched Fields",
+      "roundLimit": 40,
+      "enemies": [
+        "e_fire"
+      ],
+      "node": "Scorched Fields",
+      "narrative": "The ground is scorched. A burning tile hurts the hero for two more rolls.",
+      "threats": [
+        "bombers",
+        "scorch"
+      ],
+      "minions": [
+        {
+          "kind": "bomber",
+          "first": 2,
+          "every": 5,
+          "count": [
+            1,
+            2
+          ],
+          "maxAlive": 2
+        }
+      ],
+      "hazardKinds": [
+        "scorch"
+      ],
+      "lifeScale": 1.65,
+      "damageScale": 1.1
+    },
+    {
+      "id": "east_3",
+      "region": "east",
+      "index": 2,
+      "name": "Cactus Gate",
+      "roundLimit": 52,
+      "enemies": [
+        "e_dune_brute"
+      ],
+      "node": "Cactus Gate",
+      "narrative": "A yaksha guards the gate, and the dune rakshasa winds up a charged strike on a tower. Smash the guardian.",
+      "threats": [
+        "bombers",
+        "scorch",
+        "blockers",
+        "charge"
+      ],
+      "minions": [
+        {
+          "kind": "bomber",
+          "first": 3,
+          "every": 6,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        },
+        {
+          "kind": "blocker",
+          "first": 1,
+          "every": 10,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "scorch"
+      ],
+      "lifeScale": 1.1,
+      "damageScale": 1.05
+    },
+    {
+      "id": "east_4",
+      "region": "east",
+      "index": 3,
+      "name": "Sand Naga",
+      "roundLimit": 56,
+      "enemies": [
+        "e_sand_naga"
+      ],
+      "node": "Serpent Dune",
+      "narrative": "The Sand Naga burrows under the dunes and strikes a tower from below. Hit it when it surfaces.",
+      "threats": [
+        "bombers",
+        "scorch",
+        "charge"
+      ],
+      "minions": [
+        {
+          "kind": "bomber",
+          "first": 3,
+          "every": 6,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "scorch"
+      ],
+      "lifeScale": 1.25,
+      "damageScale": 1.1
+    },
+    {
+      "id": "south_1",
+      "region": "south",
+      "index": 0,
+      "name": "Root Path",
+      "roundLimit": 42,
+      "enemies": [
+        "e_storm"
+      ],
+      "node": "Root Path",
+      "narrative": "Shyena hawks circle above. Only the Air and Shock towers can reach them.",
+      "threats": [
+        "flyers"
+      ],
+      "minions": [
+        {
+          "kind": "flyer",
+          "first": 2,
+          "every": 6,
+          "count": [
+            1,
+            2
+          ],
+          "maxAlive": 2
+        }
+      ],
+      "lifeScale": 2.3,
+      "damageScale": 1.2
+    },
+    {
+      "id": "south_2",
+      "region": "south",
+      "index": 1,
+      "name": "Mushroom Glade",
+      "roundLimit": 44,
+      "enemies": [
+        "e_storm"
+      ],
+      "node": "Mushroom Glade",
+      "narrative": "A lotus healer sits behind the demon and mends it every roll. Silence it quickly.",
+      "threats": [
+        "flyers",
+        "healers"
+      ],
+      "minions": [
+        {
+          "kind": "flyer",
+          "first": 2,
+          "every": 7,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        },
+        {
+          "kind": "healer",
+          "first": 2,
+          "every": 9,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "lifeScale": 2.3,
+      "damageScale": 1.2
+    },
+    {
+      "id": "south_3",
+      "region": "south",
+      "index": 2,
+      "name": "Spore Hollow",
+      "roundLimit": 46,
+      "enemies": [
+        "e_storm"
+      ],
+      "node": "Spore Hollow",
+      "narrative": "Poison clouds drift onto the towers. Walk through one to clear it.",
+      "threats": [
+        "flyers",
+        "healers",
+        "poison"
+      ],
+      "minions": [
+        {
+          "kind": "flyer",
+          "first": 2,
+          "every": 7,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        },
+        {
+          "kind": "healer",
+          "first": 2,
+          "every": 9,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "poison"
+      ],
+      "lifeScale": 2.3,
+      "damageScale": 1.25
+    },
+    {
+      "id": "south_4",
+      "region": "south",
+      "index": 3,
+      "name": "Vetala",
+      "roundLimit": 60,
+      "enemies": [
+        "e_vetala"
+      ],
+      "node": "Haunted Banyan",
+      "narrative": "The Vetala floats high above. Bring it down with Air and Shock towers, then hit it with everything.",
+      "threats": [
+        "flyers",
+        "healers",
+        "poison"
+      ],
+      "minions": [
+        {
+          "kind": "flyer",
+          "first": 3,
+          "every": 8,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        },
+        {
+          "kind": "healer",
+          "first": 3,
+          "every": 10,
+          "count": [
+            1,
+            1
+          ],
+          "maxAlive": 1
+        }
+      ],
+      "hazardKinds": [
+        "poison"
+      ],
+      "lifeScale": 1.3,
+      "damageScale": 1.2
+    },
+    {
+      "id": "west_1",
+      "region": "west",
+      "index": 0,
+      "name": "Rusted Gate",
+      "roundLimit": 44,
+      "enemies": [
+        "e_storm"
+      ],
+      "node": "Rusted Gate",
+      "narrative": "Rust creeps over the towers. A rusted tower loses a level until you step beside it.",
+      "threats": [
+        "rust"
+      ],
+      "hazardKinds": [
+        "rust"
+      ],
+      "lifeScale": 2.6,
+      "damageScale": 1.3
+    },
+    {
+      "id": "west_2",
+      "region": "west",
+      "index": 1,
+      "name": "The Forge",
+      "roundLimit": 54,
+      "enemies": [
+        "e_storm"
+      ],
+      "node": "The Forge",
+      "narrative": "Waves of minions pour out of the forge.",
+      "threats": [
+        "rust",
+        "waves"
+      ],
+      "minions": [
+        {
+          "pool": [
+            "swarmer",
+            "bomber",
+            "biter"
+          ],
+          "first": 2,
+          "every": 6,
+          "count": [
+            2,
+            3
+          ],
+          "maxAlive": 3
+        }
+      ],
+      "hazardKinds": [
+        "rust"
+      ],
+      "lifeScale": 2.5,
+      "damageScale": 1.35
+    },
+    {
+      "id": "west_3",
+      "region": "west",
+      "index": 2,
+      "name": "Storm Ridge",
+      "roundLimit": 56,
+      "enemies": [
+        "e_storm_cycle"
+      ],
+      "node": "Storm Ridge",
+      "narrative": "The Storm Warden cycles its element. Hit it with the element it just changed away from.",
+      "threats": [
+        "rust",
+        "waves",
+        "cycle"
+      ],
+      "minions": [
+        {
+          "pool": [
+            "swarmer",
+            "bomber",
+            "biter"
+          ],
+          "first": 2,
+          "every": 7,
+          "count": [
+            2,
+            2
+          ],
+          "maxAlive": 3
+        }
+      ],
+      "hazardKinds": [
+        "rust"
+      ],
+      "lifeScale": 2.4,
+      "damageScale": 1.4
+    },
+    {
+      "id": "west_4",
+      "region": "west",
+      "index": 3,
+      "name": "Lohasura",
+      "roundLimit": 62,
+      "enemies": [
+        "e_lohasura"
+      ],
+      "node": "Iron Throne",
+      "narrative": "The iron giant changes at 75, 50 and 25 percent. First armour, then a cycling element, then a furious double attack.",
+      "threats": [
+        "rust",
+        "waves",
+        "phases"
+      ],
+      "minions": [
+        {
+          "pool": [
+            "swarmer",
+            "bomber",
+            "biter"
+          ],
+          "first": 3,
+          "every": 8,
+          "count": [
+            2,
+            2
+          ],
+          "maxAlive": 3
+        }
+      ],
+      "hazardKinds": [
+        "rust"
+      ],
+      "lifeScale": 2.2,
+      "damageScale": 1.5
     }
   ],
   "enemies": [
@@ -82,6 +722,205 @@
         "durationRolls": 4,
         "weakenFactor": 0.5
       }
+    },
+    {
+      "id": "e_frost_mini",
+      "name": "Frost Rakshasa",
+      "element": "water",
+      "life": 70,
+      "boss": true,
+      "powers": {
+        "plates": {
+          "water": 40
+        }
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage",
+          "weaken"
+        ],
+        "damage": 12,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_ice_titan",
+      "name": "Hima Rakshasa",
+      "element": "water",
+      "life": 140,
+      "boss": true,
+      "powers": {
+        "plates": {
+          "fire": 45,
+          "water": 45,
+          "shock": 45
+        }
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage",
+          "weaken"
+        ],
+        "damage": 14,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_dune_brute",
+      "name": "Dune Rakshasa",
+      "element": "fire",
+      "life": 80,
+      "boss": false,
+      "powers": {
+        "charge": {
+          "every": 3,
+          "damage": 2
+        }
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage"
+        ],
+        "damage": 15,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_sand_naga",
+      "name": "Sand Naga",
+      "element": "fire",
+      "life": 130,
+      "boss": true,
+      "powers": {
+        "burrow": true,
+        "charge": {
+          "damage": 2
+        }
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage"
+        ],
+        "damage": 16,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_vetala",
+      "name": "Vetala",
+      "element": "air",
+      "life": 100,
+      "boss": true,
+      "powers": {
+        "airborne": {
+          "altitude": 30,
+          "groundRolls": 5
+        }
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage",
+          "weaken"
+        ],
+        "damage": 14,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_storm_cycle",
+      "name": "Storm Warden",
+      "element": "shock",
+      "life": 90,
+      "boss": true,
+      "powers": {
+        "cycle": true,
+        "cycleEvery": 3
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage",
+          "weaken"
+        ],
+        "damage": 14,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
+    },
+    {
+      "id": "e_lohasura",
+      "name": "Lohasura",
+      "element": "shock",
+      "life": 180,
+      "boss": true,
+      "powers": {
+        "phases": true,
+        "armour": 0.6,
+        "cycleEvery": 3
+      },
+      "attack": {
+        "tilesPerRoll": 2,
+        "kinds": [
+          "damage",
+          "weaken"
+        ],
+        "damage": 16,
+        "durationRolls": 4,
+        "weakenFactor": 0.5
+      }
     }
-  ]
+  ],
+  "minions": {
+    "swarmer": {
+      "name": "Rakshasa imp",
+      "life": 12,
+      "gold": 3,
+      "chipChance": 0.12,
+      "lifespan": 6
+    },
+    "biter": {
+      "name": "Makara",
+      "life": 30,
+      "gold": 12
+    },
+    "blocker": {
+      "name": "Yaksha guardian",
+      "life": 60,
+      "gold": 15,
+      "hitDamage": 10
+    },
+    "bomber": {
+      "name": "Clay-pot bomber",
+      "life": 20,
+      "gold": 10,
+      "fuse": 2,
+      "blast": 2
+    },
+    "healer": {
+      "name": "Lotus healer",
+      "life": 25,
+      "gold": 12,
+      "healPct": 0.05
+    },
+    "shielder": {
+      "name": "Asura shield bearer",
+      "life": 40,
+      "gold": 15
+    },
+    "flyer": {
+      "name": "Shyena hawk",
+      "life": 24,
+      "gold": 12
+    }
+  }
 }
