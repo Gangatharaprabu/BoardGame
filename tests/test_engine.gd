@@ -555,10 +555,12 @@ func test_chests() -> void:
 	check(opened.size() == 1, "landing beside a chest opens it")
 	var ev2: Array = []
 	e._land(tile, ev2)
-	check(ev2.filter(func(x): return x.type == "chest_opened").is_empty(), "a chest stays closed during its cooldown")
-	e.state.rolls_used += 6
+	check(ev2.filter(func(x): return x.type == "chest_opened").size() == 1, "a chest opens every time with no cooldown")
+	e.data.board.chestCooldown = 3
+	e.state.chest_ready_at = {}
+	e._land(tile, [])
 	var ev3: Array = []
 	e._land(tile, ev3)
-	check(ev3.filter(func(x): return x.type == "chest_opened").size() == 1, "a chest reopens after the cooldown")
+	check(ev3.filter(func(x): return x.type == "chest_opened").is_empty(), "a cooldown, when set, keeps the chest closed")
 	for t in e.mystery_tiles():
 		check(GameEngine.pad_tiles().has(t) == false and e.multiplier_tiles().has(t) == false, "chest tile %d is free of pads and 2X" % t)

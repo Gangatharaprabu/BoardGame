@@ -523,11 +523,11 @@ func _chest_rarity(kind: String) -> String:
 	return {"coins": "wood", "scroll": "wood", "card": "rare", "fire": "rare", "gem": "gold"}.get(kind, "wood")
 
 
-## Landing beside a closed chest opens it; it closes again after a few rolls. One reward, nothing to choose.
+## Landing beside a chest opens it every time (set chestCooldown above 0 to make it recharge). One reward, nothing to choose.
 func _open_chest(tile: int, ev: Array) -> void:
 	if int(state.chest_ready_at.get(tile, 0)) > state.rolls_used:
 		return
-	state.chest_ready_at[tile] = state.rolls_used + int(data.board.get("chestCooldown", 5))
+	state.chest_ready_at[tile] = state.rolls_used + int(data.board.get("chestCooldown", 0))
 	var table: Array = data.board.chestRewards
 	var total := 0.0
 	for r in table:
