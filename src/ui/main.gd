@@ -1986,6 +1986,7 @@ func _play_fire(e: Dictionary) -> void:
 	for ti in e.targets:
 		aim.append(enemy_nodes[ti].node.position + Vector3(0, 1.0, 0))
 	var spec: Dictionary = tfx.combo_spec(e.prev_element, e.element, level) if e.double else tfx.weapon_spec(e.weapon, level)
+	last_fire["thrown"] = spec.get("kind", "") == "throw"
 	if not spec.is_empty():
 		pending.n += 1
 		tfx.deliver(spec, from, aim, e.element, e.prev_element if e.double else "", func(): pending.n -= 1)
@@ -2011,7 +2012,11 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	var big: bool = last_fire.double
 	var pos: Vector3 = en.node.position + Vector3(0, 1.0, 0)
 
-	wfx.impact(last_fire.weapon, pos, big)
+	if last_fire.get("thrown", false):
+		# the thrown object already played its own impact: only add a tight spark on the enemy
+		vfx.burst(pos, elem, 0.9)
+	else:
+		wfx.impact(last_fire.weapon, pos, big)
 	if big:
 		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
 	vfx.hit_flash(en.mesh, 2.5)

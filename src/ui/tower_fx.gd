@@ -791,6 +791,22 @@ const OBJ := {
 }
 
 
+## Impact effects stay tight around the enemy: rings and bursts are drawn smaller than the raw numbers say.
+const TIGHT := 0.6
+
+
+func _ring(pos: Vector3, color: Color, radius: float, seconds: float, thick := 0.12) -> void:
+	vfx.ring(pos, color, radius * TIGHT, seconds, thick)
+
+
+func _flash(pos: Vector3, color: Color, energy: float, seconds: float) -> void:
+	vfx.flash(pos, color, energy * 0.3, seconds)
+
+
+func _burst(pos: Vector3, element: String, scale := 1.0) -> void:
+	vfx.burst(pos, element, scale * 0.7)
+
+
 func _cam() -> Camera3D:
 	return host.get("cam") as Camera3D
 
@@ -822,7 +838,7 @@ func _pieces(at: Vector3, n: int, mat: Material, size: float, speed: float, up :
 		m.position = at
 		host.add_child(m)
 		var a := randf() * TAU
-		var v := Vector3(cos(a), 0, sin(a)) * speed * randf_range(0.4, 1.0) + Vector3(0, speed * up * randf_range(0.6, 1.2), 0)
+		var v := Vector3(cos(a), 0, sin(a)) * speed * 0.5 * randf_range(0.4, 1.0) + Vector3(0, speed * 0.6 * up * randf_range(0.6, 1.2), 0)
 		var spin := Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
 		var floor_y := GROUND + k * 0.3
 		var tw := host.create_tween()
@@ -876,7 +892,7 @@ func _fireball_blast(pos: Vector3, radius: float, color: Color, secs := 0.4) -> 
 	m.scale = Vector3.ONE * 0.2
 	host.add_child(m)
 	var tw := host.create_tween().set_parallel(true)
-	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0, secs * 0.6 / spd()).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "scale", Vector3.ONE * radius * 1.4, secs * 0.6 / spd()).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color:a", 0.0, secs / spd()).set_delay(secs * 0.2 / spd())
 	tw.chain().tween_callback(m.queue_free)
 
@@ -886,9 +902,9 @@ func _plume(pos: Vector3, amount: int, size: float, color := Color(0.18, 0.16, 0
 	var p := _smoke_particles(color, amount, 1.6, size, true)
 	p.position = pos
 	p.direction = Vector3.UP
-	p.spread = 25.0
-	p.initial_velocity_min = 1.0
-	p.initial_velocity_max = 2.6
+	p.spread = 16.0
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.5
 	p.gravity = Vector3(0, 0.6, 0)
 	p.scale_amount_min = 0.7
 	p.scale_amount_max = 1.7
@@ -902,8 +918,8 @@ func _droplets(pos: Vector3, amount: int, speed: float, color := Color("5aa8ff")
 	p.position = pos
 	p.direction = Vector3.UP
 	p.spread = 55.0
-	p.initial_velocity_min = speed * 0.5
-	p.initial_velocity_max = speed
+	p.initial_velocity_min = speed * 0.3
+	p.initial_velocity_max = speed * 0.6
 	p.gravity = Vector3(0, -9.0, 0)
 	p.emitting = true
 	host.add_child(p)
@@ -964,7 +980,7 @@ func _throw(s: Dictionary, from: Vector3, to: Vector3, el: String, done: Callabl
 	var n := int(s.get("n", 1))
 	var finish := _group(n, done)
 	var side := _side(from, to)
-	var scl := float(d.size) * float(s.get("scale", 1.0))
+	var scl := float(d.size) * float(s.get("scale", 1.0)) * 1.9
 	for i in n:
 		var spread := 0.0 if n == 1 else (float(i) - (n - 1) * 0.5)
 		var aim := to + side * spread * 0.32 + Vector3(0, spread * 0.05, 0)
@@ -978,7 +994,7 @@ func _fly(obj: String, d: Dictionary, a: Vector3, b: Vector3, scl: float, el: St
 	node.position = a
 	host.add_child(node)
 	_attach_trail(node, d.trail, el)
-	var secs := float(d.secs)
+	var secs := float(d.secs) * 1.45
 	var h := float(d.h)
 	var spin := float(d.spin)
 	var tilt := randf_range(-1.0, 1.0)
@@ -1009,80 +1025,80 @@ func _impact(obj: String, imp: String, node: Node3D, at: Vector3, el: String) ->
 		"burn":
 			_retire(node)
 			_fireball_blast(at, 1.6, Color("ff7a1a"), 0.35)
-			vfx.burst(at, "fire", 2.4)
-			vfx.flash(at, Color("ff8a2a"), 6.0, 0.35)
-			vfx.ring(ground, Color("ff8a2a"), 2.2, 0.4, 0.16)
+			_burst(at, "fire", 2.4)
+			_flash(at, Color("ff8a2a"), 6.0, 0.35)
+			_ring(ground, Color("ff8a2a"), 2.2, 0.4, 0.16)
 			_plume(at, 10, 0.3)
 			_scorch(at, 0.7)
 			_shake(0.12, 0.2)
 		"explode":
 			_retire(node)
 			_fireball_blast(at, 2.6, Color("ff7a1a"), 0.5)
-			vfx.burst(at, "fire", 3.6)
-			vfx.flash(at, Color("ffc060"), 7.0, 0.4)
+			_burst(at, "fire", 3.6)
+			_flash(at, Color("ffc060"), 7.0, 0.4)
 			for i in 3:
-				_later(0.06 * i, func(): vfx.ring(ground, Color("ff8a2a").lightened(0.15 * i), 2.6 + i * 1.1, 0.5, 0.2))
+				_later(0.06 * i, func(): _ring(ground, Color("ff8a2a").lightened(0.15 * i), 2.6 + i * 1.1, 0.5, 0.2))
 			_pieces(at, 10, Models.vivid(Color("2a2d33"), 0.0, 0.5, 0.4), 0.16, 5.0, 1.2, 1.0)
 			_pieces(at, 6, Models.vivid(Color("ff6a1a"), 1.5), 0.1, 4.0, 1.0, 0.7)
-			_plume(at, 22, 0.42)
+			_plume(at, 34, 0.42)
 			_scorch(at, 1.2)
 			_shake(0.3, 0.4)
 		"meteor":
 			_retire(node)
 			_fireball_blast(at, 3.6, Color("ff6a1a"), 0.65)
-			vfx.burst(at, "fire", 5.0)
-			vfx.flash(at, Color("ffd080"), 9.0, 0.5)
+			_burst(at, "fire", 5.0)
+			_flash(at, Color("ffd080"), 9.0, 0.5)
 			for i in 4:
-				_later(0.07 * i, func(): vfx.ring(ground, Color("ff8a2a").lightened(0.1 * i), 3.2 + i * 1.3, 0.6, 0.24))
+				_later(0.07 * i, func(): _ring(ground, Color("ff8a2a").lightened(0.1 * i), 3.2 + i * 1.3, 0.6, 0.24))
 			_pieces(at, 14, Models.vivid(Color("4a3c34"), 0.0, 0.95), 0.2, 6.5, 1.4, 1.2)
 			_pieces(at, 10, Models.vivid(Color("ff6a1a"), 1.8), 0.12, 5.5, 1.2, 0.8)
-			_plume(at, 34, 0.55)
+			_plume(at, 50, 0.55)
 			_scorch(at, 1.8)
 			_shake(0.45, 0.55)
 		"flask":
 			_retire(node)
-			_droplets(at, 50, 5.0)
+			_droplets(at, 80, 5.0)
 			_pieces(at, 8, Models.vivid(Color("bfe3ff"), 0.5, 0.1), 0.07, 4.0, 1.2, 0.9)
-			vfx.ring(ground, Color("5aa8ff"), 2.0, 0.45, 0.14)
-			vfx.burst(at, "water", 2.2)
-			vfx.flash(at, Color("7cc0ff"), 3.0, 0.25)
+			_ring(ground, Color("5aa8ff"), 2.0, 0.45, 0.14)
+			_burst(at, "water", 2.2)
+			_flash(at, Color("7cc0ff"), 3.0, 0.25)
 			_shake(0.1, 0.2)
 		"barrel":
 			_retire(node)
-			_droplets(at, 80, 6.5)
+			_droplets(at, 120, 6.5)
 			var wood := Models.vivid(Color("8f4a1c"), 0.0, 0.85)
 			_pieces(at, 9, wood, 0.22, 5.0, 1.1, 1.3, true)
 			_pieces(at, 3, Models.vivid(Color("4f86d4"), 0.0, 0.35, 0.3), 0.14, 4.0, 1.0, 1.0, true)
 			for i in 3:
-				_later(0.08 * i, func(): vfx.ring(ground, Color("5aa8ff").lightened(0.12 * i), 2.4 + i * 1.2, 0.5, 0.2))
-			vfx.burst(at, "water", 3.0)
-			vfx.flash(at, Color("7cc0ff"), 5.0, 0.3)
+				_later(0.08 * i, func(): _ring(ground, Color("5aa8ff").lightened(0.12 * i), 2.4 + i * 1.2, 0.5, 0.2))
+			_burst(at, "water", 3.0)
+			_flash(at, Color("7cc0ff"), 5.0, 0.3)
 			_shake(0.25, 0.3)
 		"cannon":
 			_retire(node)
-			_droplets(at, 70, 7.5)
+			_droplets(at, 110, 7.5)
 			for i in 4:
-				_later(0.06 * i, func(): vfx.ring(ground, Color("5aa8ff").lightened(0.1 * i), 2.6 + i * 1.3, 0.55, 0.22))
-			vfx.burst(at, "water", 3.4)
-			vfx.flash(at, Color("9ad0ff"), 7.0, 0.35)
+				_later(0.06 * i, func(): _ring(ground, Color("5aa8ff").lightened(0.1 * i), 2.6 + i * 1.3, 0.55, 0.22))
+			_burst(at, "water", 3.4)
+			_flash(at, Color("9ad0ff"), 7.0, 0.35)
 			_pieces(at, 5, Models.vivid(Color("2b3138"), 0.0, 0.4, 0.5), 0.1, 4.5, 1.0, 0.9)
 			_shake(0.3, 0.35)
 		"stick", "stick_spark", "stick_wind", "chop":
 			# the shaft stays in the target for a moment, then fades
 			if imp == "stick_spark":
-				vfx.burst(at, "shock", 1.8)
-				vfx.flash(at, Color("ffd23f"), 5.0, 0.25)
+				_burst(at, "shock", 1.8)
+				_flash(at, Color("ffd23f"), 5.0, 0.25)
 				for i in 3:
 					var end := at + Vector3(randf_range(-1.0, 1.0), randf_range(-0.2, 0.8), randf_range(-1.0, 1.0))
 					_later(0.05 * i, func(): wfx.bolt(at, end, Color("ffd23f"), 0.08, 0.2, 0.3, 5))
 			elif imp == "stick_wind" or imp == "chop":
-				vfx.burst(at, "air", 1.6)
-				vfx.ring(ground, Color("8ff5ee"), 1.8, 0.4, 0.12)
+				_burst(at, "air", 1.6)
+				_ring(ground, Color("8ff5ee"), 1.8, 0.4, 0.12)
 				_pieces(at, 6, Models.vivid(Color("14c4bb"), 0.5), 0.07, 3.5, 1.0, 0.8, true)
 			else:
-				vfx.burst(at, "shock", 1.0)
+				_burst(at, "shock", 1.0)
 				_pieces(at, 4, Models.vivid(Color("9fb4d0"), 0.0, 0.3, 0.4), 0.06, 3.0, 1.0, 0.7)
-			vfx.flash(at, Color("fff0c0"), 2.5, 0.2)
+			_flash(at, Color("fff0c0"), 2.5, 0.2)
 			_shake(0.1 if imp != "chop" else 0.16, 0.18)
 			if imp == "chop":
 				_retire(node)
@@ -1096,29 +1112,29 @@ func _impact(obj: String, imp: String, node: Node3D, at: Vector3, el: String) ->
 			var top := at + Vector3(0.3, 9.0, 0.2)
 			for i in 3:
 				_later(0.06 * i, func(): wfx.bolt(top, at, Color("fff0a0"), 0.3, 0.3, 0.6, 9))
-			vfx.flash(at, Color("fff0a0"), 8.0, 0.4)
+			_flash(at, Color("fff0a0"), 8.0, 0.4)
 			_fireball_blast(at, 2.4, Color("ffd23f"), 0.4)
-			vfx.burst(at, "shock", 4.0)
+			_burst(at, "shock", 4.0)
 			for i in 4:
 				var end := at + Vector3(randf_range(-2.2, 2.2), randf_range(-0.3, 1.0), randf_range(-2.2, 2.2))
 				_later(0.05 * i, func(): wfx.bolt(at, end, Color("ffd23f"), 0.12, 0.25, 0.4, 6))
 			for i in 3:
-				_later(0.07 * i, func(): vfx.ring(ground, Color("ffd23f").lightened(0.15 * i), 3.0 + i * 1.3, 0.5, 0.22))
+				_later(0.07 * i, func(): _ring(ground, Color("ffd23f").lightened(0.15 * i), 3.0 + i * 1.3, 0.5, 0.22))
 			_scorch(at, 1.1)
 			_shake(0.4, 0.45)
 		"gale":
 			_retire(node)
-			vfx.burst(at, "air", 4.0)
-			vfx.flash(at, Color("a8fff6"), 6.0, 0.35)
+			_burst(at, "air", 4.0)
+			_flash(at, Color("a8fff6"), 6.0, 0.35)
 			for i in 4:
-				_later(0.06 * i, func(): vfx.ring(ground, Color("8ff5ee"), 2.8 + i * 1.3, 0.55, 0.2))
+				_later(0.06 * i, func(): _ring(ground, Color("8ff5ee"), 2.8 + i * 1.3, 0.55, 0.2))
 			_pieces(at, 14, Models.vivid(Color("2fa89c"), 0.4), 0.09, 6.0, 1.2, 1.1, true)
 			var dust := _smoke_particles(Color(0.75, 0.72, 0.62), 24, 1.0, 0.3, true)
 			dust.position = ground
 			dust.direction = Vector3.UP
 			dust.spread = 80.0
-			dust.initial_velocity_min = 2.0
-			dust.initial_velocity_max = 5.0
+			dust.initial_velocity_min = 0.8
+			dust.initial_velocity_max = 2.2
 			dust.gravity = Vector3.ZERO
 			dust.emitting = true
 			host.add_child(dust)
@@ -1130,8 +1146,8 @@ func _impact(obj: String, imp: String, node: Node3D, at: Vector3, el: String) ->
 			var rock := Models.vivid(Color("8a7a66"), 0.0, 0.95)
 			_pieces(at, 5 if small else 12, rock, 0.12 if small else 0.22, 4.0 if small else 6.0, 1.2, 1.2)
 			_plume(ground, 8 if small else 20, 0.3 if small else 0.5, Color(0.55, 0.48, 0.38))
-			vfx.ring(ground, Color("d9c08a"), 1.6 if small else 3.2, 0.45, 0.2)
+			_ring(ground, Color("d9c08a"), 1.6 if small else 3.2, 0.45, 0.2)
 			_shake(0.1 if small else 0.4, 0.2 if small else 0.45)
 		_:
 			_retire(node)
-			vfx.burst(at, el, 2.0)
+			_burst(at, el, 2.0)

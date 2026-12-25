@@ -435,7 +435,6 @@ func weapon_release(node: Node3D) -> void:
 			tw.tween_callback(func():
 				if ammo != null:
 					ammo.visible = false
-				vfx.burst(at, "fire", 1.2)
 				_dust_puff(node.global_position + Vector3(0, 1.3, 0), 6))
 			tw.tween_property(arm, "rotation_degrees:x", -95.0, 0.08 / s)
 			tw.tween_property(arm, "rotation_degrees:x", 50.0, 0.9 / s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -444,8 +443,7 @@ func weapon_release(node: Node3D) -> void:
 					ammo.visible = true)
 		"bombard":
 			var barrel := _part(node, "barrel")
-			vfx.flash(at, Color("ffc060"), 9.0, 0.25)
-			vfx.burst(at, "fire", 2.6)
+			vfx.flash(at, Color("ffc060"), 3.0, 0.2)
 			var was := vfx.dark
 			vfx.dark = true  # smoke is drawn with ordinary blending so it stays grey, not a glow
 			var smoke := vfx.particles(Color(0.62, 0.62, 0.64), 26, 1.4, 0.34, true)
@@ -453,8 +451,8 @@ func weapon_release(node: Node3D) -> void:
 			smoke.position = at
 			smoke.direction = (at - node.global_position).normalized()
 			smoke.spread = 38.0
-			smoke.initial_velocity_min = 1.0
-			smoke.initial_velocity_max = 3.0
+			smoke.initial_velocity_min = 0.6
+			smoke.initial_velocity_max = 1.6
 			smoke.gravity = Vector3(0, 0.5, 0)
 			smoke.emitting = true
 			host.add_child(smoke)
@@ -470,7 +468,7 @@ func weapon_release(node: Node3D) -> void:
 			var limbs := _part(node, "limbs")
 			var z0: float = string.position.z
 			var back := 0.3 if str(node.get_meta("kind")) == "ballista" else 0.32
-			vfx.burst(at, "shock" if str(node.get_meta("kind")) == "ballista" else "air", 1.0)
+			pass
 			bolt.visible = false
 			var tw := host.create_tween()
 			tw.tween_property(string, "position:z", z0 - back, 0.04 / s)
