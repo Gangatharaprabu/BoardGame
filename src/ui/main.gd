@@ -32,6 +32,9 @@ var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge
 var hazard_nodes := {}  # tile -> Node3D
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var minion_nodes := {}  # uid -> {node, mesh, kind, tag, tile, pad}
+var _callouts := {}     # minion kinds already announced during this roll
+var hero_fire: CPUParticles3D
+var hero_ice: Node3D
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
 const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
@@ -644,6 +647,24 @@ func _process(delta: float) -> void:
 	right.y = 0.0
 	f += right.normalized() * pan
 	rig.position = rig.position.lerp(f, 1.0 - exp(-3.5 * delta * minf(anim_speed, 8.0)))
+	_declutter_pads()
+
+
+## Tower prompts (upgrade price, role, health) stay out of the way: hidden while the hero rolls or walks,
+## and faded when the hero stands behind them on screen.
+func _declutter_pads() -> void:
+	if panel != "board":
+		return
+	var hero_px := cam.unproject_position(hero.position + Vector3(0, 0.8, 0))
+	for t in pads:
+		var p: Dictionary = pads[t]
+		if not p.has("role_tag"):
+			continue
+		var near: bool = busy or cam.unproject_position(p.area.position + Vector3(0, 2.0, 0)).distance_to(hero_px) < 120.0
+		var k := 0.001 if near else 1.0
+		(p.badge as Node3D).scale = Vector3.ONE * k
+		p.role_tag.modulate.a = 0.0 if near else 1.0
+		p.hp_tag.modulate.a = 0.0 if near and not busy else (0.0 if busy else 1.0)
 
 
 # ------------------------------------------------------------------ UI
@@ -1620,6 +1641,28 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 		p.badge_arrow.visible = false
 
 
+## A blue bubble round a demon while a shield bearer protects it.
+func _shield_bubble(i: int, on: bool) -> void:
+	var en: Dictionary = enemy_nodes[i]
+	if on and not en.has("bubble"):
+		var b := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 1.7
+		sm.height = 3.4
+		b.mesh = sm
+		var mt := Models.unshaded(Color("7fb8ff"))
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.albedo_color.a = 0.28
+		b.material_override = mt
+		b.position = Vector3(0, 1.5, 0)
+		en.node.add_child(b)
+		en["bubble"] = b
+	elif not on and en.has("bubble"):
+		vfx.burst(en.node.position + Vector3(0, 1.4, 0), "water", 1.6)
+		en.bubble.queue_free()
+		en.erase("bubble")
+
+
 ## Armour plates, altitude, burrow, phase and a pending charge, shown over each boss.
 func _update_boss_tags() -> void:
 	for i in enemy_nodes.size():
@@ -1640,6 +1683,10 @@ func _update_boss_tags() -> void:
 				lines.append("PHASE %d" % int(en.phase))
 			if en.has("charge") and not (en.charge as Dictionary).is_empty():
 				lines.append("CHARGING!")
+		var shielded := false
+		for uid in minion_nodes:
+			shielded = shielded or minion_nodes[uid].kind == "shielder"
+		_shield_bubble(i, shielded and en.life > 0)
 		var tag: Label3D = enemy_nodes[i].tag
 		tag.text = "\n".join(lines)
 		tag.visible = en.life > 0 and not lines.is_empty()
@@ -1649,10 +1696,57 @@ func _update_boss_tags() -> void:
 func _update_weak_tag() -> void:
 	if weak_tag == null:
 		weak_tag = _label3d("WEAKENED", 30)
-		weak_tag.modulate = Color("d2b3ff")
 		weak_tag.position = Vector3(0, 2.7, 0)
 		hero.add_child(weak_tag)
-	weak_tag.visible = engine.state.hero.weak > 0.0
+	var h: Dictionary = engine.state.hero
+	var lines: Array = []
+	if h.weak > 0.0:
+		lines.append("WEAKENED: next hit -%d%%" % int(round((1.0 - float(h.weak)) * 100.0)))
+	if int(h.get("burn", 0)) > 0:
+		lines.append("BURNING: %d rolls" % int(h.burn))
+	if int(h.get("frozen", 0)) > 0:
+		lines.append("FROZEN: no gold next step")
+	weak_tag.text = "\n".join(lines)
+	weak_tag.modulate = Color("8fd3f0") if int(h.get("frozen", 0)) > 0 else (Color("ffb347") if int(h.get("burn", 0)) > 0 else Color("d2b3ff"))
+	weak_tag.visible = not lines.is_empty()
+	_status_fx(int(h.get("burn", 0)) > 0, int(h.get("frozen", 0)) > 0)
+
+
+## Flames and ice that stay on the hero for as long as the status lasts.
+func _status_fx(burning: bool, frozen: bool) -> void:
+	if burning and hero_fire == null:
+		hero_fire = vfx.ambient("fire", Color("ff8a2a"), 0.2)
+		hero_fire.position = Vector3(0, 0.6, 0)
+		hero.add_child(hero_fire)
+	elif not burning and hero_fire != null:
+		hero_fire.queue_free()
+		hero_fire = null
+	if frozen and hero_ice == null:
+		hero_ice = Node3D.new()
+		var shell := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.8
+		sm.height = 1.6
+		shell.mesh = sm
+		var mt := Models.mat(Color("bfeaff"), 0.4, 0.2)
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.albedo_color.a = 0.5
+		shell.material_override = mt
+		shell.position = Vector3(0, 0.8, 0)
+		hero_ice.add_child(shell)
+		for i in 5:
+			var spike := MeshInstance3D.new()
+			spike.mesh = Models.cyl(0.0, 0.16, 0.7, 5)
+			spike.material_override = Models.mat(Color("e4f6ff"), 0.5, 0.2)
+			var a := float(i) / 5.0 * TAU
+			spike.position = Vector3(cos(a) * 0.7, 0.35, sin(a) * 0.7)
+			spike.rotation_degrees = Vector3(sin(a) * 25.0, 0, -cos(a) * 25.0)
+			hero_ice.add_child(spike)
+		hero.add_child(hero_ice)
+	elif not frozen and hero_ice != null:
+		vfx.burst(hero.position + Vector3(0, 0.8, 0), "water", 1.4)
+		hero_ice.queue_free()
+		hero_ice = null
 
 
 func _update_bars() -> void:
@@ -1932,6 +2026,7 @@ func _roll_dice(value: int) -> void:
 
 
 func _play(events: Array) -> void:
+	_callouts.clear()
 	for e in events:
 		match e.type:
 			"roll":
@@ -2013,7 +2108,7 @@ func _play(events: Array) -> void:
 				_remove_hazard(e.tile)
 			"minion_spawned":
 				_spawn_minion_node(e)
-				await _wait(0.12)
+				await _wait(0.25)
 			"minion_attack":
 				await _play_minion_attack(e)
 			"minion_fuse":
@@ -2043,6 +2138,10 @@ func _play(events: Array) -> void:
 			"boulder_strike":
 				await _play_boulder(e)
 			"blocker_hit":
+				if minion_nodes.has(e.uid):
+					vfx.hit_flash(minion_nodes[e.uid].mesh, 4.0)
+					vfx.pulse(minion_nodes[e.uid].node, 1.4, 0.3)
+					vfx.float_text(minion_nodes[e.uid].node.position + Vector3(0, 2.8, 0), "SMASH!", Color("ffb347"), 44)
 				_hero_hurt_amount(e.amount, e.life, "GUARDIAN HIT")
 				await _wait(0.4)
 			"burn_tick":
@@ -2170,6 +2269,14 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		wfx.hero_hurt(hero, e.element, col)
 	vfx.dark = false
 	vfx.hit_flash(hero_body, 3.0)
+	if e.kind == "scorch":
+		vfx.ring(hero.position + Vector3(0, 0.3, 0), Color("ff7a1a"), 2.4, 0.6, 0.2)
+		vfx.burst(hero.position + Vector3(0, 0.6, 0), "fire", 2.2)
+		vfx.flash(hero.position + Vector3(0, 1.0, 0), Color("ff9d3a"), 3.0, 0.4)
+	elif e.kind == "freeze":
+		vfx.ring(hero.position + Vector3(0, 0.2, 0), Color("bfeaff"), 2.6, 0.6, 0.2)
+		vfx.burst(hero.position + Vector3(0, 0.8, 0), "water", 2.2)
+		vfx.flash(hero.position + Vector3(0, 1.0, 0), Color("bfeaff"), 3.0, 0.4)
 	if e.kind == "freeze":
 		_say("Frozen! Your next step earns no gold.")
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "FROZEN", Color("8fd3f0"), 56)
@@ -2177,10 +2284,14 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	elif e.kind == "rust" or e.kind == "poison":
 		_say("You cleaned the %s off the tower." % e.kind)
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "CLEANSED", Color("7dff9a"), 52)
+		vfx.float_text(pos + Vector3(0, 1.9, 0), "tower is safe from the %s" % e.kind, Color("d6ffe0"), 28)
+		vfx.ring(hero.position + Vector3(0, 0.3, 0), Color("7dff9a"), 2.2, 0.5, 0.18)
 	elif e.kind == "damage" or e.kind == "scorch":
 		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
 		_say("Landed on a %s splash! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
+		if e.kind == "damage":
+			vfx.float_text(pos + Vector3(0, 1.9, 0), "%s SPLASH" % str(e.element).to_upper(), col.lightened(0.4), 30)
 		if e.kind == "scorch":
 			vfx.float_text(pos + Vector3(0, 1.9, 0), "BURNING for 2 rolls", Color("ffb347"), 30)
 		vfx.camera_shake(cam, 0.25 + 0.1 * tier, 0.3)
@@ -2190,7 +2301,8 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "next weapon hit -%d%%" % int(round((1.0 - e.factor) * 100.0)), Color("e3d3ff"), 30)
 		_weak_swirl()
 		hero_tag_pop()
-	await _wait(0.85)
+	_update_weak_tag()
+	await _wait(0.9)
 
 
 ## Purple wisps that spiral up around the hero when they are weakened.
@@ -2384,6 +2496,10 @@ func _shake(node: Node3D) -> void:
 # --- minions, tower damage and boss powers
 
 const ARENA_KINDS := ["swarmer", "healer", "shielder"]
+const MINION_INFO := {
+	"swarmer": ["IMP", "nibbles your towers"], "biter": ["MAKARA", "gnaws one tower"], "blocker": ["GUARDIAN", "blocks the path"],
+	"bomber": ["BOMBER", "will blow up a tower"], "healer": ["HEALER", "heals the demon"], "shielder": ["SHIELD BEARER", "protects the demon"],
+	"flyer": ["HAWK", "dives on towers"]}
 
 
 func _minion_home(kind: String, tile: int, pad: int) -> Vector3:
@@ -2400,23 +2516,87 @@ func _minion_home(kind: String, tile: int, pad: int) -> Vector3:
 	return Vector3((float(idx % 5) - 2.0) * 1.5, 0, 0.9 + float(idx / 5) * 1.0)
 
 
+## Hop (or glide) a minion to a spot, facing the way it goes.
+func _minion_travel(node: Node3D, to: Vector3, secs: float, hop := 0.35) -> void:
+	var from := node.position
+	var dir := to - from
+	if dir.length() < 0.05:
+		return
+	node.rotation.y = atan2(dir.x, dir.z)
+	var hops := maxf(2.0, dir.length() * 1.2)
+	var tw := create_tween()
+	tw.tween_method(func(k: float):
+		if is_instance_valid(node):
+			node.position = from.lerp(to, k) + Vector3(0, absf(sin(k * PI * hops)) * hop, 0), 0.0, 1.0, secs / anim_speed)
+	await tw.finished
+
+
+## A small looping motion that shows each kind is alive and what it is about.
+func _minion_idle(mn: Dictionary) -> void:
+	var node: Node3D = mn.node
+	if mn.has("idle") and mn.idle != null:
+		mn.idle.kill()
+	var home: Vector3 = mn.home
+	var tw := node.create_tween().set_loops()
+	match str(mn.kind):
+		"swarmer":
+			tw.tween_property(node, "position", home + Vector3(0.35, 0, 0.1), 0.5 / anim_speed)
+			tw.tween_property(node, "position", home + Vector3(-0.35, 0, -0.1), 0.5 / anim_speed)
+		"flyer":
+			tw.tween_property(node, "position", home + Vector3(0.9, 0.25, 0), 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(node, "position", home + Vector3(-0.9, -0.15, 0), 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
+		"biter":
+			tw.tween_property(node, "scale", Vector3(1.0, 0.85, 1.1), 0.3 / anim_speed)
+			tw.tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed)
+		"healer", "shielder":
+			tw.tween_property(node, "rotation:y", node.rotation.y + 0.3, 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(node, "rotation:y", node.rotation.y - 0.3, 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
+		_:
+			tw.tween_property(node, "scale", Vector3.ONE * 1.06, 0.5 / anim_speed)
+			tw.tween_property(node, "scale", Vector3.ONE, 0.5 / anim_speed)
+	mn["idle"] = tw
+
+
+func _minion_busy(mn: Dictionary) -> void:
+	if mn.has("idle") and mn.idle != null:
+		mn.idle.kill()
+		mn.idle = null
+	mn.node.scale = Vector3.ONE
+
+
 func _spawn_minion_node(e: Dictionary) -> void:
 	var m := Models.minion(str(e.kind))
 	var node: Node3D = m.node
 	var home := _minion_home(str(e.kind), int(e.tile), int(e.pad))
-	node.position = home
-	node.rotation.y = atan2(-home.x, -home.z)
+	# it comes out of the demon
+	var src := Vector3(0, 0, -0.9)
+	for i in enemy_nodes.size():
+		if engine.state.enemies[i].life > 0:
+			src = enemy_nodes[i].node.position
+			break
+	node.position = src + Vector3(0, 0.6, 0.6)
 	add_child(node)
+	var info: Array = MINION_INFO.get(str(e.kind), ["?", ""])
 	if e.kind == "flyer":
 		(node.get_child(1) as Node3D).visible = false  # no shadow on the ground under a hovering hawk
-	var tag := _label3d(str(e.life), 30)
+	var tag := _label3d("%s  %d" % [info[0], int(e.life)], 26)
 	tag.position = Vector3(0, 2.1, 0)
 	tag.modulate = Color("ffe9a8")
 	node.add_child(tag)
-	minion_nodes[e.uid] = {"node": node, "mesh": m.body, "kind": e.kind, "tag": tag, "tile": e.tile, "pad": e.pad}
-	node.scale = Vector3.ONE * 0.05
-	create_tween().tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	vfx.ring(Vector3(home.x, 0.15, home.z), Color("c9a6ff"), 1.2, 0.4)
+	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "tag": tag, "tile": e.tile, "pad": e.pad, "home": home, "idle": null}
+	minion_nodes[e.uid] = mn
+	node.scale = Vector3.ONE * 0.3
+	vfx.ring(Vector3(src.x, 0.15, src.z + 0.5), Color("c9a6ff"), 1.4, 0.4)
+	vfx.burst(node.position, "shock", 0.6)
+	if not _callouts.has(e.kind):
+		_callouts[e.kind] = true
+		vfx.float_text(home + Vector3(0, 2.8, 0), "%s: %s" % [info[0], info[1]], Color("e8d6ff"), 30)
+	var grow := create_tween()
+	grow.tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed)
+	await _minion_travel(node, home, 0.5, 0.5)
+	if is_instance_valid(node):
+		node.rotation.y = atan2(-home.x, -home.z) if e.kind != "blocker" else node.rotation.y
+		_minion_idle(mn)
 
 
 func _play_minion_attack(e: Dictionary) -> void:
@@ -2424,19 +2604,37 @@ func _play_minion_attack(e: Dictionary) -> void:
 		return
 	var mn: Dictionary = minion_nodes[e.uid]
 	var node: Node3D = mn.node
-	var origin := node.position
-	var target: Vector3 = pads[e.tile].area.position
-	var tw := create_tween()
+	_minion_busy(mn)
+	var home: Vector3 = mn.home
+	var pad: Vector3 = pads[e.tile].area.position
+	var word := "NIBBLE" if mn.kind == "swarmer" else ("GNAW" if mn.kind == "biter" else "DIVE!")
 	if mn.kind == "flyer":
-		tw.tween_property(node, "position", target + Vector3(0, 1.0, 0), 0.25 / anim_speed)
+		var top := node.position
+		var low := pad + Vector3(0, 1.1, 0)
+		node.rotation.y = atan2(pad.x - top.x, pad.z - top.z)
+		var tw := create_tween()
+		tw.tween_method(func(k: float):
+			if is_instance_valid(node):
+				node.position = top.lerp(low, 1.0 - absf(2.0 * k - 1.0)), 0.0, 1.0, 0.7 / anim_speed)
+		await get_tree().create_timer(0.35 / anim_speed).timeout
+		vfx.burst(pad + Vector3(0, 0.9, 0), "air", 1.0)
+		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
+		await tw.finished
 	else:
-		tw.tween_property(node, "position", origin.lerp(target, 0.7), 0.15 / anim_speed)
-	await tw.finished
-	vfx.burst(target + Vector3(0, 0.8, 0), "fire", 0.7)
-	await _wait(0.1)
-	var back := create_tween()
-	back.tween_property(node, "position", origin, 0.2 / anim_speed)
-	await back.finished
+		var stand := pad + outward(e.tile) * 0.9
+		await _minion_travel(node, stand, 0.45, 0.3)
+		node.rotation.y = atan2(pad.x - node.position.x, pad.z - node.position.z)
+		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
+		for i in 3:
+			var ch := create_tween()
+			ch.tween_property(node, "scale", Vector3(1.2, 0.7, 1.2), 0.07 / anim_speed)
+			ch.tween_property(node, "scale", Vector3.ONE, 0.07 / anim_speed)
+			vfx.burst(pad + Vector3(0, 0.7, 0), "fire", 0.5)
+			await _wait(0.14)
+		await _minion_travel(node, home, 0.4, 0.3)
+	if is_instance_valid(node):
+		node.rotation.y = atan2(-home.x, -home.z)
+		_minion_idle(mn)
 
 
 func _pad_hurt(tile: int, text: String) -> void:
@@ -2465,7 +2663,9 @@ func _minion_fuse(e: Dictionary) -> void:
 	var node: Node3D = minion_nodes[e.uid].node
 	vfx.float_text(node.position + Vector3(0, 2.4, 0), "BOOM IN %d" % int(e.fuse), Color("ffb347"), 44)
 	vfx.hit_flash(minion_nodes[e.uid].mesh, 4.0)
-	vfx.pulse(node, 1.3, 0.3)
+	_minion_busy(minion_nodes[e.uid])
+	node.scale = Vector3.ONE * (1.0 + 0.18 * float(3 - int(e.fuse)))
+	vfx.ring(Vector3(node.position.x, 0.2, node.position.z), Color("ff6b3a"), 1.6, 0.5)
 
 
 func _minion_exploded(e: Dictionary) -> void:
@@ -2490,7 +2690,7 @@ func _minion_hit(e: Dictionary) -> void:
 	vfx.hit_flash(mn.mesh, 3.0)
 	vfx.burst(pos, last_fire.element if last_fire.element != "" else "fire", 0.9)
 	vfx.float_text(pos + Vector3(0, 0.6, 0), "-%d" % int(e.damage), Color("ffd23f") if e.get("crit", false) else Color("ffffff"), 48)
-	mn.tag.text = str(maxi(0, int(e.life)))
+	mn.tag.text = "%s  %d" % [MINION_INFO.get(str(mn.kind), ["?"])[0], maxi(0, int(e.life))]
 
 
 func _minion_gone(uid: int, text: String, reward: bool) -> void:
@@ -2513,10 +2713,18 @@ func _minion_gone(uid: int, text: String, reward: bool) -> void:
 func _play_healed(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var pos: Vector3 = en.node.position + Vector3(0, 1.6, 0)
-	vfx.float_text(pos, "+%d" % int(e.amount), Color("7dff9a"), 56)
 	vfx.ring(Vector3(pos.x, 0.2, pos.z), Color("7dff9a"), 2.0, 0.5)
 	if minion_nodes.has(e.get("uid", -1)):
-		vfx.hit_flash(minion_nodes[e.uid].mesh, 2.0)
+		var mn: Dictionary = minion_nodes[e.uid]
+		vfx.hit_flash(mn.mesh, 2.0)
+		vfx.pulse(mn.node, 1.3, 0.3)
+		var pending := {"n": 1}
+		vfx.launch(mn.node.position + Vector3(0, 1.4, 0), pos, "water", 0.25, 0.45, 1.5, func(): pending.n -= 1, Color("7dff9a"))
+		var guard := 0
+		while pending.n > 0 and guard < 600:
+			guard += 1
+			await get_tree().process_frame
+		vfx.float_text(pos, "+%d" % int(e.amount), Color("7dff9a"), 56)
 	_update_bars()
 
 

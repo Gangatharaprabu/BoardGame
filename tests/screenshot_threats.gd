@@ -24,6 +24,8 @@ func _init() -> void:
 			break
 	Threats.damage_pad(main.engine, 4, 1, "test", [])
 	Threats.damage_pad(main.engine, 6, 9, "test", [])
+	s.hero.frozen = 1
+	s.hero.burn = 0
 	main.refresh()
 	for i in 40:
 		await process_frame
