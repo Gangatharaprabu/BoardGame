@@ -329,7 +329,7 @@ static func hero() -> Dictionary:
 # ------------------------------------------------------------------ enemies
 
 ## Bosses have their own sculpt: id -> [file, scale]
-const BOSS_MODELS := {"e_ice_titan": ["c_ice_titan", 1.35], "e_sand_naga": ["c_naga", 1.3], "e_vetala": ["c_vetala", 1.25], "e_lohasura": ["c_lohasura", 1.45]}
+const BOSS_MODELS := {"d_north": ["c_ice_titan", 1.2], "d_east": ["c_naga", 1.2], "d_south": ["c_vetala", 1.15], "d_west": ["c_lohasura", 1.3], "e_ice_titan": ["c_ice_titan", 1.35], "e_sand_naga": ["c_naga", 1.3], "e_vetala": ["c_vetala", 1.25], "e_lohasura": ["c_lohasura", 1.45]}
 const MINION_MODELS := {"swarmer": ["c_imp", 0.7], "biter": ["c_makara", 0.7], "blocker": ["c_yaksha", 0.62], "bomber": ["c_bomber", 0.7],
 	"healer": ["c_healer", 0.7], "shielder": ["c_shielder", 0.75], "flyer": ["c_hawk", 0.7]}
 
@@ -347,14 +347,14 @@ static func minion(kind: String) -> Dictionary:
 	return {"node": root, "body": _first_mesh(model)}
 
 
-static func enemy(element: String, id := "") -> Dictionary:
+static func enemy(element: String, id := "", stage_scale := 1.0) -> Dictionary:
 	var root := Node3D.new()
 	var rig := Node3D.new()
 	root.add_child(rig)
 	var col: Color = ELEMENT_COLORS.get(element, ELEMENT_COLORS.water)
 	var boss: Array = BOSS_MODELS.get(id, [])
 	var model := toon("res://assets/models/%s.glb" % (boss[0] if not boss.is_empty() else "c_rakshasa_" + (element if element != "air" else "water")))
-	model.scale = Vector3.ONE * (float(boss[1]) if not boss.is_empty() else 1.17)
+	model.scale = Vector3.ONE * (float(boss[1]) if not boss.is_empty() else 1.17) * stage_scale
 	rig.add_child(model)
 	if not boss.is_empty():
 		root.add_child(shadow(1.05, 0.3))

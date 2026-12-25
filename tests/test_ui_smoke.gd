@@ -53,5 +53,11 @@ func _init() -> void:
 	assert(main.node_open("north_1") and not main.node_open("north_2") and main.node_open("south_1") and not main.node_open("south_3"))
 	main.cleared["north_1"] = true
 	assert(main.node_open("north_2") and not main.node_open("north_3") and not main.node_open("east_2"))
+	# the lair sheets open for every node, with the briefing
+	main._show_panel("map")
+	for r in ["meadow", "north", "east", "south", "west"]:
+		for i in 4:
+			main.map_screen.show_lair_sheet(r, i)
+			await process_frame
 	print("UI smoke test done, rolls played: ", played)
 	quit()

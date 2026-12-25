@@ -83,6 +83,9 @@ var enemy_bar_label: Label
 var log_label: Label
 var banner: Label
 var roll_button: Button
+var reroll_button: Button
+var reroll_pressed := false
+var dice_done := false
 var rolls_pill: PanelContainer
 var roll_icon: UiKit.Icon
 var hero_nav: Button
@@ -599,17 +602,42 @@ func _build_enemies() -> void:
 	var n: int = engine.state.enemies.size()
 	for i in n:
 		var e: Dictionary = engine.state.enemies[i]
-		var m := Models.enemy(e.element, str(e.id))
+		var m := Models.enemy(e.element, str(e.id), float(e.get("scale", 1.0)))
 		var node: Node3D = m.node
 		var x := (float(i) - float(n - 1) / 2.0) * 3.0
 		node.position = Vector3(x, 0, -0.9)
 		node.rotation_degrees = Vector3(0, 40, 0)
 		add_child(node)
+		_stage_look(node, str(e.element), int(e.get("stage", 0)))
 		var tag := _label3d("", 30)
-		tag.position = Vector3(0, 3.9, 0)
+		tag.position = Vector3(0, 3.9 * maxf(1.0, float(e.get("scale", 1.0))), 0)
 		tag.modulate = Color("ffe9a8")
 		node.add_child(tag)
 		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "tag": tag})
+
+
+## The demon looks more dangerous at each node: sparkles, then a ground ring, then a second spinning ring.
+func _stage_look(node: Node3D, element: String, stage: int) -> void:
+	if stage < 2:
+		return
+	var col := vfx.color_of(element)
+	var aura := vfx.ambient(element, col, 0.4)
+	node.add_child(aura)
+	for k in range(maxi(0, stage - 2)):
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 1.5 + 0.5 * k
+		tm.outer_radius = 1.62 + 0.5 * k
+		ring.mesh = tm
+		var mt := Models.unshaded(col.lightened(0.2))
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mt.albedo_color.a = 0.55
+		ring.material_override = mt
+		ring.position = Vector3(0, 0.08, 0)
+		node.add_child(ring)
+		var spin := ring.create_tween().set_loops()
+		spin.tween_property(ring, "scale", Vector3(1.15, 1.0, 1.15), 0.9).set_trans(Tween.TRANS_SINE)
+		spin.tween_property(ring, "scale", Vector3(0.9, 1.0, 0.9), 0.9).set_trans(Tween.TRANS_SINE)
 
 
 # ------------------------------------------------------------------ camera
@@ -1098,6 +1126,21 @@ func _build_ui() -> void:
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	roll_button.add_child(roll_icon)
 	root.add_child(roll_button)
+	reroll_button = Button.new()
+	reroll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	reroll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	reroll_button.offset_left = -120
+	reroll_button.offset_right = 120
+	reroll_button.offset_top = -262
+	reroll_button.offset_bottom = -206
+	reroll_button.focus_mode = Control.FOCUS_NONE
+	reroll_button.add_theme_font_size_override("font_size", 24)
+	reroll_button.add_theme_color_override("font_color", Color("2a2418"))
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		reroll_button.add_theme_stylebox_override(st, UiKit.style(Color("d9b8ff"), Color("7a4fb0"), 28, 4))
+	reroll_button.visible = false
+	reroll_button.pressed.connect(func(): reroll_pressed = true)
+	root.add_child(reroll_button)
 	# the rolls left, a bar tucked under the button
 	var pill := PanelContainer.new()
 	pill.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -1668,6 +1711,8 @@ func _update_boss_tags() -> void:
 	for i in enemy_nodes.size():
 		var en: Dictionary = engine.state.enemies[i]
 		var lines: Array = []
+		if int(en.get("stage", 0)) > 0:
+			lines.append("%s · %s  (%d/4)" % [str(en.name).to_upper(), str(en.title).to_upper(), int(en.stage)])
 		if en.get("boss", false):
 			if en.get("burrowed", false):
 				lines.append("BURROWED")
@@ -1966,6 +2011,8 @@ func _report_prepare(ev: Array) -> void:
 				var pos: Vector3 = pads[e.tile].area.position + Vector3(0, 0.3, 0)
 				vfx.ring(pos, vfx.color_of(wd.element), 1.6, 0.5)
 				vfx.burst(pos + Vector3(0, 0.5, 0), wd.element, 1.0)
+			"rerolled":
+				_say("Re-rolled for %d sundust." % e.cost)
 			"pad_repaired":
 				_say("Tower repaired for %d gold." % e.cost)
 				var rp: Vector3 = pads[e.tile].area.position
@@ -2004,6 +2051,23 @@ func do_roll(forced := 0) -> void:
 	pan = 0.0  # the camera goes back to following the hero
 	banner.text = ""
 	refresh()
+	dice_done = false
+	if forced <= 0:
+		# the die is thrown first. If you have sundust, a button offers one re-roll before the hero moves.
+		var v := engine.begin_roll()
+		await _roll_dice(v)
+		dice_done = true
+		if engine.can_reroll():
+			reroll_pressed = false
+			reroll_button.text = "RE-ROLL  %d sundust" % engine.reroll_cost()
+			reroll_button.visible = true
+			await get_tree().create_timer(1.1 / anim_speed).timeout
+			reroll_button.visible = false
+			if reroll_pressed:
+				_report_prepare(engine.reroll())
+				dust_label.text = str(engine.state.sundust)
+				vfx.float_text(DICE_REST + Vector3(0, 1.6, 0), "RE-ROLL", Color("d9b8ff"), 44)
+				await _roll_dice(int(engine.state.pending_roll))
 	await _play(engine.roll(forced))
 	busy = false
 	banner.text = ""
@@ -2031,7 +2095,9 @@ func _play(events: Array) -> void:
 		match e.type:
 			"roll":
 				_say("Rolled %d, moving %d." % [e.value, e.move])
-				await _roll_dice(e.value)
+				if not dice_done:
+					await _roll_dice(e.value)
+				dice_done = false
 				if e.weakened:
 					vfx.float_text(DICE_REST + Vector3(0, 1.4, 0), "WEAKENED: weapons hit softer", Color("c9a6ff"), 34)
 				await _wait(0.35)

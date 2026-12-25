@@ -629,6 +629,39 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	body.add_theme_font_size_override("font_size", 19)
 	body.add_theme_color_override("font_color", HeroScreen.INK)
 	box.add_child(body)
+	# what to bring: the demon's stage, and whether your four towers cover what it does
+	var dm: Dictionary = lv.get("demon", {})
+	if not dm.is_empty():
+		var stage_l := Label.new()
+		var dn := ""
+		for en in data.enemies.enemies:
+			if en.id == lv.enemies[0]:
+				dn = en.name
+		stage_l.text = "%s, form %d of 4: %s" % [dn, int(dm.stage), dm.title]
+		stage_l.add_theme_font_size_override("font_size", 21)
+		stage_l.add_theme_color_override("font_color", HeroScreen.INK)
+		box.add_child(stage_l)
+	var bring := Label.new()
+	bring.text = "WHAT TO BRING"
+	bring.add_theme_font_size_override("font_size", 16)
+	bring.add_theme_color_override("font_color", Color("7c6a4c"))
+	box.add_child(bring)
+	var loadout: Array = main.engine.state.loadout
+	for line in Threats.briefing(data, lv, loadout):
+		var bl := Label.new()
+		bl.text = ("OK  " if line.ok and not line.get("tip", false) else ("!  " if not line.ok else "i  ")) + str(line.text)
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.add_theme_font_size_override("font_size", 17)
+		bl.add_theme_color_override("font_color", Color("2e7d3a") if line.ok else Color("b3361f"))
+		box.add_child(bl)
+	var tb := Button.new()
+	tb.text = "Choose your towers"
+	tb.custom_minimum_size = Vector2(0, 50)
+	tb.add_theme_font_size_override("font_size", 22)
+	tb.pressed.connect(func():
+		close_sheet()
+		main._show_panel("towers"))
+	box.add_child(tb)
 	var open: bool = main.node_open(lv.id)
 	var go := Button.new()
 	go.text = ("Play again" if main.cleared.has(lv.id) else "Play") if open else "Locked: clear the earlier node first"
