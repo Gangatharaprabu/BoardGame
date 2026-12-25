@@ -15,7 +15,11 @@ func _init() -> void:
 	main._add_hazard_node(3, "fire", "scorch", false, 0)
 	main._add_hazard_node(4, "water", "freeze", false, 0)
 	main._add_hazard_node(6, "air", "poison", false, 0)
-	main._add_hazard_node(9, "fire", "damage", false, 0)
+	main._add_hazard_node(9, "fire", "damage", false, 2)
+	main._add_hazard_node(12, "water", "damage", false, 2)
+	main._add_hazard_node(13, "shock", "damage", false, 2)
+	main._add_hazard_node(2, "air", "damage", false, 2)
+	main._add_hazard_node(7, "fire", "rust", false, 0)
 	await create_timer(1.6).timeout
 	root.get_viewport().get_texture().get_image().save_png(a[0] + "/hz_still.png")
 	main._add_hazard_node(11, "water", "freeze", true, 0)

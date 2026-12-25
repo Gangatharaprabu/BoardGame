@@ -2036,12 +2036,12 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		q.orientation = PlaneMesh.FACE_Y
 		var sm := StandardMaterial3D.new()
 		sm.albedo_texture = tex
-		sm.albedo_color = base_col.darkened(0.12) if layer == 0 else base_col.lightened(0.12)
+		sm.albedo_color = base_col.darkened(0.08) if layer == 0 else base_col
 		sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		sm.roughness = 0.3
 		sm.emission_enabled = true
 		sm.emission = base_col
-		sm.emission_energy_multiplier = 0.1 if layer == 0 else 0.2
+		sm.emission_energy_multiplier = 0.35 if layer == 0 else 0.2
 		var mi := m if layer == 0 else edge
 		mi.mesh = q
 		mi.material_override = sm
@@ -2064,9 +2064,9 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 	node.add_child(wash)
 	# glowing splat: the top layer is brighter and self-lit
 	var em := edge.material_override as StandardMaterial3D
-	em.albedo_color = base_col.lightened(0.3)
-	em.emission = base_col.lightened(0.1)
-	em.emission_energy_multiplier = 1.1
+	em.albedo_color = base_col
+	em.emission = base_col
+	em.emission_energy_multiplier = 0.45
 	# the sparkle sits above the splat, in a lighter shade of it, so the splat does not hide it
 	node.add_child(vfx.ambient(element, base_col, 0.45))
 	var raised := _hazard_raised(kind, base_col)

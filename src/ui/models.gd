@@ -11,16 +11,16 @@ const ELEMENT_COLORS := {
 }
 
 
-## Shades of an element's splash on the board: darker and calmer than the bright element colour so it
-## reads against the light tiles. For damage splashes the shade tells how hard it hits (index = tier).
+## Colours of an element's splash on the board. The board is dark, so every splash is bright. For damage
+## splashes the shade tells how hard it hits (index = tier): stronger tiers get more vivid, never darker.
 const HAZARD_SHADES := {
-	"water": [Color("4f86b0"), Color("336a96"), Color("1d4a72")],
-	"fire": [Color("b8643f"), Color("93402a"), Color("6a2619")],
-	"shock": [Color("b59a30"), Color("8c7621"), Color("62510f")],
-	"air": [Color("7ea3b6"), Color("5b8499"), Color("3d6578")],
+	"water": [Color("7cc4ff"), Color("4aa8ff"), Color("2a8cff")],
+	"fire": [Color("ffa060"), Color("ff7a32"), Color("ff5418")],
+	"shock": [Color("fff07a"), Color("ffe03a"), Color("ffcc00")],
+	"air": [Color("9af2ea"), Color("5ee8dc"), Color("22dccd")],
 }
-const WEAKEN_COLOR := Color("6a3f8f")
-const KIND_COLORS := {"freeze": Color("8fd3f0"), "scorch": Color("e8782a"), "poison": Color("6fae3a"), "rust": Color("a8683a")}
+const WEAKEN_COLOR := Color("c58cff")
+const KIND_COLORS := {"freeze": Color("8fe6ff"), "scorch": Color("ffc21a"), "poison": Color("86ff4a"), "rust": Color("ff9a52")}
 
 
 static func hazard_color(element: String, kind: String, tier: int) -> Color:
