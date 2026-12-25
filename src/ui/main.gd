@@ -175,6 +175,21 @@ func _ball(r: float) -> SphereMesh:
 	return sm
 
 
+## Fade every unshaded part of an icon group (and its numbers) to the given alpha.
+func _fade(n: Node, a: float) -> void:
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			var m := (c as MeshInstance3D).material_override as StandardMaterial3D
+			if m != null:
+				# only blend while fading: blended parts can draw in the wrong order at full strength
+				m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED if a >= 0.99 else BaseMaterial3D.TRANSPARENCY_ALPHA
+				m.albedo_color.a = a
+		elif c is Label3D:
+			(c as Label3D).modulate.a = a
+			(c as Label3D).outline_modulate.a = a
+		_fade(c, a)
+
+
 func _face_cam(n: Node3D) -> void:
 	if n != null and n.is_inside_tree():
 		n.global_transform.basis = cam.global_transform.basis
@@ -762,16 +777,22 @@ func _process(delta: float) -> void:
 func _declutter_pads() -> void:
 	if panel != "board":
 		return
-	var hero_px := cam.unproject_position(hero.position + Vector3(0, 0.8, 0))
+	var hero_px := cam.unproject_position(hero.position + Vector3(0, 0.9, 0))
 	for t in pads:
 		var p: Dictionary = pads[t]
 		if not p.has("role_tag"):
 			continue
-		var near: bool = busy or cam.unproject_position(p.area.position + Vector3(0, 2.0, 0)).distance_to(hero_px) < 120.0
-		var k := 0.001 if near else 1.0
+		# hidden while the hero moves; see-through when the hero stands anywhere near it on screen
+		var badge_px := cam.unproject_position(p.area.position + Vector3(0, 2.7, 0))
+		var near: bool = badge_px.distance_to(hero_px) < 190.0 or cam.unproject_position(p.area.position + Vector3(0, 1.8, 0)).distance_to(hero_px) < 150.0
+		var k := 0.001 if busy else 1.0
+		var a := 0.22 if near else 1.0
 		(p.badge as Node3D).scale = Vector3.ONE * k
 		p.role_tag.scale = Vector3.ONE * k
-		p.hp_tag.scale = Vector3.ONE * (0.001 if near and not busy else 1.0)
+		p.hp_tag.scale = Vector3.ONE * k
+		_fade(p.badge, a)
+		_fade(p.role_tag, a)
+		_fade(p.hp_tag, a)
 		_face_cam(p.role_tag)
 		_face_cam(p.hp_tag)
 	for en in enemy_nodes:

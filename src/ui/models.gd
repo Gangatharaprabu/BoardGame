@@ -190,15 +190,33 @@ static func coin(radius := 0.34) -> Node3D:
 	return root
 
 
-## A soft dark blob under an object so it sits on the ground instead of floating.
+static var _shadow_tex: GradientTexture2D
+
+
+## A soft dark blob under an object so it sits on the ground instead of floating. It fades out to nothing at the edge.
 static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
+	if _shadow_tex == null:
+		var g := Gradient.new()
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)])
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		_shadow_tex = GradientTexture2D.new()
+		_shadow_tex.gradient = g
+		_shadow_tex.fill = GradientTexture2D.FILL_RADIAL
+		_shadow_tex.fill_from = Vector2(0.5, 0.5)
+		_shadow_tex.fill_to = Vector2(1.0, 0.5)
+		_shadow_tex.width = 64
+		_shadow_tex.height = 64
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.05, 0.1, 0.0, strength)
+	m.albedo_texture = _shadow_tex
+	m.albedo_color = Color(0.05, 0.1, 0.0, minf(1.0, strength * 1.3))
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.disable_receive_shadows = true
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE * radius * 2.3
+	q.orientation = PlaneMesh.FACE_Y
 	var mi := MeshInstance3D.new()
-	mi.mesh = cyl(radius, radius, 0.01, 24)
+	mi.mesh = q
 	mi.material_override = m
 	mi.position = Vector3(0, 0.03, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
