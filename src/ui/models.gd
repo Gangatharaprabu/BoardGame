@@ -6,8 +6,8 @@ extends RefCounted
 ## Swap these for imported .glb models later without touching the game rules.
 
 const ELEMENT_COLORS := {
-	"water": Color("3399ff"), "air": Color("9fe8ff"),
-	"shock": Color("ffd23f"), "fire": Color("ff6a2a"),
+	"water": Color("1f6bff"), "air": Color("14c4bb"),
+	"shock": Color("ffb800"), "fire": Color("ff4a12"),
 }
 
 
@@ -426,15 +426,81 @@ static func _weapon_base(root: Node3D) -> void:
 		add(root, box(Vector3(0.3, 0.04, 0.17)), roof, Vector3(0.4, 0.58, 0.4 + side * 0.07), Vector3(side * -28, 0, 0))
 
 
-## A weapon standing on its pad. Each element has its own shape and idle animation.
-static func weapon(element: String) -> Node3D:
+## Round tower materials by pad level. Level 1 is plain wood, then a stone base, stone, stone with metal bands,
+## and at level 5 metal with gold trim and a glowing element orb. Vivid colours (not run through soft()).
+const TOWER_PLAN := [
+	{"base": "wood", "shaft": "wood", "deck": "wood", "bands": false, "gold": false},
+	{"base": "stone", "shaft": "wood", "deck": "wood", "bands": false, "gold": false},
+	{"base": "stone", "shaft": "stone", "deck": "stone", "bands": false, "gold": false},
+	{"base": "metal", "shaft": "stone", "deck": "metal", "bands": true, "gold": false},
+	{"base": "metal", "shaft": "metal", "deck": "gold", "bands": false, "gold": true},
+]
+const TOWER_COLORS := {
+	"wood": Color("a4521a"), "stone": Color("7d8fb8"), "metal": Color("3f7be0"), "gold": Color("ffb800"),
+	"wood_dark": Color("63300a"), "stone_dark": Color("4d5d86"), "metal_dark": Color("23488f"),
+}
+
+
+static func vivid(c: Color, glow := 0.0, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rough
+	m.metallic = metal
+	if glow > 0.0:
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = glow
+	return m
+
+
+static func _tower_mat(kind: String, dark := false) -> StandardMaterial3D:
+	match kind:
+		"wood": return vivid(TOWER_COLORS.wood_dark if dark else TOWER_COLORS.wood, 0.0, 0.85)
+		"stone": return vivid(TOWER_COLORS.stone_dark if dark else TOWER_COLORS.stone, 0.0, 0.9)
+		"metal": return vivid(TOWER_COLORS.metal_dark if dark else TOWER_COLORS.metal, 0.0, 0.35, 0.3)
+		_: return vivid(TOWER_COLORS.gold, 0.25, 0.3, 0.4)
+
+
+## Builds the round tower under a weapon and returns the height of its deck.
+static func _tower_body(root: Node3D, level: int, col: Color) -> float:
+	var plan: Dictionary = TOWER_PLAN[clampi(level, 1, 5) - 1]
+	add(root, cyl(0.64, 0.7, 0.3, 24), _tower_mat(plan.base), Vector3(0, 0.15, 0))
+	add(root, cyl(0.5, 0.56, 0.95, 24), _tower_mat(plan.shaft), Vector3(0, 0.775, 0))
+	# planks or brick courses read as thin dark rings
+	var ring_mat := _tower_mat(plan.shaft, true)
+	for y in [0.55, 0.85, 1.15]:
+		add(root, torus(0.5, 0.53), ring_mat, Vector3(0, y, 0))
+	if plan.bands:
+		for y in [0.5, 1.1]:
+			add(root, torus(0.52, 0.6), _tower_mat("metal"), Vector3(0, y, 0))
+	var deck_y := 1.32
+	add(root, cyl(0.66, 0.6, 0.18, 24), _tower_mat(plan.deck), Vector3(0, deck_y, 0))
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var m := add(root, box(Vector3(0.2, 0.2, 0.15)), _tower_mat(plan.deck), Vector3(cos(a) * 0.6, deck_y + 0.17, sin(a) * 0.6))
+		m.rotation.y = -a + PI / 2.0
+	if plan.gold:
+		add(root, torus(0.62, 0.68), _tower_mat("gold"), Vector3(0, deck_y + 0.09, 0))
+		add(root, torus(0.64, 0.72), _tower_mat("gold"), Vector3(0, 0.3, 0))
+		add(root, sphere(0.13), vivid(col, 1.6, 0.2), Vector3(0, 0.85, 0.5))
+	return deck_y + 0.09
+
+
+## A weapon standing on its pad: a round tower whose materials follow the pad level, with an element on top.
+static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
 	root.add_child(shadow(0.8, 0.3))
-	_weapon_base(root)
+	var deck := _tower_body(root, level, col)
 	var top := Node3D.new()  # everything the weapon itself is made of sits on the deck
-	top.position = Vector3(0, 0.12, 0)
+	top.position = Vector3(0, deck, 0)
+	top.scale = Vector3.ONE * (0.82 if tier == 1 else 1.0)
 	root.add_child(top)
+	if level >= 5:
+		var halo := add(top, sphere(0.62), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.7, 0))
+		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		(halo.material_override as StandardMaterial3D).albedo_color.a = 0.16
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	match element:
 		"water":  # a brass cannon with a glowing water orb
 			var gun := Node3D.new()

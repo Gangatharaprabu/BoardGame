@@ -4,8 +4,8 @@ extends Node3D
 
 const TILE := 1.7
 const ELEMENT_COLORS := {
-	"water": Color("3399ff"), "air": Color("9fe8ff"),
-	"shock": Color("ffd23f"), "fire": Color("ff6a2a"),
+	"water": Color("1f6bff"), "air": Color("14c4bb"),
+	"shock": Color("ffb800"), "fire": Color("ff4a12"),
 }
 const SLOT_NAMES := {"helmet": "Helmet", "armor": "Armor", "bracelet": "Bracelets", "anklet": "Anklets"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
@@ -1345,7 +1345,8 @@ func refresh() -> void:
 		var col: Color = ELEMENT_COLORS[w.element]
 		var p: Dictionary = pads[t]
 		var base: MeshInstance3D = p.base
-		if p.weapon != null and p.weapon_id != pad.weapon:  # a different tower now stands here
+		var look := "%s:%d" % [pad.weapon, clampi(int(pad.level), 1, 5)]
+		if p.weapon != null and p.get("look", "") != look:  # a different tower, or a new level: rebuild it
 			p.weapon.queue_free()
 			p.weapon = null
 		p.weapon_id = pad.weapon
@@ -1356,15 +1357,15 @@ func refresh() -> void:
 			p.brackets.visible = false
 			p.rim.visible = true
 			if p.weapon == null:
-				var wn := Models.weapon(w.element)
+				var wn := Models.weapon(w.element, int(pad.level), int(w.get("tier", 1)))
+				p["look"] = look
 				wn.position = Vector3(0, 0.08, 0)
 				p.area.add_child(wn)
 				p.weapon = wn
 				wn.scale = Vector3.ONE * 0.05
 				create_tween().tween_property(wn, "scale", Vector3.ONE, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			var k := 0.9 + 0.08 * float(pad.level - 1) + (0.22 if int(w.get("tier", 1)) > 1 else 0.0)
 			if p.weapon.scale.x > 0.5:
-				p.weapon.scale = Vector3.ONE * k
+				p.weapon.scale = Vector3.ONE
 			p.badge.visible = true
 			var maxed: bool = pad.level >= engine.pad_max_level(t)
 			p.badge_text.text = "MAX" if maxed else str(engine.pad_upgrade_cost(t))
