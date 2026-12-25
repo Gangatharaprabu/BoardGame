@@ -784,3 +784,113 @@ static func icon_model(kind: String) -> Node3D:
 			t.position = Vector3(0.0, 0.08, 0.0)
 			b.add_child(t)
 	return root
+
+
+# ------------------------------------------------------------------ thrown objects
+
+## Thrown objects glow less than towers do: they are small and would burn out to white.
+static func pv(c: Color, glow := 0.0, rough := 0.6, metal := 0.0) -> StandardMaterial3D:
+	return vivid(c, glow * 0.45, rough, metal)
+
+
+const PROJECTILES := ["boulder", "stones", "meteor", "fireball", "bomb", "water_balloon", "barrel", "ice_chunk", "cannonball",
+	"spear", "javelin", "arrow", "blade", "hammer"]
+
+
+static func _flame_tail(root: Node3D, col: Color, length := 0.9, width := 0.3) -> void:
+	# cones pointing backwards (+Z is "behind" the flight direction -Z)
+	for i in 3:
+		var c := add(root, cyl(0.0, width * (1.0 - i * 0.22), length * (1.0 - i * 0.25), 8), pv(col.lightened(i * 0.18), 1.6, 0.4),
+			Vector3(0, 0, length * 0.5 * (1.0 - i * 0.1) + 0.1), Vector3(90, 0, 0))
+		c.rotation_degrees.z = i * 40
+
+
+## A thrown object, built from simple shapes. It faces -Z (its flight direction) and is about 0.6 to 1.2 units long.
+static func projectile(kind: String) -> Node3D:
+	var r := Node3D.new()
+	var rock := pv(Color("8a7a66"), 0.0, 0.95)
+	var rock_dark := pv(Color("5e5042"), 0.0, 0.95)
+	var metal := pv(Color("9fb4d0"), 0.0, 0.3, 0.4)
+	var wood := pv(Color("8f4a1c"), 0.0, 0.85)
+	match kind:
+		"boulder":
+			var b := add(r, sphere(0.5), rock, Vector3.ZERO)
+			b.scale = Vector3(1.0, 0.86, 0.94)
+			for p in [Vector3(0.38, 0.22, 0.2), Vector3(-0.3, 0.3, -0.25), Vector3(0.1, -0.35, 0.35), Vector3(-0.38, -0.12, 0.2), Vector3(0.2, 0.4, -0.3)]:
+				add(r, sphere(0.2), rock_dark if p.y < 0 else rock, p)
+			add(r, box(Vector3(0.3, 0.05, 0.05)), pv(Color("3d3328")), Vector3(0.1, 0.2, 0.46), Vector3(0, 0, 30))
+		"stones":
+			for p in [Vector3(-0.38, 0.0, 0.0), Vector3(0.1, 0.12, -0.2), Vector3(0.4, -0.05, 0.15), Vector3(-0.05, -0.12, 0.3)]:
+				var s := add(r, sphere(0.22), rock if p.x > 0 else rock_dark, p)
+				s.scale = Vector3(1.0, 0.8, 0.9)
+		"meteor":
+			var m := add(r, sphere(0.5), pv(Color("3a2c28"), 0.0, 0.95), Vector3.ZERO)
+			m.scale = Vector3(1.0, 0.9, 1.0)
+			for p in [Vector3(0.3, 0.3, -0.25), Vector3(-0.3, 0.1, -0.3), Vector3(0.05, -0.35, -0.3), Vector3(0.38, -0.1, -0.2)]:
+				add(r, box(Vector3(0.28, 0.06, 0.06)), pv(Color("ff6a1a"), 2.2, 0.3), p, Vector3(randf() * 90, randf() * 90, 20))
+			_flame_tail(r, Color("ff5a12"), 1.4, 0.55)
+		"fireball":
+			add(r, sphere(0.36), pv(Color("ff5a12"), 1.8, 0.4), Vector3.ZERO)
+			add(r, sphere(0.22), pv(Color("ffd04a"), 2.4, 0.3), Vector3(0, 0, -0.05))
+			_flame_tail(r, Color("ff6a1a"), 1.0, 0.34)
+		"bomb":
+			add(r, sphere(0.38), pv(Color("26262e"), 0.0, 0.35, 0.3), Vector3.ZERO)
+			add(r, cyl(0.1, 0.12, 0.14, 10), pv(Color("26262e"), 0.0, 0.5), Vector3(0, 0.38, 0))
+			add(r, cyl(0.02, 0.02, 0.25, 6), pv(Color("d9b36a")), Vector3(0.05, 0.55, 0), Vector3(0, 0, -25))
+			add(r, sphere(0.09), pv(Color("ffc83a"), 3.0, 0.3), Vector3(0.16, 0.69, 0))
+			add(r, torus(0.3, 0.4), pv(Color("ff4a12"), 1.0), Vector3(0, 0, 0), Vector3(90, 0, 0)).scale = Vector3(1, 1, 0.3)
+		"water_balloon":
+			var w := add(r, sphere(0.4), pv(Color("2a8cff"), 0.5, 0.15), Vector3.ZERO)
+			w.scale = Vector3(1.0, 1.1, 1.0)
+			add(r, sphere(0.14), pv(Color("bfe3ff"), 0.6, 0.1), Vector3(-0.14, 0.2, -0.22))
+			add(r, cyl(0.05, 0.1, 0.14, 8), pv(Color("1a60c8")), Vector3(0, 0.46, 0))
+			add(r, torus(0.04, 0.1), pv(Color("1a60c8")), Vector3(0, 0.55, 0))
+			for p in [Vector3(0.5, 0.1, 0.3), Vector3(0.55, -0.15, 0.55), Vector3(0.4, 0.3, 0.7)]:
+				add(r, sphere(0.07), pv(Color("5ab0ff"), 0.8), p)
+		"barrel":
+			add(r, cyl(0.3, 0.3, 0.7, 14), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			for z in [-0.24, 0.0, 0.24]:
+				add(r, torus(0.29, 0.34), pv(Color("4f86d4"), 0.0, 0.35, 0.3), Vector3(0, 0, z), Vector3(90, 0, 0))
+			add(r, cyl(0.28, 0.28, 0.04, 14), pv(Color("2a8cff"), 1.0, 0.2), Vector3(0, 0, -0.36), Vector3(90, 0, 0))
+			for p in [Vector3(0.1, 0.0, 0.5), Vector3(-0.1, -0.1, 0.7)]:
+				add(r, sphere(0.08), pv(Color("5ab0ff"), 0.8), p)
+		"ice_chunk":
+			for d in [[Vector3(0, 0, 0), Vector3(0, 0, 25), 0.5], [Vector3(0.2, 0.15, 0.1), Vector3(20, 40, -20), 0.34], [Vector3(-0.22, -0.1, -0.1), Vector3(-30, 10, 50), 0.3]]:
+				var s: float = d[2]
+				add(r, cyl(0.0, s * 0.45, s * 1.9, 6), pv(Color("7fd8ff"), 0.6, 0.15, 0.1), d[0], d[1])
+				add(r, cyl(s * 0.45, 0.0, s * 0.9, 6), pv(Color("d8f6ff"), 0.4, 0.15, 0.1), d[0] + Vector3(0, -s * 0.5, 0), d[1])
+		"cannonball":
+			add(r, sphere(0.34), pv(Color("2b3138"), 0.0, 0.3, 0.5), Vector3.ZERO)
+			add(r, sphere(0.1), pv(Color("8aa0b8"), 0.0, 0.3, 0.5), Vector3(-0.12, 0.14, -0.26))
+			for i in 3:
+				add(r, torus(0.4 + i * 0.1, 0.45 + i * 0.1), pv(Color("2a8cff"), 1.2, 0.2), Vector3(0, 0, 0.1 + i * 0.22), Vector3(90, 0, 0))
+		"spear":
+			add(r, cyl(0.04, 0.04, 1.5, 8), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.11, 0.38, 8), pv(Color("ffd23f"), 1.4, 0.25), Vector3(0, 0, -0.9), Vector3(-90, 0, 0))
+			for z in [-0.55, -0.4]:
+				add(r, torus(0.06, 0.11), pv(Color("ffb800"), 1.2), Vector3(0, 0, z), Vector3(90, 0, 0))
+			add(r, box(Vector3(0.2, 0.01, 0.2)), pv(Color("ffe27a"), 1.2), Vector3(0, 0.02, 0.7))
+		"javelin":
+			add(r, cyl(0.03, 0.03, 1.7, 8), metal, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.09, 0.45, 6), pv(Color("ffe27a"), 2.2, 0.2), Vector3(0, 0, -1.0), Vector3(-90, 0, 0))
+			for i in 4:
+				add(r, box(Vector3(0.22, 0.02, 0.02)), pv(Color("ffd23f"), 2.0), Vector3(0, 0, -0.5 + i * 0.28), Vector3(0, 40 * i, 0))
+		"arrow":
+			add(r, cyl(0.025, 0.025, 1.2, 6), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.07, 0.22, 6), metal, Vector3(0, 0, -0.7), Vector3(-90, 0, 0))
+			for a in [0, 90, 180, 270]:
+				var f := add(r, box(Vector3(0.14, 0.01, 0.3)), pv(Color("12c4bb"), 0.5, 0.6), Vector3(0, 0, 0.5), Vector3(0, 0, a))
+				f.position += Vector3(0, 0, 0)
+			add(r, torus(0.14, 0.18), pv(Color("8ff5ee"), 1.0), Vector3(0, 0, 0.9), Vector3(90, 0, 0))
+		"blade":
+			for s in [-1, 1]:
+				add(r, box(Vector3(0.62, 0.05, 0.16)), pv(Color("14c4bb"), 0.8, 0.25, 0.3), Vector3(s * 0.26, 0, 0.12), Vector3(0, s * -32, 0))
+			add(r, sphere(0.1), pv(Color("8ff5ee"), 1.6), Vector3.ZERO)
+			add(r, torus(0.5, 0.56), pv(Color("8ff5ee"), 1.0, 0.5), Vector3(0, 0, 0.05), Vector3(0, 0, 0)).scale = Vector3(1, 0.2, 1)
+		"hammer":
+			add(r, cyl(0.045, 0.045, 1.0, 8), wood, Vector3(0, 0, 0.1), Vector3(90, 0, 0))
+			add(r, box(Vector3(0.55, 0.36, 0.36)), pv(Color("7a8aa0"), 0.0, 0.3, 0.5), Vector3(0, 0, -0.45))
+			for s in [-1, 1]:
+				add(r, box(Vector3(0.06, 0.4, 0.4)), pv(Color("ffb800"), 1.6, 0.3), Vector3(s * 0.3, 0, -0.45))
+			add(r, torus(0.1, 0.16), pv(Color("ffe27a"), 1.6), Vector3(0, 0, -0.45), Vector3(0, 90, 0))
+	return r
