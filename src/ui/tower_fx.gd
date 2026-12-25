@@ -7,7 +7,7 @@ extends RefCounted
 ## deliver(spec, from, targets, el, el2, done)   plays one spec and calls `done` once everything has landed
 
 const GROUND := 0.12
-const KINDS := ["volley", "orb", "boomerang", "corkscrew", "bounce", "ground_run", "disc", "orbit_launch", "wave", "drop", "rain",
+const KINDS := ["throw", "volley", "orb", "boomerang", "corkscrew", "bounce", "ground_run", "disc", "orbit_launch", "wave", "drop", "rain",
 	"erupt", "bolt", "ground_bolt", "beam_sweep", "beam", "tornado", "collide", "swell", "chain", "web"]
 
 var host: Node3D
@@ -87,6 +87,7 @@ func deliver(spec: Dictionary, from: Vector3, targets: Array, element: String, e
 
 func _run(kind: String, s: Dictionary, from: Vector3, to: Vector3, all: Array, el: String, el2: String, done: Callable) -> void:
 	match kind:
+		"throw": _throw(s, from, to, el, done)
 		"volley": _volley(s, from, to, el, done)
 		"orb": _orb(s, from, to, el, done)
 		"boomerang": _boomerang(s, from, to, el, done)
@@ -766,3 +767,371 @@ func _web(s: Dictionary, all: Array, el: String, el2: String, done: Callable) ->
 			if all.size() > 1:
 				wfx.bolt(a, b, c2, 0.1, 0.35, 0.4, 6)
 		done.call())
+
+
+# ------------------------------------------------------------------ thrown objects (real 3D models)
+
+## How each object flies and what it does when it lands. h = arc height, secs = flight time, spin = tumble speed
+## (rad/s, 0 = points along its path), trail = particle trail, imp = impact effect.
+const OBJ := {
+	"fireball": {"h": 1.2, "secs": 0.6, "spin": 0.0, "trail": "fire", "imp": "burn", "size": 1.0},
+	"bomb": {"h": 2.8, "secs": 0.9, "spin": 7.0, "trail": "fuse", "imp": "explode", "size": 1.0},
+	"meteor": {"h": 3.4, "secs": 1.0, "spin": 3.0, "trail": "fire_big", "imp": "meteor", "size": 1.3},
+	"flask": {"h": 2.0, "secs": 0.7, "spin": 6.0, "trail": "drops", "imp": "flask", "size": 1.0},
+	"barrel": {"h": 2.8, "secs": 0.9, "spin": 5.0, "trail": "drops", "imp": "barrel", "size": 1.0},
+	"cannonball": {"h": 0.7, "secs": 0.5, "spin": 0.0, "trail": "drops", "imp": "cannon", "size": 1.0},
+	"bolt": {"h": 0.3, "secs": 0.38, "spin": 0.0, "trail": "none", "imp": "stick", "size": 1.0},
+	"javelin": {"h": 0.5, "secs": 0.45, "spin": 0.0, "trail": "spark", "imp": "stick_spark", "size": 1.0},
+	"thunderbolt": {"h": 0.4, "secs": 0.5, "spin": 0.0, "trail": "spark_big", "imp": "thunder", "size": 1.2},
+	"arrow": {"h": 1.0, "secs": 0.48, "spin": 0.0, "trail": "wind", "imp": "stick_wind", "size": 1.0},
+	"axe": {"h": 1.5, "secs": 0.65, "spin": 11.0, "trail": "wind", "imp": "chop", "size": 1.1},
+	"windlance": {"h": 0.6, "secs": 0.55, "spin": 0.0, "trail": "wind_big", "imp": "gale", "size": 1.2},
+	"boulder": {"h": 3.0, "secs": 0.95, "spin": 3.0, "trail": "dust", "imp": "rock", "size": 1.2},
+	"stones": {"h": 2.4, "secs": 0.8, "spin": 5.0, "trail": "dust", "imp": "rock_small", "size": 0.8},
+}
+
+
+func _cam() -> Camera3D:
+	return host.get("cam") as Camera3D
+
+
+func _shake(strength: float, secs := 0.3) -> void:
+	var c := _cam()
+	if c != null:
+		vfx.camera_shake(c, strength, secs)
+
+
+## Dark, ordinary-blended particles (smoke and dust), which stay visible against the bright board.
+func _smoke_particles(color: Color, amount: int, life: float, size: float, one_shot: bool) -> CPUParticles3D:
+	var was := vfx.dark
+	vfx.dark = true
+	var p := vfx.particles(color, amount, life, size, one_shot)
+	vfx.dark = was
+	return p
+
+
+## A little ballistic piece (plank, shard, rock) that flies, bounces once on the ground and shrinks away.
+func _pieces(at: Vector3, n: int, mat: Material, size: float, speed: float, up := 1.0, life := 1.2, flat := false) -> void:
+	for i in n:
+		var m := MeshInstance3D.new()
+		var b := BoxMesh.new()
+		var k := size * randf_range(0.6, 1.4)
+		b.size = Vector3(k, k * (0.3 if flat else randf_range(0.5, 1.1)), k * randf_range(0.5, 1.5))
+		m.mesh = b
+		m.material_override = mat
+		m.position = at
+		host.add_child(m)
+		var a := randf() * TAU
+		var v := Vector3(cos(a), 0, sin(a)) * speed * randf_range(0.4, 1.0) + Vector3(0, speed * up * randf_range(0.6, 1.2), 0)
+		var spin := Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+		var floor_y := GROUND + k * 0.3
+		var tw := host.create_tween()
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(m):
+				return
+			var p := at + v * t + Vector3(0, -4.9 * 1.6 * t * t, 0)
+			if p.y < floor_y:
+				p.y = floor_y
+				spin *= 0.9
+			m.position = p
+			m.rotation += spin * 0.016
+			var fade := clampf((life - t) / (life * 0.3), 0.0, 1.0)
+			m.scale = Vector3.ONE * fade, 0.0, life, life / spd())
+		tw.tween_callback(m.queue_free)
+
+
+func _scorch(pos: Vector3, radius: float, color := Color(0.05, 0.03, 0.02), secs := 3.0) -> void:
+	var m := MeshInstance3D.new()
+	var d := CylinderMesh.new()
+	d.top_radius = radius
+	d.bottom_radius = radius
+	d.height = 0.01
+	d.radial_segments = 16
+	m.mesh = d
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(color.r, color.g, color.b, 0.55)
+	m.material_override = mat
+	m.position = Vector3(pos.x, GROUND + 0.02, pos.z)
+	host.add_child(m)
+	var tw := host.create_tween()
+	tw.tween_interval(secs * 0.4 / spd())
+	tw.tween_property(mat, "albedo_color:a", 0.0, secs * 0.6 / spd())
+	tw.tween_callback(m.queue_free)
+
+
+## A glowing sphere that swells and fades: the fireball at the heart of an explosion.
+func _fireball_blast(pos: Vector3, radius: float, color: Color, secs := 0.4) -> void:
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	sm.radial_segments = 14
+	sm.rings = 7
+	m.mesh = sm
+	var mat := vfx.glow(color, 0.55)
+	m.material_override = mat
+	m.position = pos
+	m.scale = Vector3.ONE * 0.2
+	host.add_child(m)
+	var tw := host.create_tween().set_parallel(true)
+	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0, secs * 0.6 / spd()).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, secs / spd()).set_delay(secs * 0.2 / spd())
+	tw.chain().tween_callback(m.queue_free)
+
+
+## A column of dark smoke rising from the impact.
+func _plume(pos: Vector3, amount: int, size: float, color := Color(0.18, 0.16, 0.16)) -> void:
+	var p := _smoke_particles(color, amount, 1.6, size, true)
+	p.position = pos
+	p.direction = Vector3.UP
+	p.spread = 25.0
+	p.initial_velocity_min = 1.0
+	p.initial_velocity_max = 2.6
+	p.gravity = Vector3(0, 0.6, 0)
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.7
+	p.emitting = true
+	host.add_child(p)
+	vfx._free_later(p, 2.4)
+
+
+func _droplets(pos: Vector3, amount: int, speed: float, color := Color("5aa8ff")) -> void:
+	var p := vfx.particles(color.lightened(0.2), amount, 0.9, 0.07, true)
+	p.position = pos
+	p.direction = Vector3.UP
+	p.spread = 55.0
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -9.0, 0)
+	p.emitting = true
+	host.add_child(p)
+	vfx._free_later(p, 1.6)
+
+
+## The trail a flying object leaves behind. Returns nothing: the emitters are children of the object.
+func _attach_trail(node: Node3D, kind: String, el: String) -> void:
+	var emitters: Array = []
+	match kind:
+		"fire", "fire_big":
+			var big := kind == "fire_big"
+			var f := vfx.particles(Color("ff6a1a"), 46 if big else 30, 0.5, 0.2 if big else 0.14, false)
+			f.initial_velocity_max = 0.6
+			emitters.append(f)
+			var core := vfx.particles(Color("ffd04a"), 20, 0.3, 0.11, false)
+			emitters.append(core)
+			var sm := _smoke_particles(Color(0.2, 0.18, 0.18), 18, 0.9, 0.2 if big else 0.14, false)
+			emitters.append(sm)
+		"fuse":
+			var f := vfx.particles(Color("ffc83a"), 24, 0.35, 0.06, false)
+			f.position = Vector3(0.1, 0.5, 0)
+			emitters.append(f)
+			emitters.append(_smoke_particles(Color(0.3, 0.3, 0.3), 12, 0.7, 0.1, false))
+		"drops":
+			var d := vfx.particles(Color("7cc0ff"), 30, 0.55, 0.06, false)
+			d.gravity = Vector3(0, -6.0, 0)
+			emitters.append(d)
+		"spark", "spark_big":
+			var big := kind == "spark_big"
+			emitters.append(vfx.particles(Color("ffe27a"), 40 if big else 22, 0.3, 0.05, false))
+			if big:
+				emitters.append(vfx.particles(Color("ffb300"), 20, 0.4, 0.14, false))
+		"wind", "wind_big":
+			var big := kind == "wind_big"
+			var w := vfx.particles(Color("a8fff6"), 36 if big else 20, 0.4, 0.07, false)
+			w.initial_velocity_max = 0.2
+			emitters.append(w)
+			if big:
+				emitters.append(vfx.particles(Color("7ff0e8"), 14, 0.6, 0.2, false))
+		"dust":
+			emitters.append(_smoke_particles(Color(0.6, 0.55, 0.45), 16, 0.8, 0.12, false))
+	for e in emitters:
+		var p := e as CPUParticles3D
+		p.local_coords = false
+		p.direction = Vector3.UP
+		p.spread = 180.0
+		p.initial_velocity_min = 0.05
+		if p.initial_velocity_max < 0.1:
+			p.initial_velocity_max = 0.4
+		p.emitting = true
+		node.add_child(p)
+
+
+func _throw(s: Dictionary, from: Vector3, to: Vector3, el: String, done: Callable) -> void:
+	var obj: String = s.get("obj", "fireball")
+	var d: Dictionary = OBJ.get(obj, OBJ.fireball)
+	var n := int(s.get("n", 1))
+	var finish := _group(n, done)
+	var side := _side(from, to)
+	var scl := float(d.size) * float(s.get("scale", 1.0))
+	for i in n:
+		var spread := 0.0 if n == 1 else (float(i) - (n - 1) * 0.5)
+		var aim := to + side * spread * 0.32 + Vector3(0, spread * 0.05, 0)
+		var start := from + side * spread * 0.12
+		_later(0.09 * i, func(): _fly(obj, d, start, aim, scl, el, finish))
+
+
+func _fly(obj: String, d: Dictionary, a: Vector3, b: Vector3, scl: float, el: String, landed: Callable) -> void:
+	var node: Node3D = Models.projectile(obj)
+	node.scale = Vector3.ONE * scl
+	node.position = a
+	host.add_child(node)
+	_attach_trail(node, d.trail, el)
+	var secs := float(d.secs)
+	var h := float(d.h)
+	var spin := float(d.spin)
+	var tilt := randf_range(-1.0, 1.0)
+	var tw := host.create_tween()
+	var last := {"p": a}
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(node):
+			return
+		var p := a.lerp(b, t) + Vector3(0, sin(PI * t) * h, 0)
+		var dir: Vector3 = p - (last.p as Vector3)
+		last.p = p
+		node.position = p
+		if spin > 0.0:
+			node.rotation.x += spin * 0.016
+			node.rotation.z += spin * 0.007 * tilt
+		elif dir.length() > 0.0005:
+			node.look_at(p + dir.normalized(), Vector3.UP), 0.0, 1.0, secs / spd())
+	tw.tween_callback(func():
+		_impact(obj, d.imp, node, b, el)
+		landed.call())
+
+
+# ------------------------------------------------------------------ what happens where it lands
+
+func _impact(obj: String, imp: String, node: Node3D, at: Vector3, el: String) -> void:
+	var ground := _ground(at)
+	match imp:
+		"burn":
+			_retire(node)
+			_fireball_blast(at, 1.6, Color("ff7a1a"), 0.35)
+			vfx.burst(at, "fire", 2.4)
+			vfx.flash(at, Color("ff8a2a"), 6.0, 0.35)
+			vfx.ring(ground, Color("ff8a2a"), 2.2, 0.4, 0.16)
+			_plume(at, 10, 0.3)
+			_scorch(at, 0.7)
+			_shake(0.12, 0.2)
+		"explode":
+			_retire(node)
+			_fireball_blast(at, 2.6, Color("ff7a1a"), 0.5)
+			vfx.burst(at, "fire", 3.6)
+			vfx.flash(at, Color("ffc060"), 7.0, 0.4)
+			for i in 3:
+				_later(0.06 * i, func(): vfx.ring(ground, Color("ff8a2a").lightened(0.15 * i), 2.6 + i * 1.1, 0.5, 0.2))
+			_pieces(at, 10, Models.vivid(Color("2a2d33"), 0.0, 0.5, 0.4), 0.16, 5.0, 1.2, 1.0)
+			_pieces(at, 6, Models.vivid(Color("ff6a1a"), 1.5), 0.1, 4.0, 1.0, 0.7)
+			_plume(at, 22, 0.42)
+			_scorch(at, 1.2)
+			_shake(0.3, 0.4)
+		"meteor":
+			_retire(node)
+			_fireball_blast(at, 3.6, Color("ff6a1a"), 0.65)
+			vfx.burst(at, "fire", 5.0)
+			vfx.flash(at, Color("ffd080"), 9.0, 0.5)
+			for i in 4:
+				_later(0.07 * i, func(): vfx.ring(ground, Color("ff8a2a").lightened(0.1 * i), 3.2 + i * 1.3, 0.6, 0.24))
+			_pieces(at, 14, Models.vivid(Color("4a3c34"), 0.0, 0.95), 0.2, 6.5, 1.4, 1.2)
+			_pieces(at, 10, Models.vivid(Color("ff6a1a"), 1.8), 0.12, 5.5, 1.2, 0.8)
+			_plume(at, 34, 0.55)
+			_scorch(at, 1.8)
+			_shake(0.45, 0.55)
+		"flask":
+			_retire(node)
+			_droplets(at, 50, 5.0)
+			_pieces(at, 8, Models.vivid(Color("bfe3ff"), 0.5, 0.1), 0.07, 4.0, 1.2, 0.9)
+			vfx.ring(ground, Color("5aa8ff"), 2.0, 0.45, 0.14)
+			vfx.burst(at, "water", 2.2)
+			vfx.flash(at, Color("7cc0ff"), 3.0, 0.25)
+			_shake(0.1, 0.2)
+		"barrel":
+			_retire(node)
+			_droplets(at, 80, 6.5)
+			var wood := Models.vivid(Color("8f4a1c"), 0.0, 0.85)
+			_pieces(at, 9, wood, 0.22, 5.0, 1.1, 1.3, true)
+			_pieces(at, 3, Models.vivid(Color("4f86d4"), 0.0, 0.35, 0.3), 0.14, 4.0, 1.0, 1.0, true)
+			for i in 3:
+				_later(0.08 * i, func(): vfx.ring(ground, Color("5aa8ff").lightened(0.12 * i), 2.4 + i * 1.2, 0.5, 0.2))
+			vfx.burst(at, "water", 3.0)
+			vfx.flash(at, Color("7cc0ff"), 5.0, 0.3)
+			_shake(0.25, 0.3)
+		"cannon":
+			_retire(node)
+			_droplets(at, 70, 7.5)
+			for i in 4:
+				_later(0.06 * i, func(): vfx.ring(ground, Color("5aa8ff").lightened(0.1 * i), 2.6 + i * 1.3, 0.55, 0.22))
+			vfx.burst(at, "water", 3.4)
+			vfx.flash(at, Color("9ad0ff"), 7.0, 0.35)
+			_pieces(at, 5, Models.vivid(Color("2b3138"), 0.0, 0.4, 0.5), 0.1, 4.5, 1.0, 0.9)
+			_shake(0.3, 0.35)
+		"stick", "stick_spark", "stick_wind", "chop":
+			# the shaft stays in the target for a moment, then fades
+			if imp == "stick_spark":
+				vfx.burst(at, "shock", 1.8)
+				vfx.flash(at, Color("ffd23f"), 5.0, 0.25)
+				for i in 3:
+					var end := at + Vector3(randf_range(-1.0, 1.0), randf_range(-0.2, 0.8), randf_range(-1.0, 1.0))
+					_later(0.05 * i, func(): wfx.bolt(at, end, Color("ffd23f"), 0.08, 0.2, 0.3, 5))
+			elif imp == "stick_wind" or imp == "chop":
+				vfx.burst(at, "air", 1.6)
+				vfx.ring(ground, Color("8ff5ee"), 1.8, 0.4, 0.12)
+				_pieces(at, 6, Models.vivid(Color("14c4bb"), 0.5), 0.07, 3.5, 1.0, 0.8, true)
+			else:
+				vfx.burst(at, "shock", 1.0)
+				_pieces(at, 4, Models.vivid(Color("9fb4d0"), 0.0, 0.3, 0.4), 0.06, 3.0, 1.0, 0.7)
+			vfx.flash(at, Color("fff0c0"), 2.5, 0.2)
+			_shake(0.1 if imp != "chop" else 0.16, 0.18)
+			if imp == "chop":
+				_retire(node)
+			else:
+				var tw := host.create_tween()
+				tw.tween_interval(0.7 / spd())
+				tw.tween_property(node, "scale", Vector3.ONE * 0.01, 0.25 / spd())
+				tw.tween_callback(node.queue_free)
+		"thunder":
+			_retire(node)
+			var top := at + Vector3(0.3, 9.0, 0.2)
+			for i in 3:
+				_later(0.06 * i, func(): wfx.bolt(top, at, Color("fff0a0"), 0.3, 0.3, 0.6, 9))
+			vfx.flash(at, Color("fff0a0"), 8.0, 0.4)
+			_fireball_blast(at, 2.4, Color("ffd23f"), 0.4)
+			vfx.burst(at, "shock", 4.0)
+			for i in 4:
+				var end := at + Vector3(randf_range(-2.2, 2.2), randf_range(-0.3, 1.0), randf_range(-2.2, 2.2))
+				_later(0.05 * i, func(): wfx.bolt(at, end, Color("ffd23f"), 0.12, 0.25, 0.4, 6))
+			for i in 3:
+				_later(0.07 * i, func(): vfx.ring(ground, Color("ffd23f").lightened(0.15 * i), 3.0 + i * 1.3, 0.5, 0.22))
+			_scorch(at, 1.1)
+			_shake(0.4, 0.45)
+		"gale":
+			_retire(node)
+			vfx.burst(at, "air", 4.0)
+			vfx.flash(at, Color("a8fff6"), 6.0, 0.35)
+			for i in 4:
+				_later(0.06 * i, func(): vfx.ring(ground, Color("8ff5ee"), 2.8 + i * 1.3, 0.55, 0.2))
+			_pieces(at, 14, Models.vivid(Color("2fa89c"), 0.4), 0.09, 6.0, 1.2, 1.1, true)
+			var dust := _smoke_particles(Color(0.75, 0.72, 0.62), 24, 1.0, 0.3, true)
+			dust.position = ground
+			dust.direction = Vector3.UP
+			dust.spread = 80.0
+			dust.initial_velocity_min = 2.0
+			dust.initial_velocity_max = 5.0
+			dust.gravity = Vector3.ZERO
+			dust.emitting = true
+			host.add_child(dust)
+			vfx._free_later(dust, 1.6)
+			_shake(0.3, 0.35)
+		"rock", "rock_small":
+			var small := imp == "rock_small"
+			_retire(node)
+			var rock := Models.vivid(Color("8a7a66"), 0.0, 0.95)
+			_pieces(at, 5 if small else 12, rock, 0.12 if small else 0.22, 4.0 if small else 6.0, 1.2, 1.2)
+			_plume(ground, 8 if small else 20, 0.3 if small else 0.5, Color(0.55, 0.48, 0.38))
+			vfx.ring(ground, Color("d9c08a"), 1.6 if small else 3.2, 0.45, 0.2)
+			_shake(0.1 if small else 0.4, 0.2 if small else 0.45)
+		_:
+			_retire(node)
+			vfx.burst(at, el, 2.0)

@@ -1353,6 +1353,7 @@ func refresh() -> void:
 			if p.weapon == null:
 				var wn := Models.weapon(w.element, int(pad.level), int(w.get("tier", 1)))
 				p["look"] = look
+				wn.rotation.y = atan2(outward(t).x, outward(t).z)  # the weapon faces the middle of the board
 				wn.position = Vector3(0, 0.08, 0)
 				p.area.add_child(wn)
 				p.weapon = wn
@@ -1973,6 +1974,12 @@ func _play_fire(e: Dictionary) -> void:
 
 	# 3. fire at every target. The look depends on the pad's level; a double plays the combo's own attack.
 	var from := ppos + Vector3(0, 0.5, 0)
+	var wnode: Node3D = pads[tile].weapon
+	if wnode != null and wnode.has_meta("muzzle"):
+		from = wfx.muzzle_of(wnode)
+		wfx.weapon_release(wnode)
+		if str(wnode.get_meta("kind")) == "catapult":
+			await _wait(0.24)
 	var pending := {"n": 0}
 	var level: int = int(e.get("level", 1))
 	var aim: Array = []

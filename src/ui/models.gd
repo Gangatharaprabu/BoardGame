@@ -474,6 +474,30 @@ static func _tower_body(root: Node3D, level: int, col: Color) -> float:
 		for y in [0.5, 1.1]:
 			add(root, torus(0.4, 0.48), _tower_mat("metal"), Vector3(0, y, 0))
 	var deck_y := 1.32
+	# medieval details on the front (-Z): an arched door and, on stone towers, an arrow slit
+	if level >= 2:
+		add(root, box(Vector3(0.2, 0.3, 0.08), 0.2), vivid(Color("3a2008"), 0.0, 0.9), Vector3(0, 0.45, -0.49))
+		add(root, cyl(0.1, 0.1, 0.08, 10), vivid(Color("3a2008"), 0.0, 0.9), Vector3(0, 0.6, -0.49), Vector3(90, 0, 0))
+	if level >= 3:
+		add(root, box(Vector3(0.05, 0.22, 0.06), 0.1), vivid(Color("10141c")), Vector3(0, 0.98, -0.4))
+		add(root, box(Vector3(0.14, 0.04, 0.06), 0.1), vivid(Color("10141c")), Vector3(0, 1.0, -0.4))
+		# a timber gallery under the battlements
+		add(root, cyl(0.6, 0.5, 0.16, 24), vivid(Color("55290c"), 0.0, 0.9), Vector3(0, deck_y - 0.12, 0))
+	if level >= 4:
+		add(root, cyl(0.02, 0.02, 0.3, 6), vivid(Color("3a2008")), Vector3(0.43, 0.75, 0))
+		var torch := add(root, sphere(0.07), vivid(Color("ff8a1a"), 2.0, 0.3), Vector3(0.43, 0.93, 0))
+		var tl := OmniLight3D.new()
+		tl.light_color = Color("ff8a2a")
+		tl.omni_range = 2.2
+		tl.light_energy = 1.0
+		tl.position = Vector3(0.43, 1.0, 0)
+		root.add_child(tl)
+		flicker(tl, 0.6, 1.4)
+		loop_prop(torch, "scale", Vector3.ONE * 0.8, Vector3.ONE * 1.25, 0.2)
+	# a banner in the element's colour on a pole at the back
+	add(root, cyl(0.015, 0.015, 0.85, 6), vivid(Color("3a2008")), Vector3(-0.36, deck_y + 0.5, 0.36))
+	var flag := add(root, box(Vector3(0.3, 0.2, 0.015), 0.05), vivid(col, 0.2, 0.7), Vector3(-0.2, deck_y + 0.78, 0.36))
+	loop_prop(flag, "rotation_degrees:y", -14.0, 14.0, 1.1)
 	add(root, cyl(0.5, 0.46, 0.18, 24), _tower_mat(plan.deck), Vector3(0, deck_y, 0))
 	for i in 6:
 		var a := TAU * float(i) / 6.0
@@ -486,95 +510,133 @@ static func _tower_body(root: Node3D, level: int, col: Color) -> float:
 	return deck_y + 0.09
 
 
-## A weapon standing on its pad: a round tower whose materials follow the pad level, with an element on top.
+## A weapon standing on its pad: a round medieval tower whose materials follow the pad level, with a siege weapon on top
+## (fire: catapult, water: bombard, shock: ballista, air: great bow). It faces -Z. The root carries metadata used by
+## WeaponFx: "kind", the moving parts ("arm", "barrel", "string", "bolt", "limbs") and "muzzle" (where shots leave).
 static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
 	root.add_child(shadow(0.8, 0.3))
 	var deck := _tower_body(root, level, col)
-	var top := Node3D.new()  # everything the weapon itself is made of sits on the deck
+	var top := Node3D.new()
 	top.position = Vector3(0, deck, 0)
-	top.scale = Vector3.ONE * (0.82 if tier == 1 else 1.0)
+	top.scale = Vector3.ONE * (1.0 if tier == 1 else 1.22)
 	root.add_child(top)
-	if level >= 5:
-		var halo := add(top, sphere(0.5), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.7, 0))
-		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		(halo.material_override as StandardMaterial3D).albedo_color.a = 0.16
-		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.set_meta("element", element)
+	var wood := vivid(Color("8f4a1c"), 0.0, 0.85)
+	var wood_dark := vivid(Color("55290c"), 0.0, 0.9)
+	var iron := vivid(Color("3a4658"), 0.0, 0.4, 0.4)
+	var brass := vivid(Color("e0a830"), 0.0, 0.3, 0.5)
 	match element:
-		"water":  # a brass cannon with a glowing water orb
-			var gun := Node3D.new()
-			gun.position = Vector3(0, 0.55, 0)
-			top.add_child(gun)
-			var barrel := add(gun, cyl(0.17, 0.22, 0.9, 16), mat(Color("c79a4e"), 0.0, 0.35), Vector3(0, 0, 0), Vector3(-90, 0, 0))
-			barrel.position = Vector3(0, 0, -0.05)
-			gun.rotation_degrees = Vector3(35, 0, 0)
-			add(gun, torus(0.14, 0.24), mat(Color("8a5a2b")), Vector3(0, 0, -0.35), Vector3(90, 0, 0))
-			var orb := add(gun, sphere(0.2), mat(col, 1.2, 0.2), Vector3(0, 0, -0.62))
-			loop_prop(orb, "scale", Vector3.ONE * 0.8, Vector3.ONE * 1.2, 0.7)
-			loop_prop(gun, "rotation_degrees:y", -18.0, 18.0, 1.6)
-			add(top, box(Vector3(0.6, 0.16, 0.5)), tex_mat("wood"), Vector3(0, 0.12, 0))
-		"air":  # a spinning wind turbine
-			add(top, cyl(0.06, 0.09, 0.75, 8), tex_mat("wood"), Vector3(0, 0.45, 0))
-			var fan := Node3D.new()
-			fan.position = Vector3(0, 0.95, 0)
-			top.add_child(fan)
-			for i in 3:
-				var blade := Node3D.new()
-				blade.rotation_degrees = Vector3(0, i * 120, 0)
-				fan.add_child(blade)
-				add(blade, box(Vector3(0.62, 0.05, 0.2)), mat(col, 0.8, 0.3), Vector3(0.34, 0, 0), Vector3(12, 0, 0))
-			add(fan, sphere(0.12), mat(Color("f6e9cf")), Vector3.ZERO)
-			spin(fan, 1.4)
-			var halo := add(top, torus(0.5, 0.56), mat(col, 1.0), Vector3(0, 0.95, 0))
-			loop_prop(halo, "scale", Vector3.ONE * 0.9, Vector3.ONE * 1.15, 0.9)
-		"shock":  # a hovering storm spear
-			var sp := Node3D.new()
-			sp.position = Vector3(0, 1.0, 0)
-			top.add_child(sp)
-			add(sp, cyl(0.045, 0.045, 1.5, 8), mat(Color("c79a4e"), 0.2, 0.3))
-			add(sp, cyl(0.0, 0.14, 0.5, 8), mat(col, 1.6, 0.2), Vector3(0, 1.0, 0))
-			for y in [-0.3, 0.2]:
-				add(sp, torus(0.08, 0.13), mat(col, 1.2), Vector3(0, y, 0), Vector3(90, 0, 0))
-			var ring := add(top, torus(0.42, 0.47), mat(col, 1.3), Vector3(0, 1.0, 0), Vector3(75, 0, 0))
-			spin(ring, 2.2, Vector3(0, 0, 1))
-			var l := OmniLight3D.new()
-			l.light_color = col
-			l.omni_range = 3.0
-			l.position = Vector3(0, 1.2, 0)
-			top.add_child(l)
-			flicker(l, 0.4, 1.6)
-			loop_prop(sp, "position:y", 0.9, 1.12, 1.1)
-			spin(sp, 5.0)
-		"fire":  # an iron brazier with real flames
-			add(top, cyl(0.08, 0.1, 0.5, 8), mat(Color("3d4a5c")), Vector3(0, 0.45, 0))
-			add(top, cyl(0.42, 0.2, 0.28, 12), mat(Color("3d4a5c"), 0.0, 0.5), Vector3(0, 0.82, 0))
-			add(top, torus(0.38, 0.44), mat(Color("c79a4e")), Vector3(0, 0.96, 0))
-			var fl := CPUParticles3D.new()
-			fl.amount = 22
-			fl.lifetime = 0.8
-			fl.direction = Vector3.UP
-			fl.spread = 14.0
-			fl.gravity = Vector3(0, 1.4, 0)
-			fl.initial_velocity_min = 0.3
-			fl.initial_velocity_max = 0.8
-			fl.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-			fl.emission_sphere_radius = 0.2
-			fl.position = Vector3(0, 1.0, 0)
-			var fm := sphere(0.13)
-			fm.material = mat(Color("ff8a2a"), 2.0, 1.0)
-			fl.mesh = fm
-			fl.scale_amount_min = 0.5
-			fl.scale_amount_max = 1.1
-			top.add_child(fl)
-			var core := add(top, sphere(0.2), mat(Color("ffd070"), 2.2), Vector3(0, 1.05, 0))
-			loop_prop(core, "scale", Vector3(0.8, 0.9, 0.8), Vector3(1.2, 1.5, 1.2), 0.25)
-			var l2 := OmniLight3D.new()
-			l2.light_color = Color("ff8a2a")
-			l2.omni_range = 3.5
-			l2.position = Vector3(0, 1.4, 0)
-			top.add_child(l2)
-			flicker(l2, 0.6, 1.8)
+		"fire":  # a catapult: the arm swings the loaded bucket up and over
+			root.set_meta("kind", "catapult")
+			for sx in [-1, 1]:
+				add(top, box(Vector3(0.1, 0.1, 0.95), 0.2), wood_dark, Vector3(sx * 0.3, 0.14, 0))
+				for sz in [-0.3, 0.3]:
+					add(top, cyl(0.13, 0.13, 0.07, 12), wood, Vector3(sx * 0.37, 0.13, sz), Vector3(0, 0, 90))
+				add(top, box(Vector3(0.08, 0.55, 0.08), 0.2), wood, Vector3(sx * 0.3, 0.45, 0.05))
+			add(top, box(Vector3(0.7, 0.07, 0.07), 0.2), wood_dark, Vector3(0, 0.34, 0.05))
+			add(top, cyl(0.045, 0.045, 0.7, 8), iron, Vector3(0, 0.66, 0.05), Vector3(0, 0, 90))
+			var arm := Node3D.new()
+			arm.position = Vector3(0, 0.66, 0.05)
+			arm.rotation_degrees.x = 50.0
+			top.add_child(arm)
+			add(arm, box(Vector3(0.09, 0.09, 1.1), 0.2), wood, Vector3(0, 0, 0.1))
+			var bucket := add(arm, cyl(0.17, 0.11, 0.12, 12), wood_dark, Vector3(0, 0.0, 0.66))
+			add(arm, torus(0.14, 0.2), iron, Vector3(0, 0.05, 0.66))
+			var ammo := add(arm, sphere(0.12), vivid(Color("ff5a12"), 1.6, 0.4), Vector3(0, 0.1, 0.66))
+			add(arm, box(Vector3(0.2, 0.2, 0.2), 0.2), vivid(Color("3a3a42"), 0.0, 0.5), Vector3(0, 0, -0.42))
+			root.set_meta("arm", arm)
+			root.set_meta("ammo", ammo)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.9, -0.45)
+			top.add_child(mz)
+			root.set_meta("muzzle", mz)
+		"water":  # a bronze bombard on a wooden carriage
+			root.set_meta("kind", "bombard")
+			add(top, box(Vector3(0.6, 0.12, 0.95), 0.2), wood_dark, Vector3(0, 0.16, 0))
+			for sx in [-1, 1]:
+				for sz in [-0.28, 0.28]:
+					add(top, cyl(0.16, 0.16, 0.08, 14), wood, Vector3(sx * 0.35, 0.16, sz), Vector3(0, 0, 90))
+					add(top, cyl(0.04, 0.04, 0.1, 6), brass, Vector3(sx * 0.35, 0.16, sz), Vector3(0, 0, 90))
+			var barrel := Node3D.new()
+			barrel.position = Vector3(0, 0.42, 0.05)
+			barrel.rotation_degrees.x = 28.0
+			top.add_child(barrel)
+			add(barrel, cyl(0.17, 0.22, 0.95, 18), brass, Vector3(0, 0, 0), Vector3(90, 0, 0))
+			for z in [-0.32, 0.0, 0.3]:
+				add(barrel, torus(0.2, 0.25), iron, Vector3(0, 0, z), Vector3(90, 0, 0))
+			add(barrel, cyl(0.19, 0.19, 0.06, 18), iron, Vector3(0, 0, -0.5), Vector3(90, 0, 0))
+			add(barrel, cyl(0.1, 0.1, 0.02, 14), vivid(Color("0a0a0e")), Vector3(0, 0, -0.52), Vector3(90, 0, 0))
+			add(barrel, sphere(0.07), vivid(Color("ffb830"), 2.0, 0.3), Vector3(0, 0.22, 0.22))
+			root.set_meta("barrel", barrel)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.0, -0.58)
+			barrel.add_child(mz)
+			root.set_meta("muzzle", mz)
+		"shock":  # a ballista: a giant crossbow with a drawn string and a loaded bolt
+			root.set_meta("kind", "ballista")
+			add(top, box(Vector3(0.16, 0.3, 0.16), 0.2), wood_dark, Vector3(0, 0.15, 0.05))
+			var stock := Node3D.new()
+			stock.position = Vector3(0, 0.4, 0)
+			stock.rotation_degrees.x = 8.0
+			top.add_child(stock)
+			add(stock, box(Vector3(0.14, 0.12, 1.2), 0.2), wood, Vector3(0, 0, 0.05))
+			add(stock, box(Vector3(0.06, 0.04, 1.1), 0.1), iron, Vector3(0, 0.08, 0.05))
+			var limbs := Node3D.new()
+			limbs.position = Vector3(0, 0.02, -0.5)
+			stock.add_child(limbs)
+			for sx in [-1, 1]:
+				var arm := add(limbs, box(Vector3(0.62, 0.07, 0.08), 0.2), wood, Vector3(sx * 0.3, 0, 0.0), Vector3(0, sx * 14, 0))
+				add(limbs, sphere(0.05), brass, Vector3(sx * 0.6, 0, 0.1))
+			var string := add(stock, box(Vector3(1.2, 0.015, 0.015), 0.1), vivid(Color("efe4c4")), Vector3(0, 0.02, -0.38))
+			var bolt := Node3D.new()
+			bolt.position = Vector3(0, 0.13, 0.0)
+			stock.add_child(bolt)
+			add(bolt, cyl(0.02, 0.02, 0.95, 6), wood, Vector3(0, 0, -0.1), Vector3(90, 0, 0))
+			add(bolt, cyl(0.0, 0.05, 0.16, 6), vivid(Color("dfe8f5"), 0.0, 0.3, 0.5), Vector3(0, 0, -0.62), Vector3(-90, 0, 0))
+			var tip := add(bolt, sphere(0.04), vivid(Color("ffd23f"), 2.0), Vector3(0, 0, -0.68))
+			root.set_meta("limbs", limbs)
+			root.set_meta("string", string)
+			root.set_meta("bolt", bolt)
+			root.set_meta("stock", stock)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.1, -0.7)
+			stock.add_child(mz)
+			root.set_meta("muzzle", mz)
+		_:  # air: a great bow on a swivel post
+			root.set_meta("kind", "bow")
+			add(top, cyl(0.07, 0.1, 0.5, 8), wood_dark, Vector3(0, 0.25, 0))
+			add(top, cyl(0.16, 0.16, 0.05, 12), brass, Vector3(0, 0.5, 0))
+			var bow := Node3D.new()
+			bow.position = Vector3(0, 0.95, -0.05)
+			top.add_child(bow)
+			var limbs := Node3D.new()
+			bow.add_child(limbs)
+			for sy in [-1, 1]:
+				var l := add(limbs, box(Vector3(0.07, 0.55, 0.07), 0.2), wood, Vector3(0, sy * 0.25, -0.05 - 0.0), Vector3(sy * -18, 0, 0))
+				add(limbs, sphere(0.05), brass, Vector3(0, sy * 0.52, -0.2))
+			add(bow, box(Vector3(0.1, 0.18, 0.1), 0.2), brass, Vector3(0, 0, 0.02))
+			var string := add(bow, box(Vector3(0.012, 1.05, 0.012), 0.1), vivid(Color("efe4c4")), Vector3(0, 0, -0.2))
+			var bolt := Node3D.new()
+			bow.add_child(bolt)
+			add(bolt, cyl(0.02, 0.02, 0.85, 6), wood, Vector3(0, 0, -0.35), Vector3(90, 0, 0))
+			add(bolt, cyl(0.0, 0.05, 0.14, 6), vivid(Color("dfe8f5"), 0.0, 0.3, 0.5), Vector3(0, 0, -0.84), Vector3(-90, 0, 0))
+			for a in [0, 90, 180, 270]:
+				add(bolt, box(Vector3(0.12, 0.01, 0.2), 0.1), vivid(Color("14c4bb"), 0.4), Vector3(0, 0, 0.02), Vector3(0, 0, a))
+			root.set_meta("limbs", limbs)
+			root.set_meta("string", string)
+			root.set_meta("bolt", bolt)
+			root.set_meta("stock", bow)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.0, -0.8)
+			bow.add_child(mz)
+			root.set_meta("muzzle", mz)
+	if level >= 5:
+		var halo := add(top, sphere(0.62), vivid(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.6, 0))
+		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		(halo.material_override as StandardMaterial3D).albedo_color.a = 0.14
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return root
 
 
@@ -794,7 +856,7 @@ static func pv(c: Color, glow := 0.0, rough := 0.6, metal := 0.0) -> StandardMat
 
 
 const PROJECTILES := ["boulder", "stones", "meteor", "fireball", "bomb", "water_balloon", "barrel", "ice_chunk", "cannonball",
-	"spear", "javelin", "arrow", "blade", "hammer"]
+	"spear", "javelin", "arrow", "blade", "hammer", "flask", "bolt", "thunderbolt", "axe", "windlance"]
 
 
 static func _flame_tail(root: Node3D, col: Color, length := 0.9, width := 0.3) -> void:
@@ -887,6 +949,32 @@ static func projectile(kind: String) -> Node3D:
 				add(r, box(Vector3(0.62, 0.05, 0.16)), pv(Color("14c4bb"), 0.8, 0.25, 0.3), Vector3(s * 0.26, 0, 0.12), Vector3(0, s * -32, 0))
 			add(r, sphere(0.1), pv(Color("8ff5ee"), 1.6), Vector3.ZERO)
 			add(r, torus(0.5, 0.56), pv(Color("8ff5ee"), 1.0, 0.5), Vector3(0, 0, 0.05), Vector3(0, 0, 0)).scale = Vector3(1, 0.2, 1)
+		"flask":
+			add(r, sphere(0.3), pv(Color("2a8cff"), 0.5, 0.12), Vector3(0, -0.05, 0)).scale = Vector3(1, 1.05, 1)
+			add(r, sphere(0.1), pv(Color("bfe3ff"), 0.6, 0.1), Vector3(-0.1, 0.05, -0.2))
+			add(r, cyl(0.06, 0.09, 0.2, 8), wood, Vector3(0, 0.3, 0))
+			add(r, cyl(0.08, 0.08, 0.06, 8), pv(Color("d9c79a")), Vector3(0, 0.42, 0))
+		"bolt":
+			add(r, cyl(0.03, 0.03, 1.3, 6), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.08, 0.26, 6), metal, Vector3(0, 0, -0.78), Vector3(-90, 0, 0))
+			for a in [0, 180]:
+				add(r, box(Vector3(0.18, 0.01, 0.26), 0.1), pv(Color("efe4c4")), Vector3(0, 0, 0.55), Vector3(0, 0, a))
+		"thunderbolt":
+			add(r, cyl(0.06, 0.06, 1.9, 6), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.16, 0.5, 6), pv(Color("ffe27a"), 2.2, 0.2), Vector3(0, 0, -1.2), Vector3(-90, 0, 0))
+			for i in 4:
+				add(r, torus(0.12 + i * 0.01, 0.18 + i * 0.01), pv(Color("ffd23f"), 1.8), Vector3(0, 0, -0.4 + i * 0.3), Vector3(90, 0, 0))
+			for a in [0, 90, 180, 270]:
+				add(r, box(Vector3(0.24, 0.015, 0.34), 0.1), pv(Color("fff0a0"), 1.0), Vector3(0, 0, 0.85), Vector3(0, 0, a))
+		"axe":
+			add(r, cyl(0.04, 0.04, 0.9, 6), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, box(Vector3(0.05, 0.5, 0.34), 0.2), pv(Color("c8d4e6"), 0.0, 0.25, 0.5), Vector3(0, 0, -0.38))
+			add(r, torus(0.22, 0.26), pv(Color("8ff5ee"), 1.2), Vector3(0, 0, -0.38), Vector3(0, 90, 0))
+		"windlance":
+			add(r, cyl(0.05, 0.05, 1.8, 6), wood, Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.14, 0.4, 6), metal, Vector3(0, 0, -1.05), Vector3(-90, 0, 0))
+			for i in 4:
+				add(r, torus(0.22 + i * 0.07, 0.27 + i * 0.07), pv(Color("8ff5ee"), 1.2), Vector3(0, 0, -0.3 + i * 0.35), Vector3(90, 0, 0))
 		"hammer":
 			add(r, cyl(0.045, 0.045, 1.0, 8), wood, Vector3(0, 0, 0.1), Vector3(90, 0, 0))
 			add(r, box(Vector3(0.55, 0.36, 0.36)), pv(Color("7a8aa0"), 0.0, 0.3, 0.5), Vector3(0, 0, -0.45))

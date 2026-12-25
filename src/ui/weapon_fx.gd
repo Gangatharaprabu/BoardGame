@@ -312,6 +312,9 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 func weapon_anim(node: Node3D, weapon: String) -> void:
 	if node == null or not is_instance_valid(node):
 		return
+	if node.has_meta("kind"):
+		_windup(node)
+		return
 	var k := 1.5 if _tier2(weapon) else 1.0
 	var s := spd()
 	var tw := host.create_tween()
@@ -380,3 +383,119 @@ func hero_hurt(hero: Node3D, element: String, tint := Color(0, 0, 0, 0)) -> void
 			tw.parallel().tween_property(hero, "rotation:y", home_rot + TAU * 1.5, 0.45 / s)
 			tw.tween_property(hero, "position:y", home_y, 0.2 / s).set_ease(Tween.EASE_IN)
 			tw.tween_callback(func(): hero.rotation.y = home_rot)
+
+
+# ------------------------------------------------------------------ siege weapons: windup and release
+
+## Where a weapon's shots leave it (world position).
+func muzzle_of(node: Node3D) -> Vector3:
+	if node != null and is_instance_valid(node) and node.has_meta("muzzle"):
+		var m: Node3D = node.get_meta("muzzle")
+		if m.is_inside_tree():
+			return m.global_position
+	return node.global_position + Vector3(0, 1.8, 0) if node != null else Vector3.ZERO
+
+
+func _part(node: Node3D, name: String) -> Node3D:
+	return node.get_meta(name) if node.has_meta(name) else null
+
+
+func _windup(node: Node3D) -> void:
+	var s := spd()
+	var tw := host.create_tween()
+	match str(node.get_meta("kind")):
+		"catapult":
+			var arm := _part(node, "arm")
+			tw.tween_property(arm, "rotation_degrees:x", 62.0, 0.3 / s).set_ease(Tween.EASE_OUT)
+		"bombard":
+			var barrel := _part(node, "barrel")
+			for i in 4:
+				tw.tween_property(barrel, "position:x", 0.015 * (1 if i % 2 == 0 else -1), 0.04 / s)
+			tw.tween_property(barrel, "position:x", 0.0, 0.04 / s)
+		"ballista", "bow":
+			var string := _part(node, "string")
+			var bolt := _part(node, "bolt")
+			var pull := 0.3 if str(node.get_meta("kind")) == "ballista" else 0.32
+			tw.tween_property(string, "position:z", string.position.z + pull, 0.3 / s).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(bolt, "position:z", bolt.position.z + pull, 0.3 / s).set_ease(Tween.EASE_OUT)
+
+
+## The moment the shot leaves: the arm swings, the cannon recoils, the string snaps.
+func weapon_release(node: Node3D) -> void:
+	if node == null or not is_instance_valid(node) or not node.has_meta("kind"):
+		return
+	var s := spd()
+	var at := muzzle_of(node)
+	match str(node.get_meta("kind")):
+		"catapult":
+			var arm := _part(node, "arm")
+			var ammo := _part(node, "ammo")
+			var tw := host.create_tween()
+			tw.tween_property(arm, "rotation_degrees:x", -125.0, 0.26 / s).set_ease(Tween.EASE_IN)
+			tw.tween_callback(func():
+				if ammo != null:
+					ammo.visible = false
+				vfx.burst(at, "fire", 1.2)
+				_dust_puff(node.global_position + Vector3(0, 1.3, 0), 6))
+			tw.tween_property(arm, "rotation_degrees:x", -95.0, 0.08 / s)
+			tw.tween_property(arm, "rotation_degrees:x", 50.0, 0.9 / s).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tw.tween_callback(func():
+				if ammo != null:
+					ammo.visible = true)
+		"bombard":
+			var barrel := _part(node, "barrel")
+			vfx.flash(at, Color("ffc060"), 9.0, 0.25)
+			vfx.burst(at, "fire", 2.6)
+			var was := vfx.dark
+			vfx.dark = true  # smoke is drawn with ordinary blending so it stays grey, not a glow
+			var smoke := vfx.particles(Color(0.62, 0.62, 0.64), 26, 1.4, 0.34, true)
+			vfx.dark = was
+			smoke.position = at
+			smoke.direction = (at - node.global_position).normalized()
+			smoke.spread = 38.0
+			smoke.initial_velocity_min = 1.0
+			smoke.initial_velocity_max = 3.0
+			smoke.gravity = Vector3(0, 0.5, 0)
+			smoke.emitting = true
+			host.add_child(smoke)
+			vfx._free_later(smoke, 2.0)
+			var tw := host.create_tween()
+			tw.tween_property(barrel, "position:z", barrel.position.z + 0.28, 0.05 / s)
+			tw.tween_property(barrel, "position:z", barrel.position.z, 0.5 / s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if host.get("cam") != null:
+				vfx.camera_shake(host.cam, 0.2, 0.25)
+		"ballista", "bow":
+			var string := _part(node, "string")
+			var bolt := _part(node, "bolt")
+			var limbs := _part(node, "limbs")
+			var z0: float = string.position.z
+			var back := 0.3 if str(node.get_meta("kind")) == "ballista" else 0.32
+			vfx.burst(at, "shock" if str(node.get_meta("kind")) == "ballista" else "air", 1.0)
+			bolt.visible = false
+			var tw := host.create_tween()
+			tw.tween_property(string, "position:z", z0 - back, 0.04 / s)
+			tw.tween_property(string, "position:z", z0, 0.3 / s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			var tw2 := host.create_tween()
+			tw2.tween_property(limbs, "scale", Vector3(1.0, 1.0, 0.9), 0.04 / s)
+			tw2.tween_property(limbs, "scale", Vector3.ONE, 0.3 / s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			var tw3 := host.create_tween()
+			tw3.tween_interval(0.9 / s)
+			tw3.tween_callback(func():
+				bolt.position.z -= back
+				bolt.visible = true)
+
+
+func _dust_puff(at: Vector3, n: int) -> void:
+	var was := vfx.dark
+	vfx.dark = true
+	var p := vfx.particles(Color(0.7, 0.64, 0.52), n * 3, 0.7, 0.2, true)
+	vfx.dark = was
+	p.position = at
+	p.direction = Vector3.UP
+	p.spread = 60.0
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.8
+	p.gravity = Vector3(0, -1.0, 0)
+	p.emitting = true
+	host.add_child(p)
+	vfx._free_later(p, 1.2)
