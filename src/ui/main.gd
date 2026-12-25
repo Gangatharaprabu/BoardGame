@@ -252,6 +252,37 @@ func _hazard_glyph(kind: String, col: Color) -> Node3D:
 	return n
 
 
+## The raised, glowing shape that stands on a hazard splat: bubbles, ice crystals, flames, a weaken badge.
+## Returns null for kinds that keep the flat floating symbol. Moving parts animate on their own tweens.
+func _hazard_raised(kind: String, col: Color) -> Node3D:
+	var n := Node3D.new()
+	var lit := col.lightened(0.35)
+	match kind:
+		"poison":
+			for k in 4:
+				var b := _gem(n, _ball(0.2 - 0.03 * k), lit, Vector3((k - 1.5) * 0.27, 0.2 + 0.1 * k, (k % 2) * 0.2 - 0.1))
+				var tw := b.create_tween().set_loops()
+				tw.tween_property(b, "position:y", b.position.y + 0.38, (0.9 + 0.2 * k) / anim_speed).set_trans(Tween.TRANS_SINE)
+				tw.tween_property(b, "position:y", b.position.y, (0.9 + 0.2 * k) / anim_speed).set_trans(Tween.TRANS_SINE)
+		"freeze":
+			for k in 4:
+				var h := 0.9 - 0.15 * k
+				var c := _gem(n, Models.cyl(0.0, 0.17, h, 5), Color("c6f3ff").lerp(lit, 0.25), Vector3((k - 1.5) * 0.3, h / 2.0, (k % 2) * 0.25 - 0.12), Vector3(0, k * 30, (k - 1.5) * 8))
+				var sm := c.material_override as StandardMaterial3D
+				sm.albedo_color.a = 0.88
+				sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		"scorch":
+			for k in 3:
+				var h := 0.95 - 0.22 * k
+				var f := _gem(n, Models.cyl(0.0, 0.24 - 0.04 * k, h, 6), Color("ff6a1a").lerp(Color("ffe36b"), 0.35 * k), Vector3((k - 1) * 0.34, h / 2.0, (k % 2) * 0.12))
+				var tw := f.create_tween().set_loops()
+				tw.tween_property(f, "scale", Vector3(1.15, 1.2, 1.15), (0.22 + 0.06 * k) / anim_speed)
+				tw.tween_property(f, "scale", Vector3(0.9, 0.85, 0.9), (0.2 + 0.05 * k) / anim_speed)
+		_:
+			return null
+	return n
+
+
 func _label3d(text: String, size := 40) -> Label3D:
 	var l := Label3D.new()
 	l.text = text
@@ -350,7 +381,7 @@ func _build_island() -> void:
 		elif kind == "mini_game":
 			col = Color("a45be8")
 		elif engine_multiplier_tiles.has(i):
-			col = Color("f0a030")
+			col = Color("c9a24c")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step" and engine_multiplier_tiles.has(i):
@@ -2017,14 +2048,43 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		mi.rotation.y = spin + (0.0 if layer == 0 else 1.9)
 		mi.position.y = 0.0 if layer == 0 else 0.015
 		node.add_child(mi)
+	# the tile under a hazard dims, so the splat stands out on grey and on gold alike
+	var wash := MeshInstance3D.new()
+	var wq := QuadMesh.new()
+	wq.size = Vector2.ONE * TILE * 0.93
+	wq.orientation = PlaneMesh.FACE_Y
+	wash.mesh = wq
+	var wm := StandardMaterial3D.new()
+	wm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wm.albedo_color = Color(0.02, 0.02, 0.05, 0.55)
+	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wash.material_override = wm
+	wash.position.y = -0.006
+	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(wash)
+	# glowing splat: the top layer is brighter and self-lit
+	var em := edge.material_override as StandardMaterial3D
+	em.albedo_color = base_col.lightened(0.3)
+	em.emission = base_col.lightened(0.1)
+	em.emission_energy_multiplier = 1.1
 	# the sparkle sits above the splat, in a lighter shade of it, so the splat does not hide it
 	node.add_child(vfx.ambient(element, base_col, 0.45))
+	var raised := _hazard_raised(kind, base_col)
 	var glyph := _hazard_glyph(kind, base_col)
-	glyph.position = Vector3(0, 1.0, 0)
-	node.add_child(glyph)
+	if raised != null:
+		node.add_child(raised)
+		glyph.queue_free()
+		glyph = null
+	else:
+		glyph.position = Vector3(0, 1.0, 0)
+		if kind == "weaken":
+			# a dark badge behind the arrow so it reads against any tile
+			_gem(glyph, Models.cyl(0.36, 0.36, 0.04, 16), Color("5a22b8"), Vector3(0, 0, -0.04), Vector3(90, 0, 0))
+		node.add_child(glyph)
 	node.position = tile_pos(tile) + Vector3(0, 0.14, 0)
 	add_child(node)
-	_face_cam(glyph)
+	if glyph != null:
+		_face_cam(glyph)
 	hazard_nodes[tile] = node
 	# a gentle pulse so it reads as "live"
 	var loop := node.create_tween().set_loops()
@@ -2032,7 +2092,28 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 	loop.tween_property(edge, "scale", Vector3(0.92, 1.0, 0.92), 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
 	if pop:
 		node.scale = Vector3.ONE * 0.05
-		create_tween().tween_property(node, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		var bounce := create_tween()
+		bounce.tween_property(node, "scale", Vector3.ONE * 1.25, 0.2 / anim_speed).set_ease(Tween.EASE_OUT)
+		bounce.tween_property(node, "scale", Vector3.ONE * 0.94, 0.1 / anim_speed)
+		bounce.tween_property(node, "scale", Vector3.ONE, 0.1 / anim_speed)
+		# the whole tile flashes white, then a white shockwave runs out across the board
+		var fl := MeshInstance3D.new()
+		var fq := QuadMesh.new()
+		fq.size = Vector2.ONE * TILE * 0.95
+		fq.orientation = PlaneMesh.FACE_Y
+		fl.mesh = fq
+		var fm := StandardMaterial3D.new()
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fm.albedo_color = Color(1, 1, 1, 0.85)
+		fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		fl.material_override = fm
+		fl.position = Vector3(0, 0.02, 0)
+		fl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.add_child(fl)
+		var ft := fl.create_tween()
+		ft.tween_property(fm, "albedo_color:a", 0.0, 0.5 / anim_speed)
+		ft.tween_callback(fl.queue_free)
+		vfx.ring(tile_pos(tile) + Vector3(0, 0.2, 0), Color.WHITE, 2.1, 0.5, 0.1)
 
 
 func _remove_hazard(tile: int) -> void:
