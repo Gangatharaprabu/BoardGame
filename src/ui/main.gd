@@ -344,7 +344,7 @@ func _build_island() -> void:
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
-		var col := Color("b8a592")
+		var col := Color("55585f")
 		if kind == "start":
 			col = Color("2fb37a")
 		elif kind == "mini_game":
@@ -381,8 +381,8 @@ func _emblem_material() -> StandardMaterial3D:
 	if _emblem_mat:
 		return _emblem_mat
 	const N := 128
-	var cream := Color("f6eed8")
-	var tan := Color("5e4a34")
+	var cream := Color("9ea3ad")
+	var tan := Color("23252a")
 	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	# polygons in unit space, centred on 0, outer radius 1
 	var rays: Array = []
