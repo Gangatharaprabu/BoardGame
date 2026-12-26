@@ -275,11 +275,8 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 		"w_water":
 			vfx.burst(pos, "water", 1.3 * k)
 			vfx.splat(ground, vfx.paint_of("water"), 0.95 * k, 2.6)
-			vfx.ring(ground, c, 1.8 * k, 0.4)
 		"w_water2":  # a crashing wave: two spreading rings and a tall splash
 			vfx.burst(pos, "water", 2.4 * k)
-			vfx.ring(ground, c, 2.4 * k, 0.5, 0.2)
-			_later(0.12, func(): vfx.ring(ground, c.lightened(0.4), 3.4 * k, 0.55, 0.14))
 			vfx.beam(Vector3(pos.x, 0.0, pos.z), c, 3.0, 0.5)
 			vfx.splat(ground, vfx.paint_of("water"), 1.5 * k, 3.0)
 		"w_shock":
@@ -288,7 +285,6 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 		"w_shock2":
 			vfx.burst(pos, "shock", 2.2 * k)
 			star(pos, c, 8, 1.9 * k, 0.14)
-			vfx.ring(ground, c, 3.0 * k, 0.35, 0.16)
 		"w_air":  # three crossing wind slashes
 			vfx.burst(pos, "air", 1.2 * k)
 			for i in 3:
@@ -297,8 +293,7 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 				bolt(pos - d, pos + d, c, 0.07, 0.3, 0.0, 1)
 		"w_air2":  # a whirl of rings that lifts away
 			vfx.burst(pos, "air", 2.2 * k)
-			for i in 3:
-				_later(0.09 * i, func(): vfx.ring(ground + Vector3(0, 0.4 * i, 0), c, 1.6 * k + i * 0.7, 0.5, 0.1))
+			vfx.dust(ground + Vector3(0, 0.3, 0), 1.6 * k, Color("cfe8ee"), 8)
 		"w_fire":
 			vfx.burst(pos, "fire", 1.5 * k)
 			vfx.beam(Vector3(pos.x, 0.0, pos.z), c, 2.4, 0.5)
@@ -309,7 +304,8 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 			vfx.beam(Vector3(pos.x, 0.0, pos.z), c, 5.0, 0.7)
 		_:
 			vfx.burst(pos, element, 1.2 * k)
-	vfx.flash(pos, c, 1.4 * k, 0.25)
+	if weapon == "w_fire2":
+		vfx.flash(pos, c, 1.4 * k, 0.25)
 
 
 # ------------------------------------------------------------------ the weapon's own animation

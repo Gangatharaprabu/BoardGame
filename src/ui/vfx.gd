@@ -568,6 +568,201 @@ func float_text(pos: Vector3, text: String, color: Color, size := 56) -> void:
 	tw.chain().tween_callback(l.queue_free)
 
 
+## ---------------------------------------------------------------- calm effects (no blasts)
+
+const CONFETTI_COLORS := [Color("ff2d95"), Color("19e3ff"), Color("ffd400"), Color("b6ff2e"), Color("fff6dc")]
+static var _star_tex: ImageTexture
+
+
+func star_texture() -> ImageTexture:
+	if _star_tex == null:
+		var n := 32
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var u := absf((x + 0.5) / n * 2.0 - 1.0)
+				var v := absf((y + 0.5) / n * 2.0 - 1.0)
+				var d := sqrt(u) + sqrt(v)  # an astroid: a four-point star
+				img.set_pixel(x, y, Color(1, 1, 1, clampf((1.0 - d) * 6.0, 0.0, 1.0)))
+		_star_tex = ImageTexture.create_from_image(img)
+	return _star_tex
+
+
+## Small four-point sparkles that pop outward, twinkle and fade.
+func sparkles(pos: Vector3, color: Color, count := 8, radius := 1.0, size := 0.32) -> void:
+	if not host.is_inside_tree():
+		return
+	for i in count:
+		var sp := Sprite3D.new()
+		sp.texture = star_texture()
+		sp.pixel_size = size / 32.0
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.shaded = false
+		sp.no_depth_test = true
+		sp.modulate = color
+		sp.position = pos
+		sp.scale = Vector3.ONE * 0.1
+		host.add_child(sp)
+		var a := randf() * TAU
+		var to := pos + Vector3(cos(a) * radius * randf_range(0.5, 1.0), randf_range(0.2, 1.0) * radius, sin(a) * radius * randf_range(0.5, 1.0))
+		var life := randf_range(0.5, 0.85) / spd()
+		var tw := host.create_tween().set_parallel(true)
+		tw.tween_property(sp, "position", to, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(sp, "scale", Vector3.ONE * randf_range(0.8, 1.4), life * 0.35).set_trans(Tween.TRANS_BACK)
+		tw.tween_property(sp, "modulate:a", 0.0, life * 0.4).set_delay(life * 0.6)
+		tw.chain().tween_callback(sp.queue_free)
+
+
+## Paper strips thrown up that tumble down.
+func confetti(pos: Vector3, count := 24, scale := 1.0) -> void:
+	if not host.is_inside_tree():
+		return
+	for i in count:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.2, 0.03, 0.1) * scale
+		m.mesh = bm
+		m.material_override = Models.unshaded(CONFETTI_COLORS[i % CONFETTI_COLORS.size()])
+		m.position = pos
+		host.add_child(m)
+		var a := randf() * TAU
+		var v := Vector3(cos(a), 0, sin(a)) * randf_range(0.6, 2.6) * scale
+		var up := randf_range(4.0, 7.0) * scale
+		var spin := Vector3(randf_range(-12, 12), randf_range(-12, 12), randf_range(-12, 12))
+		var dur := 1.15
+		var tw := host.create_tween()
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(m):
+				return
+			var q := t * dur
+			m.position = Vector3(pos.x + v.x * q, maxf(0.12, pos.y + up * q - 6.0 * q * q), pos.z + v.z * q)
+			m.rotation = spin * q, 0.0, 1.0, dur / spd())
+		tw.tween_property(m, "scale", Vector3.ZERO, 0.2 / spd())
+		tw.tween_callback(m.queue_free)
+
+
+## Soft mist that drifts up with a few "+" signs: healing.
+func heal_mist(pos: Vector3, color := Color("b6ff2e")) -> void:
+	dust(pos + Vector3(0, 0.2, 0), 1.3, color, 10)
+	for i in 4:
+		var l := Label3D.new()
+		l.text = "+"
+		l.font_size = 120
+		l.pixel_size = 0.008
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.outline_size = 26
+		l.outline_modulate = Color("0e0e12")
+		l.modulate = color
+		l.position = pos + Vector3(randf_range(-0.7, 0.7), randf_range(0.0, 0.5), randf_range(-0.3, 0.3))
+		l.modulate.a = 0.0
+		host.add_child(l)
+		var tw := host.create_tween().set_parallel(true)
+		var d := 0.12 * i / spd()
+		tw.tween_property(l, "modulate:a", 1.0, 0.15 / spd()).set_delay(d)
+		tw.tween_property(l, "position:y", l.position.y + 1.6, 1.0 / spd()).set_delay(d).set_ease(Tween.EASE_OUT)
+		tw.tween_property(l, "modulate:a", 0.0, 0.4 / spd()).set_delay(d + 0.6 / spd())
+		tw.chain().tween_callback(l.queue_free)
+
+
+## Cracks racing out of a point on the floor, then rubble: a stomp or a falling boulder.
+func cracks(pos: Vector3, radius := 1.6, count := 7) -> void:
+	if not host.is_inside_tree():
+		return
+	for i in count:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.0, 0.02, 0.08)
+		m.mesh = bm
+		m.material_override = Models.unshaded(Color("0e0e12"))
+		m.position = Vector3(pos.x, 0.14, pos.z)
+		var a := float(i) / count * TAU + randf_range(-0.2, 0.2)
+		m.rotation.y = -a
+		var len := radius * randf_range(0.7, 1.2)
+		m.scale = Vector3(0.05, 1.0, randf_range(0.8, 1.4))
+		host.add_child(m)
+		var tw := host.create_tween()
+		tw.tween_method(func(k: float):
+			if is_instance_valid(m):
+				m.scale.x = k
+				m.position = Vector3(pos.x + cos(a) * k * 0.5, 0.14, pos.z + sin(a) * k * 0.5), 0.05, len, 0.18 / spd()).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(1.1 / spd())
+		tw.tween_property(m, "scale:z", 0.0, 0.4 / spd())
+		tw.tween_callback(m.queue_free)
+	dust(pos + Vector3(0, 0.2, 0), radius * 0.9, Color("b9a78a"), 10)
+	junk(pos + Vector3(0, 0.2, 0), 6, 0.8, [Color("6b7280"), Color("555b68"), Color("e9e4d2")])
+
+
+## A little equaliser flicking on above a speaker.
+func eq_bars(pos: Vector3, color: Color, seconds := 0.6) -> void:
+	if not host.is_inside_tree():
+		return
+	for i in 5:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.14, 1.0, 0.14)
+		m.mesh = bm
+		m.material_override = paint_mat(color)
+		m.position = pos + Vector3((i - 2) * 0.24, 0, 0)
+		m.scale = Vector3(1, 0.05, 1)
+		host.add_child(m)
+		var tw := host.create_tween()
+		for k in 4:
+			tw.tween_property(m, "scale:y", randf_range(0.3, 1.0), seconds / 5.0 / spd())
+		tw.tween_property(m, "scale:y", 0.02, seconds / 5.0 / spd())
+		tw.tween_callback(m.queue_free)
+
+
+## Three quick thumps, like a speaker.
+func thump(node: Node3D, factor := 1.12) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var base := node.scale
+	var tw := host.create_tween()
+	for i in 3:
+		tw.tween_property(node, "scale", base * factor, 0.04 / spd())
+		tw.tween_property(node, "scale", base, 0.06 / spd())
+
+
+## A fresh coat of paint sweeping up a tower, with a few drips: built, upgraded or repaired.
+func paint_up(pos: Vector3, color: Color, height := 1.8, radius := 0.75) -> void:
+	if not host.is_inside_tree():
+		return
+	var m := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.5
+	cy.bottom_radius = 0.5
+	cy.height = 0.5
+	cy.radial_segments = 16
+	m.mesh = cy
+	m.material_override = paint_mat(color)
+	m.scale = Vector3(radius * 2.0, 0.35, radius * 2.0)
+	m.position = pos
+	host.add_child(m)
+	var tw := host.create_tween().set_parallel(true)
+	tw.tween_property(m, "position:y", pos.y + height, 0.5 / spd()).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_property(m, "scale", Vector3(radius * 1.2, 0.1, radius * 1.2), 0.5 / spd()).set_delay(0.15 / spd())
+	tw.chain().tween_callback(m.queue_free)
+	for i in 4:
+		var d := MeshInstance3D.new()
+		d.mesh = drop_mesh()
+		d.material_override = paint_mat(color)
+		d.rotation_degrees = Vector3(180, 0, 0)  # head down, tail up
+		d.scale = Vector3.ONE * 0.2
+		var a := float(i) / 4.0 * TAU
+		var x := pos.x + cos(a) * radius * 0.9
+		var z := pos.z + sin(a) * radius * 0.9
+		d.position = Vector3(x, pos.y + height * 0.7, z)
+		d.visible = false
+		host.add_child(d)
+		var dt := host.create_tween()
+		dt.tween_interval((0.35 + 0.08 * i) / spd())
+		dt.tween_callback(func(): d.visible = true)
+		dt.tween_property(d, "position:y", pos.y + 0.2, 0.45 / spd()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		dt.tween_property(d, "scale", Vector3.ZERO, 0.15 / spd())
+		dt.tween_callback(d.queue_free)
+
+
 func pulse(node: Node3D, factor := 1.3, seconds := 0.25) -> void:
 	var tw := host.create_tween()
 	tw.tween_property(node, "scale", Vector3.ONE * factor, seconds * 0.4 / spd()).set_ease(Tween.EASE_OUT)

@@ -12,6 +12,8 @@ var dust_label: Label
 var level_label: Label
 var xp_bar: ProgressBar
 var show_numbers := false
+var cells := {}
+var medallion: Control
 var _profile: PlayerProfile
 static var _round_cache := {}
 
@@ -41,6 +43,7 @@ func _init() -> void:
 	med.position = Vector2(0, 0)
 	med.size = Vector2(68, 56)
 	add_child(med)
+	medallion = med
 	# ... and the level and XP bar hanging under it
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
@@ -104,6 +107,7 @@ func _cell(parent: Control, kind: String) -> Label:
 	sb.content_margin_bottom = 4
 	p.add_theme_stylebox_override("panel", sb)
 	parent.add_child(p)
+	cells[kind] = p
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,6 +150,27 @@ func _on_bar_input(ev: InputEvent) -> void:
 	if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
 		show_numbers = not show_numbers
 		_update()
+
+
+## Where a flying pickup should land (screen position): the profile picture for "profile", else that currency cell.
+func target_center(kind: String) -> Vector2:
+	var c: Control = medallion if kind == "profile" else cells.get(kind)
+	if c == null:
+		return Vector2.ZERO
+	if kind == "profile":
+		return c.global_position + Vector2(c.size.x * 0.5, 26.0)
+	return c.get_global_rect().get_center()
+
+
+## A little squash-and-pop on arrival.
+func bump(kind: String) -> void:
+	var c: Control = medallion if kind == "profile" else cells.get(kind)
+	if c == null or not c.is_inside_tree():
+		return
+	c.pivot_offset = Vector2(c.size.x * 0.5, 26.0 if kind == "profile" else c.size.y * 0.5)
+	var tw := c.create_tween()
+	tw.tween_property(c, "scale", Vector2(1.25, 1.25), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.14)
 
 
 func set_profile(p: PlayerProfile) -> void:

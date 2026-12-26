@@ -39,6 +39,7 @@ var _summoned := false  # the demon already did its summoning pose this roll
 var _callouts := {}     # minion kinds already announced during this roll
 var hero_fire: CPUParticles3D
 var hero_ice: Node3D
+var twox_tag: Label3D
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
 const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
@@ -1657,9 +1658,8 @@ func _play_chest(e: Dictionary) -> void:
 	inner.visible = true
 	var lt := create_tween()
 	lt.tween_property(lid, "rotation:x", deg_to_rad(110.0), 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	vfx.ring(base + Vector3(0, 0.3, 0), tint, 1.8, 0.5, 0.2)
-	vfx.burst(base + Vector3(0, 0.8, 0), "shock", 1.4)
-	vfx.flash(base + Vector3(0, 1.0, 0), tint, 3.0, 0.4)
+	vfx.confetti(base + Vector3(0, 0.9, 0), 26)
+	vfx.sparkles(base + Vector3(0, 1.0, 0), tint, 8, 1.3)
 	await lt.finished
 	var kind: String = {"coins": "coins", "scroll": "ticket", "card": "card", "fire": "fire", "gem": "gem"}[e.reward]
 	var rw := Models.reward(kind)
@@ -1695,8 +1695,11 @@ func _play_chest(e: Dictionary) -> void:
 		"scroll": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
 		"card": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 		_: vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
-	vfx.burst(rw.position, "shock", 1.8)
-	vfx.ring(Vector3(base.x, 0.15, base.z), tint, 2.4, 0.5, 0.2)
+	vfx.sparkles(rw.position, Color("ffd400"), 10, 1.4)
+	if e.reward == "scroll":
+		_fly_to_hud(rw.position, "res://assets/ui/icon_scroll.png", "scroll")
+	elif e.reward == "card":
+		_fly_to_hud(rw.position, "res://assets/ui/icon_card.png", "profile")
 	rw.queue_free()
 	lid.rotation.x = 0.0
 	inner.visible = false
@@ -1741,6 +1744,50 @@ func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color
 	tw.chain().tween_callback(n.queue_free)
 
 
+## A pickup lifts off the board and flies in an arc to the top bar ("profile" or a currency), which bumps on arrival.
+func _fly_to_hud(world_pos: Vector3, icon_path: String, kind: String, on_arrive := Callable()) -> void:
+	var bar: TopBar = null
+	for tb in top_bars:
+		if tb.is_visible_in_tree():
+			bar = tb
+			break
+	if bar == null or cam == null:
+		if on_arrive.is_valid():
+			on_arrive.call()
+		return
+	var from2 := cam.unproject_position(world_pos)
+	var to2 := bar.target_center(kind)
+	var spr := TextureRect.new()
+	spr.texture = load(icon_path)
+	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	spr.size = Vector2(64, 64)
+	spr.pivot_offset = Vector2(32, 32)
+	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spr.z_index = 200
+	spr.top_level = true
+	bar.add_child(spr)
+	spr.global_position = from2 - Vector2(32, 32)
+	var mid := (from2 + to2) * 0.5 + Vector2(-80 if to2.x < from2.x else 80, 40)
+	var tw := create_tween()
+	tw.tween_interval(0.35 / anim_speed)
+	tw.tween_method(func(t: float):
+		if not is_instance_valid(spr):
+			return
+		var a := from2.lerp(mid, t)
+		var b := mid.lerp(to2, t)
+		spr.global_position = a.lerp(b, t) - Vector2(32, 32)
+		spr.scale = Vector2.ONE * lerpf(1.15, 0.5, t)
+		spr.rotation = t * TAU * 0.6, 0.0, 1.0, 0.7 / anim_speed).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(func():
+		if is_instance_valid(spr):
+			spr.queue_free()
+		if is_instance_valid(bar):
+			bar.bump(kind)
+		if on_arrive.is_valid():
+			on_arrive.call())
+
+
 func _region_name() -> String:
 	for r in world.regions:
 		if r.id == level_info(level_id).region:
@@ -1750,6 +1797,9 @@ func _region_name() -> String:
 
 func refresh() -> void:
 	var s := engine.state
+	if twox_tag != null and is_instance_valid(twox_tag) and float(s.get("attack_mult", 1.0)) <= 1.0:
+		twox_tag.queue_free()
+		twox_tag = null
 	node_label.text = "%s  %d  %s" % [_region_name(), level_index + 1, level_info(level_id).node]
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
@@ -1952,6 +2002,12 @@ func _shield_bubble(i: int, on: bool) -> void:
 		b.position = Vector3(0, 1.5, 0)
 		en.node.add_child(b)
 		en["bubble"] = b
+		b.scale = Vector3.ONE * 0.2
+		mt.albedo_color.a = 0.0
+		var bt := b.create_tween().set_parallel(true)
+		bt.tween_property(b, "scale", Vector3.ONE, 0.45 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		bt.tween_property(mt, "albedo_color:a", 0.28, 0.45 / anim_speed)
+		vfx.sparkles(en.node.position + Vector3(0, 1.5, 0), Color("7fb8ff"), 6, 1.4, 0.26)
 	elif not on and en.has("bubble"):
 		vfx.burst(en.node.position + Vector3(0, 1.4, 0), "water", 1.6)
 		en.bubble.queue_free()
@@ -2209,7 +2265,7 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		var ft := fl.create_tween()
 		ft.tween_property(fm, "albedo_color:a", 0.0, 0.5 / anim_speed)
 		ft.tween_callback(fl.queue_free)
-		vfx.ring(tile_pos(tile) + Vector3(0, 0.2, 0), Color.WHITE, 2.1, 0.5, 0.1)
+		vfx.dust(tile_pos(tile) + Vector3(0, 0.2, 0), 0.6, Color("e8e4d4"), 4)
 
 
 func _remove_hazard(tile: int) -> void:
@@ -2329,20 +2385,23 @@ func _report_prepare(ev: Array) -> void:
 				var wd := engine.weapon_def(e.weapon)
 				_say("Unlocked %s (%s) for %d picks." % [wd.name, wd.element, e.cost])
 				var pos: Vector3 = pads[e.tile].area.position + Vector3(0, 0.3, 0)
-				vfx.ring(pos, vfx.color_of(wd.element), 1.6, 0.5)
-				vfx.burst(pos + Vector3(0, 0.5, 0), wd.element, 1.0)
+				vfx.paint_up(pos, vfx.color_of(wd.element))
+				vfx.sparkles(pos + Vector3(0, 1.4, 0), Color("ffd400"), 6, 0.9)
 			"rerolled":
 				_say("Re-rolled for %d sundust." % e.cost)
 			"pad_repaired":
 				_say("Tower repaired for %d gold." % e.cost)
 				var rp: Vector3 = pads[e.tile].area.position
-				vfx.ring(rp + Vector3(0, 0.3, 0), Color("7dd3ff"), 1.8, 0.5)
-				vfx.burst(rp + Vector3(0, 0.6, 0), "water", 1.0)
+				vfx.paint_up(rp, Color("8a8f9c"))
+				vfx.sparkles(rp + Vector3(0, 1.4, 0), Color("7dd3ff"), 6, 0.9)
 				vfx.float_text(rp + Vector3(0, 2.0, 0), "REPAIRED", Color("7dd3ff"), 44)
 			"pad_upgraded":
 				_say("Weapon upgraded to level %d." % e.level)
 				var pp: Vector3 = pads[e.tile].area.position
-				vfx.ring(pp + Vector3(0, 0.3, 0), Color("7dff9a"), 1.6, 0.5)
+				vfx.paint_up(pp, Color("7dff9a"))
+				vfx.sparkles(pp + Vector3(0, 1.6, 0), Color("ffd400"), 6, 0.9)
+				if pads[e.tile].weapon != null:
+					vfx.pulse(pads[e.tile].weapon, 1.14, 0.35)
 				vfx.float_text(pp + Vector3(0, 2.0, 0), "Lv %d" % e.level, Color("7dff9a"), 44)
 			"tower_upgraded":
 				_say("%s upgraded to level %d. Its pads can now go up to level %d." % [engine.weapon_def(e.id).name, e.level, e.level])
@@ -2406,7 +2465,8 @@ func _roll_dice(value: int) -> void:
 	tw.tween_property(dice, "position:y", DICE_REST.y, 0.7 / anim_speed).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	tw.tween_property(dice, "rotation_degrees", Vector3(final_rot.x, yaw, final_rot.z), 0.8 / anim_speed).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	await tw.finished
-	vfx.ring(Vector3(DICE_REST.x, 0.05, DICE_REST.z), Color("ffe08a"), 1.2, 0.4)
+	vfx.dust(Vector3(DICE_REST.x, 0.1, DICE_REST.z), 0.7, Color("d8cba8"), 5)
+	vfx.sparkles(DICE_REST + Vector3(0, 0.4, 0), Color("ffd400"), 3, 0.6, 0.22)
 
 
 func _play(events: Array) -> void:
@@ -2451,20 +2511,16 @@ func _play(events: Array) -> void:
 				_say("A gig ticket appeared on the board!")
 			"multiplier_armed":
 				var mp := tile_pos(e.tile)
-				vfx.burst(mp + Vector3(0, 0.6, 0), "fire", 1.6)
-				vfx.ring(mp + Vector3(0, 0.1, 0), Color("ffb300"), 2.0, 0.5)
-				vfx.float_text(mp + Vector3(0, 1.8, 0), "2X NEXT ATTACK!", Color("ffd23f"), 48)
+				_spray_2x()
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
 			"chest_opened":
 				await _play_chest(e)
 			"scroll_collected":
 				var sp := tile_pos(e.tile)
-				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)
-				vfx.ring(sp + Vector3(0, 0.1, 0), Color("ffe08a"), 1.8, 0.5)
-				_reward_popup(sp + Vector3(0, 2.0, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
+				vfx.sparkles(sp + Vector3(0, 0.8, 0), Color("ffd400"), 8, 0.9)
 				_sync_scroll(false)
-				scroll_label.text = str(engine.state.scrolls)
+				_fly_to_hud(sp + Vector3(0, 1.2, 0), "res://assets/ui/icon_scroll.png", "scroll", func(): scroll_label.text = str(engine.state.scrolls))
 				_say("You grabbed a gig ticket. Spend it on gear in the Hero menu.")
 			"card_spawned":
 				_sync_card(true)
@@ -2472,10 +2528,9 @@ func _play(events: Array) -> void:
 			"card_collected":
 				var cp := tile_pos(e.tile)
 				var cel: String = engine.weapon_def(e.tower).element
-				vfx.burst(cp + Vector3(0, 0.6, 0), cel, 1.4)
-				vfx.ring(cp + Vector3(0, 0.1, 0), Color("d9b8ff"), 1.8, 0.5)
-				_reward_popup(cp + Vector3(0, 2.0, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
+				vfx.sparkles(cp + Vector3(0, 0.8, 0), vfx.color_of(cel), 8, 0.9)
 				_sync_card(false)
+				_fly_to_hud(cp + Vector3(0, 1.2, 0), "res://assets/ui/icon_card.png", "profile")
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
 				_say("Mini-game corner (placeholder): +%d picks." % e.reward)
@@ -2630,12 +2685,40 @@ func _play_enemy_attack(e: Dictionary) -> void:
 		await get_tree().process_frame
 
 
+## "2X" spray-painted over the hero's head, letter by letter. It stays until the boosted attack is used.
+func _spray_2x() -> void:
+	if twox_tag != null and is_instance_valid(twox_tag):
+		twox_tag.queue_free()
+	var l := Label3D.new()
+	l.text = "2X"
+	l.font_size = 150
+	l.pixel_size = 0.009
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.outline_size = 36
+	l.outline_modulate = Color("0e0e12")
+	l.modulate = Color("ff2d95")
+	l.position = Vector3(0, 3.5, 0)
+	l.text = ""
+	hero.add_child(l)
+	twox_tag = l
+	var tw := create_tween()
+	for i in 2:
+		tw.tween_callback(func(): l.text = "2X".substr(0, i + 1))
+		tw.tween_callback(func(): vfx.dust(hero.position + Vector3(0.0, 3.3, 0), 0.5, Color("ff2d95"), 4))
+		tw.tween_interval(0.14 / anim_speed)
+	tw.tween_property(l, "position:y", 3.4, 0.2 / anim_speed)
+	tw.set_loops(1)
+	var bob := create_tween().set_loops()
+	bob.tween_property(l, "position:y", 3.62, 0.5)
+	bob.tween_property(l, "position:y", 3.4, 0.5)
+	l.tree_exiting.connect(func(): bob.kill())
+
+
 func _hazard_impact(h: Dictionary) -> void:
 	var col := Models.hazard_color(h.element, h.kind, int(h.get("tier", 0)))
 	var pos := tile_pos(h.tile) + Vector3(0, 0.2, 0)
 	vfx.dark = true
-	vfx.ring(pos + Vector3(0, 0.1, 0), col, 1.5, 0.5, 0.22)
-	vfx.ring(pos + Vector3(0, 0.1, 0), col.lightened(0.3), 0.9, 0.4, 0.3)
 	vfx.dust(pos, 0.7, Color("cdbd9a"), 4)
 	var p := vfx.particles(col.lightened(0.2), 22, 0.7, 0.12, true)  # a splash of droplets
 	p.direction = Vector3.UP
@@ -2724,23 +2807,22 @@ func _play_fire(e: Dictionary) -> void:
 	var ppos := pad_node.position + Vector3(0, 0.7, 0)
 	last_fire = {"element": e.element, "double": e.double, "weapon": e.weapon, "prev": e.prev_element}
 
+	if twox_tag != null and is_instance_valid(twox_tag):
+		twox_tag.queue_free()
+		twox_tag = null
 	if float(e.get("multiplier", 1.0)) > 1.0:
 		_flash_banner("%dX DAMAGE!" % int(e.multiplier), Color("ffd23f"))
 	# 1. the tower wakes up: a rune ring on its base, a column of light up its body, a swell and a glow. Nothing on the hero.
 	var base_p := pad_node.position
-	vfx.ring(Vector3(base_p.x, 0.12, base_p.z), col, 1.9, 0.55, 0.16)
-	vfx.ring(Vector3(base_p.x, 0.12, base_p.z), col.lightened(0.3), 1.1, 0.4, 0.22)
-	vfx.beam(base_p, col, 4.5, 0.8)
 	vfx.dust(base_p + Vector3(0, 0.15, 0), 0.8, Color("d8cba8"), 6)
-	vfx.flash(base_p + Vector3(0, 1.6, 0), col, 3.5, 0.45)
+	vfx.eq_bars(base_p + Vector3(0, 1.9, 0), col, 0.6)
 	if pads[tile].weapon != null:
-		vfx.pulse(pads[tile].weapon, 1.14, 0.35)
+		vfx.thump(pads[tile].weapon, 1.12)
 	await _wait(0.3)
 
 	# 2. the weapon pad charges up
 	wfx.weapon_anim(pads[tile].weapon, e.weapon)
-	vfx.ring(ppos, col, 1.3, 0.4)
-	vfx.burst(ppos, e.element, 0.8)
+	vfx.sparkles(ppos + Vector3(0, 0.4, 0), col, 5, 0.7, 0.26)
 	_say("%s fires!" % engine.weapon_def(e.weapon).name)
 	if e.weakened:
 		vfx.float_text(ppos + Vector3(0, 1.6, 0), "WEAKENED", Color("c9a6ff"), 40)
@@ -2800,7 +2882,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		var ip: Vector3 = en.node.position + Vector3(0, 1.6, 0)
 		vfx.float_text(ip, "IMMUNE", Color("c8d0e0"), 56)
 		vfx.float_text(ip + Vector3(0, 0.9, 0), str(why.get(e.immune, "")), Color("9aa0b5"), 30)
-		vfx.ring(Vector3(ip.x, 0.15, ip.z), Color("c8d0e0"), 1.8, 0.4)
+		vfx.sparkles(ip, Color("e8ecf5"), 6, 0.9, 0.3)
 		await _wait(0.5)
 		return
 	var col := vfx.color_of(elem)
@@ -2821,8 +2903,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffd23f"), 92)
 		vfx.float_text(pos + Vector3(0, 2.1, 0), "CRITICAL!", Color("ff5a2a"), 56)
 		vfx.burst(pos, elem, 2.2)
-		vfx.ring(Vector3(pos.x, 0.15, pos.z), Color("ffd23f"), 2.2, 0.45, 0.18)
-		vfx.flash(pos, Color("ffd23f"), 2.5, 0.3)
+		vfx.sparkles(pos + Vector3(0, 0.6, 0), Color("ffd23f"), 8, 1.2)
 		vfx.pulse(en.node, 1.25, 0.25)
 	else:
 		vfx.float_text(pos + Vector3(0, 0.9, 0), "-%d" % e.damage, Color("ffffff"), 64 if big else 56)
@@ -3036,9 +3117,7 @@ func _summon_pose() -> void:
 			break
 	var node: Node3D = enemy_nodes[idx].node
 	var col := Color("b98aff")
-	vfx.dark = true
-	vfx.ring(Vector3(node.position.x, 0.12, node.position.z), col, 3.0, 0.6, 0.2)
-	vfx.dark = false
+	vfx.dust(node.position + Vector3(0, 0.3, 0), 2.0, col, 8)
 	vfx.dust(node.position + Vector3(0, 0.1, 0), 1.6, Color("9a86b8"), 10)
 	vfx.burst(node.position + Vector3(0, 2.0, 0), "shock", 0.8)
 	vfx.hit_flash(enemy_nodes[idx].mesh, 4.0)
@@ -3145,7 +3224,7 @@ func _pad_hurt(tile: int, text: String) -> void:
 		return
 	var pp: Vector3 = pads[tile].area.position
 	vfx.dust(pp + Vector3(0, 0.5, 0), 1.0, Color("cdbd9a"), 7)
-	vfx.ring(pp + Vector3(0, 0.2, 0), Color("ff6b6b"), 1.4, 0.4)
+	vfx.junk(pp + Vector3(0, 0.6, 0), 4, 0.6, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2")])
 	var w: Node3D = pads[tile].weapon
 	if w != null:
 		vfx.hit_flash(Models._first_mesh(w), 3.0)
@@ -3162,7 +3241,8 @@ func _pad_broke(tile: int) -> void:
 		return
 	var pp: Vector3 = pads[tile].area.position
 	vfx.dust(pp + Vector3(0, 0.4, 0), 2.0, Color("b9a78a"), 12)
-	vfx.burst(pp + Vector3(0, 0.8, 0), "fire", 0.9)
+	vfx.junk(pp + Vector3(0, 0.8, 0), 7, 0.8, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2"), Color("8a8f9c")])
+	vfx.dust(pp + Vector3(0, 1.4, 0), 1.0, Color("6a6560"), 6)
 	vfx.camera_shake(cam, 0.25, 0.25)
 	_say("A tower broke! Tap it to repair it.")
 
@@ -3175,7 +3255,7 @@ func _minion_fuse(e: Dictionary) -> void:
 	vfx.hit_flash(minion_nodes[e.uid].mesh, 4.0)
 	_minion_busy(minion_nodes[e.uid])
 	node.scale = Vector3.ONE * (1.0 + 0.18 * float(3 - int(e.fuse)))
-	vfx.ring(Vector3(node.position.x, 0.2, node.position.z), Color("ff6b3a"), 1.6, 0.5)
+	vfx.sparkles(node.position + Vector3(0, 1.4, 0), Color("ffb347"), 4, 0.6, 0.22)
 
 
 func _minion_exploded(e: Dictionary) -> void:
@@ -3225,7 +3305,7 @@ func _minion_gone(uid: int, text: String, reward: bool) -> void:
 func _play_healed(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var pos: Vector3 = en.node.position + Vector3(0, 1.6, 0)
-	vfx.ring(Vector3(pos.x, 0.2, pos.z), Color("7dff9a"), 2.0, 0.5)
+	vfx.heal_mist(pos)
 	if minion_nodes.has(e.get("uid", -1)):
 		var mn: Dictionary = minion_nodes[e.uid]
 		vfx.hit_flash(mn.mesh, 2.0)
@@ -3276,7 +3356,7 @@ func _play_boulder(e: Dictionary) -> void:
 		guard += 1
 		await get_tree().process_frame
 	vfx.dust(landing, 2.0, Color("b9a78a"), 14)
-	vfx.ring(Vector3(landing.x, 0.2, landing.z), Color("a89478"), 2.4, 0.5)
+	vfx.cracks(Vector3(landing.x, 0, landing.z), 1.8)
 	vfx.camera_shake(cam, 0.35, 0.3)
 	_say("A boulder smashes a tower!")
 	await _wait(0.2)
@@ -3296,7 +3376,7 @@ func _play_burrow(e: Dictionary) -> void:
 	var node: Node3D = en.node
 	var base := Vector3(node.position.x, 0, node.position.z)
 	vfx.dust(base + Vector3(0, 0.2, 0), 2.4, Color("d2b57e"), 16)
-	vfx.ring(base + Vector3(0, 0.15, 0), Color("c9a86a"), 2.8, 0.6)
+	vfx.junk(base + Vector3(0, 0.3, 0), 7, 0.9, [Color("6b5a44"), Color("8a7456"), Color("4a4033")])
 	if e.burrowed:
 		_flash_banner("IT BURROWS!", Color("c9a86a"))
 		var tw := create_tween()
@@ -3322,7 +3402,7 @@ func _play_altitude(idx: int, up: bool) -> void:
 	else:
 		_flash_banner("GROUNDED! Hit it with anything!", Color("7dff9a"))
 		vfx.camera_shake(cam, 0.4, 0.3)
-		vfx.ring(Vector3(node.position.x, 0.15, node.position.z), Color("9fd8e8"), 2.8, 0.5)
+		vfx.dust(Vector3(node.position.x, 0.2, node.position.z), 2.0, Color("cfe8ee"), 10)
 	var tw := create_tween()
 	tw.tween_property(node, "position:y", 1.6 if up else 0.0, 0.5 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tw.finished
@@ -3340,7 +3420,7 @@ func _enemy_stomp(idx: int) -> void:
 	tw.tween_property(node, "scale", Vector3.ONE, 0.12 / anim_speed)
 	await get_tree().create_timer(0.28 / anim_speed).timeout
 	vfx.dust(node.position + Vector3(0, 0.1, 0), 2.4, Color("c8b48a"), 14)
-	vfx.ring(Vector3(node.position.x, 0.15, node.position.z), Color("c8b48a"), 3.2, 0.5, 0.2)
+	vfx.cracks(Vector3(node.position.x, 0, node.position.z), 2.2)
 	vfx.camera_shake(cam, 0.3, 0.3)
 	await get_tree().create_timer(0.15 / anim_speed).timeout
 
