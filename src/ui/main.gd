@@ -1478,7 +1478,7 @@ func _refresh_shop() -> void:
 		var why := profile.offer_problem(i, engine.state.gold)
 		var b := Button.new()
 		b.custom_minimum_size = Vector2(0, 64)
-		b.text = "%d key%s  ·  %d gold" % [o.keys, "" if int(o.keys) == 1 else "s", o.gold]
+		b.text = "%d key%s  ·  %d picks" % [o.keys, "" if int(o.keys) == 1 else "s", o.gold]
 		if why != "":
 			b.text += "   (%s)" % why
 		UiKit.sand_button(b, 21, why == "")
@@ -1659,7 +1659,7 @@ func _play_chest(e: Dictionary) -> void:
 	vfx.burst(base + Vector3(0, 0.8, 0), "shock", 1.4)
 	vfx.flash(base + Vector3(0, 1.0, 0), tint, 3.0, 0.4)
 	await lt.finished
-	var kind: String = {"coins": "coins", "scroll": "card", "card": "card", "fire": "fire", "gem": "gem"}[e.reward]
+	var kind: String = {"coins": "coins", "scroll": "ticket", "card": "card", "fire": "fire", "gem": "gem"}[e.reward]
 	var rw := Models.reward(kind)
 	rw.position = base + Vector3(0, 0.7, 0)
 	rw.scale = Vector3.ONE * 0.3
@@ -1682,8 +1682,8 @@ func _play_chest(e: Dictionary) -> void:
 	await _wait(0.75)
 	var label := ""
 	match e.reward:
-		"coins": label = "+%d GOLD" % e.gold
-		"gem": label = "JACKPOT! +%d" % e.gold
+		"coins": label = "+%d PICKS" % e.gold
+		"gem": label = "JACKPOT! +%d PICKS" % e.gold
 		"scroll": label = "+1 GIG TICKET"
 		"card": label = "NEW TOWER!" if e.found else "+1 CARD"
 		"fire": label = "FREE ATTACK!"
@@ -2284,7 +2284,7 @@ func _report_prepare(ev: Array) -> void:
 				_say(e.message)
 			"pad_unlocked":
 				var wd := engine.weapon_def(e.weapon)
-				_say("Unlocked %s (%s) for %d gold." % [wd.name, wd.element, e.cost])
+				_say("Unlocked %s (%s) for %d picks." % [wd.name, wd.element, e.cost])
 				var pos: Vector3 = pads[e.tile].area.position + Vector3(0, 0.3, 0)
 				vfx.ring(pos, vfx.color_of(wd.element), 1.6, 0.5)
 				vfx.burst(pos + Vector3(0, 0.5, 0), wd.element, 1.0)
@@ -2434,7 +2434,7 @@ func _play(events: Array) -> void:
 				_sync_card(false)
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
-				_say("Mini-game corner (placeholder): +%d gold." % e.reward)
+				_say("Mini-game corner (placeholder): +%d picks." % e.reward)
 				await _wait(0.4)
 			"hazard_hit":
 				await _play_hazard_hit(e)
@@ -2643,7 +2643,7 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		vfx.burst(hero.position + Vector3(0, 0.8, 0), "water", 2.2)
 		vfx.flash(hero.position + Vector3(0, 1.0, 0), Color("bfeaff"), 3.0, 0.4)
 	if e.kind == "freeze":
-		_say("Frozen! Your next step earns no gold.")
+		_say("Frozen! Your next step earns no picks.")
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "FROZEN", Color("8fd3f0"), 56)
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "next step: no gold", Color("d6f1ff"), 30)
 	elif e.kind == "rust" or e.kind == "poison":

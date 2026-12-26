@@ -1066,11 +1066,19 @@ static func reward(kind: String) -> Node3D:
 	var gold := vivid(Color("ffc21a"), 0.5, 0.25, 0.6)
 	match kind:
 		"coins":
+			# a fan of guitar picks
 			for i in 5:
-				add(r, cyl(0.17, 0.17, 0.045, 16), gold, Vector3(0.0, i * 0.05, 0.0))
-				add(r, torus(0.14, 0.18), vivid(Color("e09a10"), 0.2, 0.3, 0.6), Vector3(0.0, i * 0.05 + 0.02, 0.0))
-			add(r, cyl(0.15, 0.15, 0.04, 16), gold, Vector3(0.1, 0.12, 0.18), Vector3(75, 0, 0))
-			add(r, cyl(0.12, 0.12, 0.04, 16), gold, Vector3(-0.18, 0.1, -0.1), Vector3(60, 30, 0))
+				var pk := Node3D.new()
+				pk.position = Vector3((i - 2) * 0.1, 0.18 + i * 0.012, 0.0)
+				pk.rotation_degrees = Vector3(80, (i - 2) * 14.0, 0)
+				r.add_child(pk)
+				add(pk, cyl(0.2, 0.2, 0.03, 3), vivid(Color("0e0e12"), 0.0, 0.7), Vector3(0, 0, 0), Vector3(0, 60, 0))
+				add(pk, cyl(0.17, 0.17, 0.05, 3), vivid(Color("ffd400"), 0.6, 0.35), Vector3(0, 0.01, 0), Vector3(0, 60, 0))
+		"ticket":
+			add(r, box(Vector3(0.5, 0.32, 0.04), 0.1, 0.02), vivid(Color("0e0e12"), 0.0, 0.6), Vector3(0, 0.22, 0))
+			add(r, box(Vector3(0.45, 0.27, 0.05), 0.1, 0.02), vivid(Color("ff2d95"), 0.7, 0.4), Vector3(0, 0.22, 0))
+			add(r, box(Vector3(0.2, 0.04, 0.06), 0.2, 0.01), vivid(Color("fff6dc"), 0.2, 0.5), Vector3(-0.07, 0.27, 0))
+			add(r, box(Vector3(0.14, 0.04, 0.06), 0.2, 0.01), vivid(Color("fff6dc"), 0.2, 0.5), Vector3(-0.1, 0.19, 0))
 		"energy":
 			var b := vivid(Color("ffe03a"), 1.6, 0.3)
 			add(r, box(Vector3(0.12, 0.3, 0.08), 0.2), b, Vector3(0.05, 0.22, 0), Vector3(0, 0, 18))
@@ -1083,7 +1091,7 @@ static func reward(kind: String) -> Node3D:
 			add(r, sphere(0.07), gold, Vector3(0, 0.15, -0.04))
 			add(r, box(Vector3(0.06, 0.34, 0.02), 0.2), gold, Vector3(0, 0.15, -0.034))
 		"card":
-			add(r, box(Vector3(0.34, 0.46, 0.02), 0.1), gold, Vector3(0, 0.22, 0))
+			add(r, box(Vector3(0.34, 0.46, 0.02), 0.1), vivid(Color("0e0e12"), 0.0, 0.6), Vector3(0, 0.22, 0))
 			add(r, box(Vector3(0.29, 0.41, 0.025), 0.1), vivid(Color("7a3ae0"), 0.3, 0.4), Vector3(0, 0.22, -0.003))
 			add(r, sphere(0.07), vivid(Color("ff9ae8"), 1.6, 0.2), Vector3(0, 0.25, -0.02))
 			add(r, box(Vector3(0.2, 0.05, 0.02), 0.2), vivid(Color("d9b8ff"), 0.6), Vector3(0, 0.1, -0.02))
