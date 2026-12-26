@@ -20,7 +20,7 @@ static var _round_cache := {}
 
 ## Set by the main scene: called with the currency kind when a "+" is tapped (opens the Shop).
 static var plus_handler := Callable()
-const CELL_COLORS := {"coin": Color("ffd400"), "scroll": Color("ff2d95"), "dust": Color("19e3ff")}
+const CELL_COLORS := {"coin": Color("ffd400"), "scroll": Color("b6ff2e"), "dust": Color("19e3ff")}
 
 
 func _init() -> void:

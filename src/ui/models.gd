@@ -666,11 +666,11 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 
 # ------------------------------------------------------------------ scroll pickup
 
-## A gig ticket floating over a dark pad with a pink rim: a pink slab with ticket notches, a tear line and white stripes.
+## A gig ticket floating over a dark pad with a lime rim: a lime slab with ticket notches, a tear line and white stripes.
 static func scroll() -> Node3D:
 	var root := Node3D.new()
 	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("1d1f26"), 0.2, 0.5), Vector3(0, 0.06, 0))
-	add(root, torus(0.58, 0.68), mat(Color("ff2d95"), 1.4, 0.4), Vector3(0, 0.08, 0))
+	add(root, torus(0.58, 0.68), mat(Color("b6ff2e"), 1.4, 0.4), Vector3(0, 0.08, 0))
 	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
 	root.add_child(shadow(0.5, 0.6, 0.1))
 	var body := Node3D.new()
@@ -681,7 +681,7 @@ static func scroll() -> Node3D:
 	body.add_child(tilt)
 	var ink := mat(Color("0e0e12"), 0.0, 0.6)
 	add(tilt, box(Vector3(0.96, 0.58, 0.07), 0.1, 0.03), ink, Vector3(0, 0, 0))
-	add(tilt, box(Vector3(0.88, 0.5, 0.08), 0.1, 0.03), mat(Color("ff2d95"), 0.5, 0.45), Vector3(0, 0, 0))
+	add(tilt, box(Vector3(0.88, 0.5, 0.08), 0.1, 0.03), mat(Color("b6ff2e"), 0.5, 0.45), Vector3(0, 0, 0))
 	for sx in [-1.0, 1.0]:
 		add(tilt, cyl(0.07, 0.07, 0.1, 12), ink, Vector3(0.44 * sx, 0, 0), Vector3(90, 0, 0))
 	for i in 5:
@@ -1079,7 +1079,7 @@ static func reward(kind: String) -> Node3D:
 				add(pk, cyl(0.17, 0.17, 0.05, 3), vivid(Color("ffd400"), 0.6, 0.35), Vector3(0, 0.01, 0), Vector3(0, 60, 0))
 		"ticket":
 			add(r, box(Vector3(0.5, 0.32, 0.04), 0.1, 0.02), vivid(Color("0e0e12"), 0.0, 0.6), Vector3(0, 0.22, 0))
-			add(r, box(Vector3(0.45, 0.27, 0.05), 0.1, 0.02), vivid(Color("ff2d95"), 0.7, 0.4), Vector3(0, 0.22, 0))
+			add(r, box(Vector3(0.45, 0.27, 0.05), 0.1, 0.02), vivid(Color("b6ff2e"), 0.7, 0.4), Vector3(0, 0.22, 0))
 			add(r, box(Vector3(0.2, 0.04, 0.06), 0.2, 0.01), vivid(Color("fff6dc"), 0.2, 0.5), Vector3(-0.07, 0.27, 0))
 			add(r, box(Vector3(0.14, 0.04, 0.06), 0.2, 0.01), vivid(Color("fff6dc"), 0.2, 0.5), Vector3(-0.1, 0.19, 0))
 		"energy":

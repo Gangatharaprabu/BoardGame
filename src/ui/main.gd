@@ -388,11 +388,11 @@ func _build_island() -> void:
 		elif kind == "mini_game":
 			col = Color("43306a")
 		elif engine_multiplier_tiles.has(i):
-			col = Color("5a4a22")
+			col = Color("b3205f")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
 		if kind == "step" and engine_multiplier_tiles.has(i):
-			var x2 := _flat_label("2X", 100, Color("d9a93a"))
+			var x2 := _flat_label("2X", 100, Color("ffd400"))
 			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
 			add_child(x2)
 		elif kind == "step":
@@ -1694,7 +1694,7 @@ func _play_chest(e: Dictionary) -> void:
 	match e.reward:
 		"coins": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ffd400"))
 		"gem": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ff2d95"))
-		"scroll": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
+		"scroll": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_scroll.png", "+1", Color("b6ff2e"))
 		"card": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 		_: vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
 	vfx.sparkles(rw.position, Color("ffd400"), 10, 1.4)
