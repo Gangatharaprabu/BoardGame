@@ -167,7 +167,6 @@ func _water(from: Vector3, to: Vector3, big: bool, done: Callable) -> void:
 			done.call()
 	if big:
 		vfx.launch(from, to, "water", 0.55, 0.6, 2.8, finish)
-		vfx.ring(from, _col("water"), 1.4, 0.4)
 	for i in n:
 		var off := Vector3(randf_range(-0.35, 0.35), 0, randf_range(-0.35, 0.35))
 		_later(0.05 * i + (0.06 if big else 0.0), func(): vfx.launch(from, to + off, "water", 0.13 if not big else 0.18, 0.42, 1.5 + randf(), finish))
