@@ -120,46 +120,236 @@ func dust(pos: Vector3, size := 1.0, color := Color("cdbd9a"), count := 8, loop 
 	p.emitting = true
 	if not loop:
 		_free_later(p, p.lifetime * spd() + 0.2)
+		if size >= 1.4:  # a big slam throws junk
+			junk(Vector3(pos.x, 0.2, pos.z), clampi(int(size * 2.0), 3, 7), 0.55 * minf(size, 2.2))
 	return p
 
 
-## A one-off burst of sparks. The look depends on the element.
-func burst(pos: Vector3, element: String, scale := 1.0) -> void:
-	var c := color_of(element)
-	var p: CPUParticles3D
-	match element:
-		"fire":  # embers that rise
-			p = particles(c, int(26 * scale), 0.9, 0.11 * scale, true)
-			p.direction = Vector3.UP
-			p.spread = 55.0
-			p.initial_velocity_min = 2.0 * scale
-			p.initial_velocity_max = 4.5 * scale
-			p.gravity = Vector3(0, 1.5, 0)
-		"water":  # droplets that fall back
-			p = particles(c, int(30 * scale), 0.8, 0.09 * scale, true)
-			p.direction = Vector3.UP
-			p.spread = 70.0
-			p.initial_velocity_min = 3.0 * scale
-			p.initial_velocity_max = 5.5 * scale
-			p.gravity = Vector3(0, -9.0, 0)
-		"shock":  # fast, short, crackly
-			p = particles(c, int(24 * scale), 0.35, 0.07 * scale, true)
-			p.direction = Vector3.UP
-			p.spread = 180.0
-			p.initial_velocity_min = 5.0 * scale
-			p.initial_velocity_max = 9.0 * scale
-			p.gravity = Vector3.ZERO
-		_:  # air: soft outward puffs
-			p = particles(c, int(22 * scale), 0.8, 0.14 * scale, true)
-			p.direction = Vector3.UP
-			p.spread = 90.0
-			p.initial_velocity_min = 1.5 * scale
-			p.initial_velocity_max = 3.5 * scale
-			p.gravity = Vector3(0, 0.3, 0)
+
+# ------------------------------------------------------------------ paint toolkit
+## The look of every attack: flat, black-outlined blobs of paint that stretch along their speed, land as
+## flat stains on the tile, plus chunky junk (cans, crates, paper) that tumbles with them.
+
+const PAINT := {
+	"fire": Color("ff5418"), "water": Color("2a8cff"), "shock": Color("ffd400"), "air": Color("22dccd"),
+	"ice": Color("6fd0ff"), "plasma": Color("ff2d95"), "steam": Color("cfe3f5"),
+}
+const JUNK_COLORS := [Color("c9ccd4"), Color("e9e4d2"), Color("2c2f36"), Color("ff2d95"), Color("19e3ff"), Color("ffd400")]
+const MAX_STAINS := 40
+
+var _paint_mats := {}
+var _splat_tex: Array = []
+var _stains := 0
+
+
+func paint_of(element: String) -> Color:
+	return PAINT.get(element, color_of(element))
+
+
+func _later(seconds: float, f: Callable) -> void:
+	if host.is_inside_tree():
+		host.get_tree().create_timer(seconds / spd()).timeout.connect(f)
+
+
+## A flat colour with a black outline pass behind it (meshes should have radius 0.5 so the outline scales with them).
+func paint_mat(color: Color) -> StandardMaterial3D:
+	var key := color.to_html(false)
+	if _paint_mats.has(key):
+		return _paint_mats[key]
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = color
+	var o := StandardMaterial3D.new()
+	o.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	o.albedo_color = Color("0e0e12")
+	o.cull_mode = BaseMaterial3D.CULL_FRONT
+	o.grow = true
+	o.grow_amount = 0.09
+	m.next_pass = o
+	_paint_mats[key] = m
+	return m
+
+
+func _blob_mesh(stretch: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = 0.5
+	s.height = stretch
+	s.radial_segments = 10
+	s.rings = 6
+	return s
+
+
+func paint_particles(color: Color, amount: int, life: float, size: float, stretch: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.mesh = _blob_mesh(1.7 if stretch else 1.0)
+	p.material_override = paint_mat(color)
+	p.amount = amount
+	p.lifetime = life / spd()
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.particle_flag_align_y = stretch
+	p.scale_amount_min = size * 1.4
+	p.scale_amount_max = size * 2.6
+	var c := Curve.new()
+	c.add_point(Vector2(0, 1.0))
+	c.add_point(Vector2(0.75, 1.0))
+	c.add_point(Vector2(1, 0.15))
+	p.scale_amount_curve = c
+	return p
+
+
+## A procedural splat: a merged cluster of blobs, white fill with a black edge, tinted by the material colour.
+func _splat_texture(i: int) -> Texture2D:
+	while _splat_tex.size() <= i:
+		_splat_tex.append(null)
+	if _splat_tex[i] != null:
+		return _splat_tex[i]
+	const N := 96
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7001 + i * 313
+	var circles: Array = [[0.0, 0.0, 0.3]]
+	for k in 9:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.22, 0.42)
+		circles.append([cos(a) * d, sin(a) * d, rng.randf_range(0.05, 0.12)])
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var u := Vector2((float(x) + 0.5) / N - 0.5, (float(y) + 0.5) / N - 0.5) * 1.0
+			var f := 0.0
+			for c in circles:
+				var dd := u.distance_squared_to(Vector2(c[0], c[1]))
+				f += c[2] * c[2] / maxf(dd, 0.0001)
+			var col := Color(0, 0, 0, 0)
+			if f > 0.62:
+				col = Color("0e0e12")
+			if f > 1.0:
+				col = Color.WHITE
+			img.set_pixel(x, y, col)
+	img.generate_mipmaps()
+	_splat_tex[i] = ImageTexture.create_from_image(img)
+	return _splat_tex[i]
+
+
+## A flat stain on the tile that pops in, stays a moment, then dries and fades.
+func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2) -> void:
+	if _stains >= MAX_STAINS or not host.is_inside_tree():
+		return
+	_stains += 1
+	var m := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2.ONE
+	m.mesh = q
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_texture = _splat_texture(randi() % 3)
+	mat.albedo_color = color
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = mat
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = Vector3(pos.x, 0.135 + randf() * 0.004, pos.z)
+	m.rotation.y = randf() * TAU
+	m.scale = Vector3.ONE * 0.1
+	host.add_child(m)
+	var tw := host.create_tween()
+	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(seconds / spd())
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5 / spd())
+	tw.tween_callback(func():
+		_stains -= 1
+		m.queue_free())
+
+
+## Paint flung out of a spot: stretched outlined blobs, then stains where it comes down.
+func paint_burst(pos: Vector3, color: Color, scale := 1.0, spread := 62.0, stains := true) -> void:
+	var n := clampi(int(14.0 * scale), 6, 28)
+	var p := paint_particles(color, n, 0.8, 0.15 * clampf(scale, 0.7, 1.8), true)
+	p.direction = Vector3.UP
+	p.spread = spread
+	p.initial_velocity_min = 3.0 * scale
+	p.initial_velocity_max = 6.5 * scale
+	p.gravity = Vector3(0, -14.0, 0)
 	p.position = pos
 	host.add_child(p)
 	p.emitting = true
 	_free_later(p, p.lifetime * spd() + 0.2)
+	if stains:
+		var k := clampi(int(2.0 + scale * 1.5), 2, 5)
+		for i in k:
+			var a := randf() * TAU
+			var d := randf_range(0.2, 0.8) * (0.5 + scale * 0.5)
+			var at := Vector3(pos.x + cos(a) * d, 0.0, pos.z + sin(a) * d)
+			var r := randf_range(0.28, 0.5) * clampf(scale, 0.7, 1.8) * (1.4 if i == 0 else 1.0)
+			_later(0.12 + randf() * 0.22, func(): splat(at, color, r))
+
+
+## Chunky junk that tumbles out of a spot: cans, crates and scraps in the street colours.
+func junk(pos: Vector3, count := 5, scale := 1.0, colors: Array = JUNK_COLORS) -> void:
+	if not host.is_inside_tree():
+		return
+	for i in count:
+		var m := MeshInstance3D.new()
+		var round_one := i % 3 == 0
+		if round_one:
+			var c := CylinderMesh.new()
+			c.top_radius = 0.5
+			c.bottom_radius = 0.5
+			c.height = 1.0
+			c.radial_segments = 8
+			m.mesh = c
+		else:
+			m.mesh = Models.box(Vector3.ONE, 0.25)
+		m.material_override = paint_mat(colors[i % colors.size()])
+		var sz := randf_range(0.16, 0.28) * scale
+		m.scale = Vector3(sz, sz * (1.3 if round_one else 0.8), sz)
+		m.position = pos
+		host.add_child(m)
+		var a := randf() * TAU
+		var v := Vector3(cos(a), 0, sin(a)) * randf_range(1.2, 3.2) * scale
+		var up := randf_range(4.0, 7.0) * scale
+		var spin := Vector3(randf_range(-9, 9), randf_range(-9, 9), randf_range(-9, 9))
+		var dur := 0.95
+		var tw := host.create_tween()
+		tw.tween_method(func(t: float):
+			if not is_instance_valid(m):
+				return
+			var s := t * dur
+			m.position = Vector3(pos.x + v.x * s, maxf(0.12, pos.y + up * s - 5.5 * s * s), pos.z + v.z * s)
+			m.rotation = spin * s, 0.0, 1.0, dur / spd())
+		tw.tween_interval(0.25 / spd())
+		tw.tween_property(m, "scale", Vector3.ZERO, 0.25 / spd())
+		tw.tween_callback(m.queue_free)
+
+
+## A one-off burst of sparks. The look depends on the element.
+func burst(pos: Vector3, element: String, scale := 1.0) -> void:
+	var c := paint_of(element)
+	match element:
+		"fire":  # orange paint, a scorch stain and embers that rise
+			paint_burst(pos, c, scale)
+			splat(Vector3(pos.x, 0, pos.z), Color("2a1a12"), 0.55 * clampf(scale, 0.7, 1.6), 2.6)
+			var e := particles(Color("ffd24a"), int(10 * scale), 0.9, 0.05 * scale, true)
+			e.direction = Vector3.UP
+			e.spread = 45.0
+			e.initial_velocity_min = 1.5 * scale
+			e.initial_velocity_max = 3.5 * scale
+			e.gravity = Vector3(0, 1.5, 0)
+			e.position = pos
+			host.add_child(e)
+			e.emitting = true
+			_free_later(e, e.lifetime * spd() + 0.2)
+		"water":  # a paint balloon bursting: droplets and a puddle
+			paint_burst(pos, c, scale * 1.1, 75.0)
+		"shock":  # yellow spatter and cans jumping off the ground
+			paint_burst(pos, c, scale * 1.15, 100.0)
+			if scale >= 1.0:
+				junk(Vector3(pos.x, 0.2, pos.z), clampi(int(2.0 * scale), 2, 6), 0.7 * clampf(scale, 0.8, 1.5))
+		_:  # air: teal streaks, grey dust and scraps blown away
+			paint_burst(pos, c, scale * 1.1, 90.0)
+			dust(Vector3(pos.x, 0.2, pos.z), 0.6 * scale, Color("c9c7bb"), 4)
+			if scale >= 1.2:
+				junk(Vector3(pos.x, 0.2, pos.z), 3, 0.7)
 
 
 ## A soft, always-on effect that sits on a hazard tile.
@@ -214,22 +404,19 @@ func ring(pos: Vector3, color: Color, radius: float, seconds: float, thick := 0.
 
 
 func beam(pos: Vector3, color: Color, height: float, seconds: float) -> void:
-	var m := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = 0.12
-	c.bottom_radius = 0.35
-	c.height = height
-	c.radial_segments = 10
-	m.mesh = c
-	var mat := glow(color, 0.75)
-	m.material_override = mat
-	m.position = pos + Vector3(0, height / 2.0, 0)
-	m.scale = Vector3(0.3, 1.0, 0.3)
-	host.add_child(m)
-	var tw := host.create_tween().set_parallel(true)
-	tw.tween_property(m, "scale", Vector3(1.0, 1.0, 1.0), seconds * 0.3 / spd())
-	tw.tween_property(mat, "albedo_color:a", 0.0, seconds / spd()).set_delay(seconds * 0.2 / spd())
-	tw.chain().tween_callback(m.queue_free)
+	# a fountain of paint shooting up out of the spot, with a splat under it
+	var k := clampf(height * 0.38, 0.8, 2.2)
+	var p := paint_particles(color, clampi(int(8.0 * k), 8, 20), 0.9, 0.11 * k, true)
+	p.direction = Vector3.UP
+	p.spread = 14.0
+	p.initial_velocity_min = 4.0 + height * 1.2
+	p.initial_velocity_max = 6.0 + height * 1.6
+	p.gravity = Vector3(0, -13.0, 0)
+	p.position = Vector3(pos.x, 0.2, pos.z)
+	host.add_child(p)
+	p.emitting = true
+	_free_later(p, p.lifetime * spd() + 0.2)
+	splat(Vector3(pos.x, 0, pos.z), color, 0.5 * k, 2.4)
 
 
 func flash(pos: Vector3, color: Color, energy := 4.0, seconds := 0.35) -> void:
@@ -315,39 +502,45 @@ func camera_shake(cam: Camera3D, strength := 0.25, seconds := 0.3) -> void:
 ## Fire a glowing ball on an arc with a particle trail. Calls `done` when it lands.
 ## Returns immediately so several can fly at once.
 func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: float, arc: float, done: Callable, tint := Color(0, 0, 0, 0)) -> void:
-	var c := tint if tint.a > 0.0 else color_of(element)
-	var was := dark
-	dark = tint.a > 0.0
-	var ball := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = size
-	s.height = size * 2.0
-	s.radial_segments = 10
-	s.rings = 5
-	ball.mesh = s
-	ball.material_override = glow(c if dark else c.lightened(0.35), 1.0)
-	ball.position = from
-	host.add_child(ball)
-
-	var trail := particles(c, 28, 0.45, size * 0.55, false)
+	var c := tint if tint.a > 0.0 else paint_of(element)
+	var root := Node3D.new()
+	root.position = from
+	host.add_child(root)
+	var blob := MeshInstance3D.new()
+	blob.mesh = _blob_mesh(1.0)
+	blob.material_override = paint_mat(c)
+	blob.scale = Vector3(size * 2.0, size * 2.0, size * 2.8)  # long along the flight direction
+	root.add_child(blob)
+	# drips shaken off along the way
+	var trail := paint_particles(c, 16, 0.55, size * 0.7, false)
+	trail.one_shot = false
+	trail.explosiveness = 0.0
 	trail.local_coords = false
-	trail.direction = Vector3.UP
-	trail.spread = 180.0
-	trail.initial_velocity_min = 0.1
-	trail.initial_velocity_max = 0.6
-	trail.gravity = Vector3.ZERO
+	trail.direction = Vector3.DOWN
+	trail.spread = 90.0
+	trail.initial_velocity_min = 0.2
+	trail.initial_velocity_max = 0.9
+	trail.gravity = Vector3(0, -7.0, 0)
 	trail.emitting = true
-	ball.add_child(trail)
-	dark = was
+	root.add_child(trail)
 
+	var last := {"p": from}
 	var tw := host.create_tween()
 	tw.tween_method(func(t: float):
-		if is_instance_valid(ball):
-			ball.position = from.lerp(to, t) + Vector3(0, sin(PI * t) * arc, 0),
+		if not is_instance_valid(root):
+			return
+		var np := from.lerp(to, t) + Vector3(0, sin(PI * t) * arc, 0)
+		var d: Vector3 = np - last.p
+		if d.length() > 0.0005:
+			root.position = np
+			var up := Vector3.UP if absf(d.normalized().y) < 0.97 else Vector3.RIGHT
+			root.look_at(np + d, up)
+		last.p = np,
 		0.0, 1.0, seconds / spd()).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tw.tween_callback(func():
-		if is_instance_valid(ball):
-			ball.mesh = null  # hide the ball, let the trail finish fading
+		if is_instance_valid(root):
+			blob.visible = false
 			trail.emitting = false
-		_free_later(ball, 0.6)
+		_free_later(root, 0.6)
 		done.call())
+

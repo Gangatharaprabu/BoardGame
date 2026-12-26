@@ -142,6 +142,9 @@ func _spear(from: Vector3, to: Vector3, color: Color, length: float, radius: flo
 # ------------------------------------------------------------------ one shot per weapon
 
 func shoot(weapon: String, from: Vector3, to: Vector3, done: Callable) -> void:
+	# a puff of paint and dust at the muzzle
+	vfx.paint_burst(from, vfx.paint_of(_element_of(weapon)), 0.45, 40.0, false)
+	vfx.dust(from, 0.35, Color("c9c7bb"), 3)
 	match weapon:
 		"w_water": _water(from, to, false, done)
 		"w_water2": _water(from, to, true, done)
@@ -271,12 +274,14 @@ func impact(weapon: String, pos: Vector3, big := false) -> void:
 	match weapon:
 		"w_water":
 			vfx.burst(pos, "water", 1.3 * k)
+			vfx.splat(ground, vfx.paint_of("water"), 0.95 * k, 2.6)
 			vfx.ring(ground, c, 1.8 * k, 0.4)
 		"w_water2":  # a crashing wave: two spreading rings and a tall splash
 			vfx.burst(pos, "water", 2.4 * k)
 			vfx.ring(ground, c, 2.4 * k, 0.5, 0.2)
 			_later(0.12, func(): vfx.ring(ground, c.lightened(0.4), 3.4 * k, 0.55, 0.14))
 			vfx.beam(Vector3(pos.x, 0.0, pos.z), c, 3.0, 0.5)
+			vfx.splat(ground, vfx.paint_of("water"), 1.5 * k, 3.0)
 		"w_shock":
 			vfx.burst(pos, "shock", 1.2 * k)
 			star(pos, c, 5, 1.1 * k)
