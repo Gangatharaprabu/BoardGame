@@ -879,7 +879,7 @@ static func pv(c: Color, glow := 0.0, rough := 0.6, metal := 0.0) -> StandardMat
 	return vivid(c, glow * 0.45, rough, metal)
 
 
-const PROJECTILES := ["boulder", "stones", "meteor", "fireball", "bomb", "water_balloon", "barrel", "ice_chunk", "cannonball",
+const PROJECTILES := ["molotov", "gascan", "tyre", "rocket", "dumpster", "bucket", "drum", "record", "plane", "boulder", "stones", "meteor", "fireball", "bomb", "water_balloon", "barrel", "ice_chunk", "cannonball",
 	"spear", "javelin", "arrow", "blade", "hammer", "flask", "bolt", "thunderbolt", "axe", "windlance"]
 
 
@@ -899,6 +899,58 @@ static func projectile(kind: String) -> Node3D:
 	var metal := pv(Color("9fb4d0"), 0.0, 0.3, 0.4)
 	var wood := pv(Color("8f4a1c"), 0.0, 0.85)
 	match kind:
+		"molotov":  # a green bottle with a burning rag
+			add(r, cyl(0.17, 0.2, 0.5, 12), pv(Color("2f9b4a"), 0.3, 0.2), Vector3.ZERO)
+			add(r, cyl(0.07, 0.15, 0.2, 10), pv(Color("2f9b4a"), 0.3, 0.2), Vector3(0, 0.34, 0))
+			add(r, cyl(0.075, 0.075, 0.06, 10), pv(Color("e9e4d2")), Vector3(0, 0.46, 0))
+			add(r, cyl(0.17, 0.17, 0.2, 12), pv(Color("ff5418"), 1.0, 0.3), Vector3(0, -0.12, 0))
+			add(r, sphere(0.13), pv(Color("ffd04a"), 2.6, 0.3), Vector3(0, 0.58, 0))
+			add(r, sphere(0.09), pv(Color("ff5a12"), 2.0, 0.3), Vector3(0.04, 0.72, 0))
+		"gascan":  # a red jerry can
+			add(r, box(Vector3(0.5, 0.58, 0.28), 0.2), pv(Color("c8321e"), 0.0, 0.45), Vector3.ZERO)
+			add(r, cyl(0.06, 0.07, 0.2, 8), pv(Color("ffd400"), 0.0, 0.4), Vector3(0.14, 0.38, 0), Vector3(0, 0, -25))
+			add(r, box(Vector3(0.3, 0.06, 0.1), 0.3), pv(Color("0e0e12")), Vector3(-0.05, 0.31, 0))
+			add(r, box(Vector3(0.42, 0.07, 0.29), 0.1), pv(Color("ffd400"), 0.4), Vector3(0, -0.05, 0))
+		"tyre":  # a burning tyre
+			add(r, torus(0.16, 0.38), pv(Color("1a1a1f"), 0.0, 0.8), Vector3.ZERO, Vector3(0, 0, 90))
+			add(r, cyl(0.14, 0.14, 0.1, 10), pv(Color("8a8f9c"), 0.0, 0.3, 0.5), Vector3.ZERO, Vector3(0, 0, 90))
+			_flame_tail(r, Color("ff5a12"), 0.9, 0.3)
+		"rocket":  # a firework rocket
+			add(r, cyl(0.07, 0.07, 0.7, 8), pv(Color("f2f0e6"), 0.0, 0.5), Vector3.ZERO, Vector3(90, 0, 0))
+			add(r, cyl(0.0, 0.07, 0.2, 8), pv(Color("ff2d95"), 0.8, 0.4), Vector3(0, 0, -0.45), Vector3(-90, 0, 0))
+			for a in [0, 90, 180, 270]:
+				add(r, box(Vector3(0.02, 0.16, 0.16), 0.05), pv(Color("ff2d95"), 0.5), Vector3(0, 0, 0.3), Vector3(0, 0, a))
+			add(r, cyl(0.025, 0.025, 0.5, 6), wood, Vector3(0, 0.05, 0.8), Vector3(90, 0, 0))
+			_flame_tail(r, Color("ffb300"), 0.7, 0.16)
+		"dumpster":  # a burning dumpster
+			add(r, box(Vector3(1.0, 0.62, 0.66), 0.12), pv(Color("2f7a4a"), 0.0, 0.6), Vector3.ZERO)
+			add(r, box(Vector3(1.04, 0.08, 0.7), 0.1), pv(Color("1f5632"), 0.0, 0.6), Vector3(0, 0.36, 0))
+			add(r, box(Vector3(0.7, 0.05, 0.02), 0.1), pv(Color("f2f0e6")), Vector3(0, 0.05, -0.34))
+			add(r, torus(0.04, 0.09), pv(Color("0e0e12")), Vector3(-0.4, -0.38, 0.2), Vector3(0, 90, 0))
+			add(r, torus(0.04, 0.09), pv(Color("0e0e12")), Vector3(0.4, -0.38, 0.2), Vector3(0, 90, 0))
+			_flame_tail(r, Color("ff5a12"), 1.4, 0.55)
+		"bucket":  # a bucket of water
+			add(r, cyl(0.3, 0.22, 0.42, 14), pv(Color("8a8f9c"), 0.0, 0.35, 0.5), Vector3.ZERO)
+			add(r, cyl(0.27, 0.27, 0.03, 14), pv(Color("2a8cff"), 0.8, 0.15), Vector3(0, 0.2, 0))
+			add(r, torus(0.3, 0.33), pv(Color("0e0e12")), Vector3(0, 0.22, 0), Vector3(0, 0, 0)).scale = Vector3(1, 0.4, 1)
+			for p in [Vector3(0.32, 0.12, 0.1), Vector3(0.38, -0.02, 0.2)]:
+				add(r, sphere(0.07), pv(Color("5ab0ff"), 0.8), p)
+		"drum":  # a blue plastic drum
+			add(r, cyl(0.3, 0.3, 0.72, 14), pv(Color("1f5fc8"), 0.2, 0.4), Vector3.ZERO, Vector3(90, 0, 0))
+			for z in [-0.2, 0.2]:
+				add(r, torus(0.29, 0.33), pv(Color("f2f0e6"), 0.0, 0.5), Vector3(0, 0, z), Vector3(90, 0, 0))
+			add(r, cyl(0.1, 0.1, 0.05, 8), pv(Color("0e0e12")), Vector3(0, 0.3, 0.1))
+			for p in [Vector3(0.1, 0.0, 0.5), Vector3(-0.1, -0.1, 0.7)]:
+				add(r, sphere(0.08), pv(Color("5ab0ff"), 0.8), p)
+		"record":  # a flying vinyl record
+			add(r, cyl(0.42, 0.42, 0.035, 20), pv(Color("14151a"), 0.0, 0.3, 0.2), Vector3.ZERO)
+			for rr in [0.18, 0.26, 0.34]:
+				add(r, torus(rr - 0.005, rr + 0.005), pv(Color("3a3d47"), 0.0, 0.4), Vector3(0, 0.02, 0))
+			add(r, cyl(0.12, 0.12, 0.045, 14), pv(Color("22dccd"), 1.0, 0.3), Vector3.ZERO)
+		"plane":  # a paper dart
+			for sx in [-1.0, 1.0]:
+				add(r, box(Vector3(0.34, 0.025, 0.8), 0.1), pv(Color("f2f0e6"), 0.2, 0.5), Vector3(sx * 0.16, 0.0, 0.0), Vector3(0, sx * 12, sx * -18))
+			add(r, box(Vector3(0.03, 0.14, 0.7), 0.1), pv(Color("22dccd"), 0.8, 0.4), Vector3(0, -0.07, 0.0))
 		"boulder":
 			var b := add(r, sphere(0.5), rock, Vector3.ZERO)
 			b.scale = Vector3(1.0, 0.86, 0.94)
