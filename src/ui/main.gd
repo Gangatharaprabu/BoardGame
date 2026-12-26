@@ -120,6 +120,8 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var finale_waiting := false
+var _in_playback := false
 var end_scroll: ScrollContainer
 var end_dim: ColorRect
 var screen_splats: Control
@@ -1667,6 +1669,8 @@ func region_cleared(rid: String) -> bool:
 
 
 func _show_panel(which: String) -> void:
+	if finale_waiting and which != "board":
+		return  # the KILL tap has to come first, so the win popup cannot be skipped
 	panel = which
 	_flat_nav(shop_nav, which == "shop")
 	_flat_nav(hero_nav, which == "hero")
@@ -2027,13 +2031,16 @@ func refresh() -> void:
 		enemy_nodes[i].node.visible = s.enemies[i].life > 0 and not s.enemies[i].get("burrowed", false)
 	_update_boss_tags()
 
-	for t in hazard_nodes.keys():
-		if not s.hazards.has(t):
-			hazard_nodes[t].queue_free()
-			hazard_nodes.erase(t)
-	for t in s.hazards:
-		if not hazard_nodes.has(t):
-			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind, false, int(s.hazards[t].get("tier", 0)))
+	# while a roll is being played back the state is already at the end of the roll, so drawing the hazards now would
+	# show them before the demon throws them (or after they were cleansed); the events add and remove them in order
+	if not _in_playback:
+		for t in hazard_nodes.keys():
+			if not s.hazards.has(t):
+				hazard_nodes[t].queue_free()
+				hazard_nodes.erase(t)
+		for t in s.hazards:
+			if not hazard_nodes.has(t):
+				_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind, false, int(s.hazards[t].get("tier", 0)))
 	_sync_2x(false)
 	_sync_scroll(false)
 	_sync_card(false)
@@ -2703,6 +2710,7 @@ func _roll_dice(value: int) -> void:
 
 
 func _play(events: Array) -> void:
+	_in_playback = true
 	_callouts.clear()
 	_summoned = false
 	for e in events:
@@ -2883,6 +2891,7 @@ func _play(events: Array) -> void:
 				pass
 	_sync_chests()
 	_update_boss_tags()
+	_in_playback = false
 
 
 # --- enemy throws hazards onto the board
@@ -4126,10 +4135,12 @@ func _finale_kill() -> void:
 	roll_button.visible = false
 	reroll_button.visible = false
 	kill_button.visible = true
+	finale_waiting = true
 	var pulse := create_tween().set_loops()
 	pulse.tween_property(kill_button, "scale", Vector2(1.08, 1.08), 0.35)
 	pulse.tween_property(kill_button, "scale", Vector2.ONE, 0.35)
 	await kill_pressed
+	finale_waiting = false
 	pulse.kill()
 	kill_button.scale = Vector2.ONE
 	kill_button.visible = false
