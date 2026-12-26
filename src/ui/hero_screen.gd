@@ -78,6 +78,8 @@ class ItemCell extends Control:
 		info = d
 		slot = s
 		_icon = HeroScreen.tex("g_" + s)
+		if d.has("id") and ResourceLoader.exists("res://assets/ui/gear/%s.png" % d.id):
+			_icon = HeroScreen.tex(d.id)  # this piece's own icon
 		queue_redraw()
 
 	func _gui_input(ev: InputEvent) -> void:
