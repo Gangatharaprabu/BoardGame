@@ -144,6 +144,8 @@ const STAIN_SCALE := 1.4  # floor splashes are drawn a bit bigger than the radiu
 var _paint_mats := {}
 var _splat_tex_map := {}
 var _stains := 0
+## 1.25 while a tower attack is playing (its splashes on the ground are 25% bigger); 1.0 otherwise
+var stain_mult := 1.0
 
 
 func paint_of(element: String) -> Color:
@@ -354,7 +356,7 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "
 		shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.add_child(shine)
 	var tw := host.create_tween()
-	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0 * STAIN_SCALE, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0 * STAIN_SCALE * stain_mult, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(seconds * 0.55 / spd())
 	tw.tween_property(mat, "albedo_color", color.darkened(0.22), seconds * 0.4 / spd())
 	if shine_mat != null:

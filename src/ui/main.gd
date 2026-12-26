@@ -2413,6 +2413,7 @@ func _play(events: Array) -> void:
 	_callouts.clear()
 	_summoned = false
 	for e in events:
+		vfx.stain_mult = 1.25 if str(e.type) in ["weapon_fire", "enemy_hit", "enemy_defeated", "minion_hit", "minion_defeated"] else 1.0
 		match e.type:
 			"roll":
 				_say("Rolled %d, moving %d." % [e.value, e.move])
