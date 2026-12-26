@@ -132,8 +132,10 @@ static func _build(m: Node3D, r: Node3D, shape: String, c: Color, k: float) -> v
 				_a(r, C.call(0.0, 0.1, h, 8), c.lightened(0.1 * (i % 2)), Vector3((i - 2) * 0.13, 2.2 + h * 0.2, -0.05), Vector3(0, 0, (i - 2) * -8), Vector3.ONE, 1.6 * k)
 		"bandana":
 			_a(r, T.call(0.5, 0.6), c, Vector3(0, 1.8, 0), Vector3.ZERO, Vector3(1.05, 2.6, 1.05))
-			_a(r, B.call(Vector3(0.22, 0.34, 0.04)), c, Vector3(0.14, 1.56, -0.5), Vector3(0, 0, -20))
-			_a(r, B.call(Vector3(0.22, 0.3, 0.04)), c.darkened(0.15), Vector3(-0.1, 1.6, -0.5), Vector3(0, 0, 15))
+			# a big knot on the side with two tails, so it reads as a bandana from the front too
+			_a(r, S.call(0.15), c.darkened(0.1), Vector3(0.6, 1.8, 0.05))
+			_a(r, B.call(Vector3(0.12, 0.42, 0.05)), c, Vector3(0.66, 1.55, 0.1), Vector3(0, 0, -22))
+			_a(r, B.call(Vector3(0.12, 0.36, 0.05)), c.darkened(0.2), Vector3(0.56, 1.58, 0.1), Vector3(0, 0, 18))
 		"hoodie":
 			_tint(m, "jacket", c.darkened(0.3))
 			_tint(m, "sleeves", c.darkened(0.3))
