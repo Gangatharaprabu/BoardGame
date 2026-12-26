@@ -166,6 +166,8 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"weak_now": 0.0,
 		"attack_mult": 1.0,
 		"chest_ready_at": {},
+		"run_start": {"gold": int(carry.get("gold", data.board.startGold)), "scrolls": int(carry.get("scrolls", data.board.startScrolls)), "sundust": int(carry.get("sundust", 0))},
+		"run_cards": {},
 	}
 	state.hero.life = max_life()
 	state.hero.frozen = 0
@@ -632,6 +634,7 @@ func _open_chest(tile: int, ev: Array) -> void:
 				t.cards = int(t.cards) + 1
 			info["tower"] = id
 			info["found"] = found
+			_note_card(id, found)
 		"fire":
 			info["pad"] = unlocked[rng.randi() % unlocked.size()]
 	if kind == "gem":
@@ -640,6 +643,27 @@ func _open_chest(tile: int, ev: Array) -> void:
 	ev.append(info)
 	if kind == "fire":
 		_fire(int(info.pad), ev)
+
+
+## Remembers a card found this run so the win screen can list it.
+func _note_card(id: String, found: bool) -> void:
+	var c: Dictionary = state.run_cards.get(id, {"n": 0, "found": false})
+	c.n = int(c.n) + 1
+	c.found = bool(c.found) or found
+	state.run_cards[id] = c
+
+
+## What this run earned, for the win screen: gold, spray paint and tickets gained, and the cards found per tower
+## (with the tower's current cards and the cards its next level needs).
+func run_gains() -> Dictionary:
+	var rs: Dictionary = state.run_start
+	var cards := []
+	for id in state.run_cards:
+		var t: Dictionary = state.towers[id]
+		cards.append({"id": id, "n": int(state.run_cards[id].n), "found": bool(state.run_cards[id].found),
+			"have": int(t.cards), "need": tower_card_cost(id), "max": int(t.level) >= tower_max_level(id)})
+	return {"gold": maxi(0, int(state.gold) - int(rs.gold)), "scrolls": maxi(0, int(state.scrolls) - int(rs.scrolls)),
+		"sundust": maxi(0, int(state.sundust) - int(rs.sundust)), "cards": cards}
 
 
 func _land(tile: int, ev: Array) -> void:
@@ -655,6 +679,7 @@ func _land(tile: int, ev: Array) -> void:
 			t.level = 1
 		else:
 			t.cards = int(t.cards) + 1
+		_note_card(id, found)
 		ev.append({"type": "card_collected", "tile": tile, "tower": id, "found": found, "cards": t.cards})
 	if tile == state.scroll_tile:
 		state.scroll_tile = -1

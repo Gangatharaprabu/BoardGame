@@ -114,6 +114,13 @@ var toast_tween: Tween
 var end_panel: PanelContainer
 var end_label: Label
 var end_button: Button
+var end_map_button: Button
+var end_sub: Label
+var end_rows: VBoxContainer
+var end_progress: Label
+var end_segments: HBoxContainer
+var end_busy := false
+var end_reward_rows: Array = []
 
 
 func _ready() -> void:
@@ -1377,29 +1384,54 @@ func _build_ui() -> void:
 	rolls_label.add_theme_color_override("font_outline_color", Color("0e0e12"))
 	ph.add_child(rolls_label)
 
-	# win / lose panel
+	# win / lose panel: a stamped headline, one row per reward earned, the region's progress and two buttons
 	end_panel = PanelContainer.new()
 	end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	end_panel.custom_minimum_size = Vector2(420, 0)
+	end_panel.custom_minimum_size = Vector2(480, 0)
 	end_panel.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
 	end_panel.visible = false
 	root.add_child(end_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 14)
+	box.add_theme_constant_override("separation", 10)
 	end_panel.add_child(box)
 	end_label = Label.new()
-	end_label.add_theme_font_size_override("font_size", 30)
-	end_label.add_theme_color_override("font_color", UiKit.INK)
+	UiKit.outline_label(end_label, 40, Color("ff2d95"))
 	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(end_label)
+	end_sub = Label.new()
+	end_sub.add_theme_font_size_override("font_size", 22)
+	end_sub.add_theme_color_override("font_color", UiKit.INK)
+	end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(end_sub)
+	end_rows = VBoxContainer.new()
+	end_rows.add_theme_constant_override("separation", 8)
+	box.add_child(end_rows)
+	end_progress = Label.new()
+	end_progress.add_theme_font_size_override("font_size", 16)
+	end_progress.add_theme_color_override("font_color", UiKit.INK)
+	box.add_child(end_progress)
+	end_segments = HBoxContainer.new()
+	end_segments.add_theme_constant_override("separation", 4)
+	box.add_child(end_segments)
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	box.add_child(btns)
+	end_map_button = Button.new()
+	end_map_button.text = "MAP"
+	end_map_button.custom_minimum_size = Vector2(120, 70)
+	UiKit.sand_button(end_map_button, 24, false)
+	end_map_button.pressed.connect(func(): _on_end_pressed(true))
+	btns.add_child(end_map_button)
 	end_button = Button.new()
 	end_button.custom_minimum_size = Vector2(0, 70)
+	end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiKit.sand_button(end_button, 26, true)
-	end_button.pressed.connect(_on_end_pressed)
-	box.add_child(end_button)
+	end_button.pressed.connect(func(): _on_end_pressed(false))
+	btns.add_child(end_button)
 
 
 func _build_panels(root: Control) -> void:
@@ -1759,7 +1791,20 @@ func _fly_to_hud(world_pos: Vector3, icon_path: String, kind: String, on_arrive 
 		if on_arrive.is_valid():
 			on_arrive.call()
 		return
-	var from2 := cam.unproject_position(world_pos)
+	_fly_from_screen(cam.unproject_position(world_pos), icon_path, kind, on_arrive)
+
+
+## The same flight from a point on the screen (used by the win panel's reward rows).
+func _fly_from_screen(from2: Vector2, icon_path: String, kind: String, on_arrive := Callable()) -> void:
+	var bar: TopBar = null
+	for tb in top_bars:
+		if tb.is_visible_in_tree():
+			bar = tb
+			break
+	if bar == null:
+		if on_arrive.is_valid():
+			on_arrive.call()
+		return
 	var to2 := bar.target_center(kind)
 	var spr := TextureRect.new()
 	spr.texture = load(icon_path)
@@ -3732,25 +3777,157 @@ func _check_end() -> void:
 	if s.status == "playing":
 		return
 	end_panel.visible = true
+	end_busy = false
+	for c in end_rows.get_children():
+		c.queue_free()
+	for c in end_segments.get_children():
+		c.queue_free()
+	end_reward_rows = []
 	if s.status == "won":
 		cleared[level_id] = true
 		last_carry = engine.carry_over()
 		var rid: String = level_info(level_id).region
-		if region_cleared(rid):
-			end_label.text = "%s CLEARED!\nWon in %d rolls." % [_region_name().to_upper(), s.rolls_used]
-			end_button.text = "Back to the map"
-		else:
-			end_label.text = "VICTORY!\nWon in %d rolls.\n+%d tickets  +%d spray paint so far" % [s.rolls_used, s.scrolls, s.sundust]
-			end_button.text = "Choose next node"
+		var done := region_cleared(rid)
+		end_label.text = "REGION CLEARED!" if done else "BOSS DOWN!"
+		end_sub.text = ("%s is yours · won in %d rolls" % [_region_name(), s.rolls_used]) if done else "Won in %d rolls" % s.rolls_used
+		end_button.text = "BACK TO MAP" if done else "COLLECT"
+		end_map_button.visible = not done
+		_fill_reward_rows(engine.run_gains())
+		var levels := region_levels(rid)
+		end_progress.text = "%s · %d OF %d CLEARED" % [_region_name().to_upper(), levels.filter(func(l): return cleared.has(l.id)).size(), levels.size()]
+		for l in levels:
+			var seg := Panel.new()
+			seg.custom_minimum_size = Vector2(0, 16)
+			seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var col := Color("b6ff2e") if cleared.has(l.id) else Color("ffffff")
+			if l.id == level_id and not done:
+				col = Color("ff2d95")
+			seg.add_theme_stylebox_override("panel", UiKit.style(col, Color("0e0e12"), 6, 3))
+			end_segments.add_child(seg)
+		end_progress.visible = true
+		end_segments.visible = true
 	else:
-		end_label.text = "DEFEATED\nTry again."
+		end_label.text = "DEFEATED"
+		end_sub.text = "Try again."
 		end_button.text = "Retry node"
+		end_map_button.visible = false
+		end_progress.visible = false
+		end_segments.visible = false
 
 
-func _on_end_pressed() -> void:
-	var s := engine.state
-	if s.status == "won":
-		end_panel.visible = false
-		_show_panel("map")
+## One row per reward the run really earned: gold, spray paint, tickets and each tower's cards.
+func _fill_reward_rows(g: Dictionary) -> void:
+	if int(g.gold) > 0:
+		_reward_row("res://assets/ui/icon_coin.png", "Gold", "steps, minions, chests", int(g.gold), "coin")
+	if int(g.sundust) > 0:
+		_reward_row("res://assets/ui/icon_sundust.png", "Spray paint", "boss kill", int(g.sundust), "dust")
+	if int(g.scrolls) > 0:
+		_reward_row("res://assets/ui/icon_scroll.png", "Tickets", "found on the board", int(g.scrolls), "scroll")
+	for c in g.cards:
+		var d: Dictionary = engine.weapon_def(c.id)
+		var note := "Place it on a pad next run"
+		if not c.found:
+			note = "Ready to level up in Towers" if int(c.have) >= int(c.need) else "Cards: %d / %d" % [int(c.have), int(c.need)]
+		_reward_row("", ("NEW TOWER!  " if c.found else "") + str(d.name), note, int(c.n), "profile", c.id, float(c.have) / maxf(1.0, float(c.need)))
+
+
+func _reward_row(icon: String, title: String, note: String, amount: int, kind: String, tower := "", fill := -1.0) -> void:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", UiKit.style(Color.WHITE, Color("0e0e12"), 12, 4, 3))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	row.add_child(h)
+	var tex := TextureRect.new()
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	if tower != "":
+		tex.texture = TowerScreen.icon_of(tower)
+		tex.custom_minimum_size = Vector2(60, 72)
 	else:
+		tex.texture = load(icon)
+		tex.custom_minimum_size = Vector2(52, 52)
+	h.add_child(tex)
+	var mid := VBoxContainer.new()
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mid.add_theme_constant_override("separation", 0)
+	h.add_child(mid)
+	var t := Label.new()
+	t.text = title
+	t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_color_override("font_color", UiKit.INK)
+	mid.add_child(t)
+	var n := Label.new()
+	n.text = note
+	n.add_theme_font_size_override("font_size", 14)
+	n.add_theme_color_override("font_color", Color("5b5b64"))
+	mid.add_child(n)
+	if fill >= 0.0:
+		var pb := ProgressBar.new()
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0, 12)
+		pb.value = clampf(fill, 0.0, 1.0) * 100.0
+		pb.add_theme_stylebox_override("background", UiKit.style(Color("dddddd"), Color("0e0e12"), 6, 3))
+		pb.add_theme_stylebox_override("fill", UiKit.style(Color("19e3ff"), Color("19e3ff"), 4, 0))
+		mid.add_child(pb)
+	var v := Label.new()
+	v.text = "+%d" % amount
+	v.add_theme_font_size_override("font_size", 30)
+	v.add_theme_color_override("font_color", UiKit.INK)
+	h.add_child(v)
+	end_rows.add_child(row)
+	end_reward_rows.append({"node": tex, "kind": kind, "amount": amount, "icon": icon if tower == "" else "res://assets/ui/icon_card.png"})
+	row.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_interval(0.12 * end_reward_rows.size() / anim_speed)
+	tw.tween_property(row, "modulate:a", 1.0, 0.25 / anim_speed)
+
+
+func _on_end_pressed(_to_map := false) -> void:
+	var s := engine.state
+	if end_busy:
+		return
+	if s.status != "won":
 		_start_level(level_id, level_carry)
+		return
+	end_busy = true
+	var g := engine.run_gains()
+	# the top bar shows the totals as they were before this win, then they land one reward at a time
+	gold_label.text = str(int(s.gold) - int(g.gold))
+	scroll_label.text = str(int(s.scrolls) - int(g.scrolls))
+	dust_label.text = str(int(s.sundust) - int(g.sundust))
+	var latest := 0.0
+	for r in end_reward_rows:
+		var node: Control = r.node
+		if not is_instance_valid(node) or not node.is_inside_tree():
+			continue
+		var from2: Vector2 = node.get_global_rect().get_center()
+		var kind: String = r.kind
+		var icon: String = r.icon
+		var count := int(r.amount) if int(r.amount) <= 10 else int(r.amount) / 40
+		var n := mini(10, maxi(2, count))
+		for i in n:
+			var delay := latest + 0.07 * i
+			var last := i == n - 1
+			get_tree().create_timer(delay / anim_speed).timeout.connect(func():
+				_fly_from_screen(from2, icon, kind, func():
+					if not last:
+						return
+					if kind == "coin":
+						gold_label.text = str(s.gold)
+					elif kind == "scroll":
+						scroll_label.text = str(s.scrolls)
+					elif kind == "dust":
+						dust_label.text = str(s.sundust)))
+		latest += 0.07 * n + 0.2
+	end_panel.modulate.a = 1.0
+	var fade := create_tween()
+	fade.tween_interval(0.4 / anim_speed)
+	fade.tween_property(end_panel, "modulate:a", 0.0, 0.3 / anim_speed)
+	await get_tree().create_timer((latest + 1.0) / anim_speed).timeout
+	gold_label.text = str(s.gold)
+	scroll_label.text = str(s.scrolls)
+	dust_label.text = str(s.sundust)
+	end_busy = false
+	end_panel.visible = false
+	end_panel.modulate.a = 1.0
+	_show_panel("map")
