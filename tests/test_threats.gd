@@ -195,7 +195,7 @@ func test_new_towers() -> void:
 	var life0: int = boss.life
 	var tv := []
 	Threats.tick_burns(e, tv)
-	check(boss.life < life0 and not types(tv, "burn_tick").is_empty(), "a burning demon loses life each roll")
+	check(boss.life < life0 and not types(tv, "foe_burn").is_empty(), "a burning demon loses life each roll")
 	Threats.tick_burns(e, tv)
 	Threats.tick_burns(e, tv)
 	check(not boss.has("burn"), "the fire goes out after its rolls")

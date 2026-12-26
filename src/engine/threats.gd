@@ -472,7 +472,7 @@ static func tick_burns(e: GameEngine, ev: Array) -> void:
 			var b: Dictionary = m.burn
 			m.life = maxi(0, m.life - int(b.tick))
 			b.turns -= 1
-			ev.append({"type": "burn_tick", "uid": m.uid, "damage": int(b.tick), "life": m.life, "left": b.turns})
+			ev.append({"type": "foe_burn", "uid": m.uid, "damage": int(b.tick), "life": m.life, "left": b.turns})
 			if b.turns <= 0:
 				m.erase("burn")
 			if m.life <= 0:
@@ -486,7 +486,7 @@ static func tick_burns(e: GameEngine, ev: Array) -> void:
 			var b2: Dictionary = en.burn
 			en.life = maxi(0, en.life - int(b2.tick))
 			b2.turns -= 1
-			ev.append({"type": "burn_tick", "enemy": i, "damage": int(b2.tick), "life": en.life, "left": b2.turns})
+			ev.append({"type": "foe_burn", "enemy": i, "damage": int(b2.tick), "life": en.life, "left": b2.turns})
 			if b2.turns <= 0:
 				en.erase("burn")
 			if en.life > 0 and en.powers.has("phases"):

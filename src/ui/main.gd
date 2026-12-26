@@ -2688,7 +2688,7 @@ func _play(events: Array) -> void:
 					vfx.float_text(minion_nodes[e.uid].node.position + Vector3(0, 2.8, 0), "SMASH!", Color("ffb347"), 44)
 				_hero_hurt_amount(e.amount, e.life, "GUARDIAN HIT")
 				await _wait(0.4)
-			"burn_tick":
+			"foe_burn":
 				_hero_hurt_amount(e.amount, e.life, "BURNING")
 				await _wait(0.3)
 			"gold_skipped":
