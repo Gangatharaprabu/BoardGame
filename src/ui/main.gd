@@ -120,6 +120,9 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var end_dim: ColorRect
+var screen_splats: Control
+var finale_paint := Color("ffd23f")
 var end_banner: PanelContainer
 var end_badge: TextureRect
 var finale_pending := false
@@ -1431,13 +1434,26 @@ func _build_ui() -> void:
 	rolls_label.add_theme_color_override("font_outline_color", Color("0e0e12"))
 	ph.add_child(rolls_label)
 
+	# paint thrown over the whole screen by the blast
+	screen_splats = Control.new()
+	screen_splats.set_anchors_preset(Control.PRESET_FULL_RECT)
+	screen_splats.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(screen_splats)
+	# the win popup dims everything under it, except the currency bar at the top
+	end_dim = ColorRect.new()
+	end_dim.color = Color(0, 0, 0, 0.6)
+	end_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	end_dim.offset_top = 88
+	end_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	end_dim.visible = false
+	root.add_child(end_dim)
 	# win / lose panel: a stamped headline, one row per reward earned, the region's progress and two buttons
 	end_panel = PanelContainer.new()
 	end_panel.set_anchors_preset(Control.PRESET_CENTER)
 	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	end_panel.custom_minimum_size = Vector2(480, 0)
-	var eps := _hard_box(Color("d2ccb6"), 18, 5, 6)
+	var eps := _hard_box(Color("d2ccb6"), 18, 6, 9)
 	eps.content_margin_top = 58
 	eps.content_margin_bottom = 14
 	eps.content_margin_left = 14
@@ -1681,6 +1697,7 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	end_panel.visible = false
 	end_banner.visible = false
 	end_badge.visible = false
+	end_dim.visible = false
 	banner.text = ""
 	log_label.text = "Tap a weapon pad to unlock it. Land on a 2X tile to double your next attack."
 	log_label.visible = false
@@ -4022,6 +4039,7 @@ func _on_end_pressed(_to_map := false) -> void:
 	fade.tween_property(end_panel, "modulate:a", 0.0, 0.3 / anim_speed)
 	fade.parallel().tween_property(end_banner, "modulate:a", 0.0, 0.3 / anim_speed)
 	fade.parallel().tween_property(end_badge, "modulate:a", 0.0, 0.3 / anim_speed)
+	fade.parallel().tween_property(end_dim, "modulate:a", 0.0, 0.3 / anim_speed)
 	await get_tree().create_timer((latest + 1.0) / anim_speed).timeout
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
@@ -4030,6 +4048,7 @@ func _on_end_pressed(_to_map := false) -> void:
 	end_panel.visible = false
 	end_banner.visible = false
 	end_badge.visible = false
+	end_dim.visible = false
 	end_panel.modulate.a = 1.0
 	_show_panel("map")
 
@@ -4043,6 +4062,7 @@ func _finale_burst(idx: int) -> void:
 	var elem: String = engine.state.enemies[idx].element
 	var col := vfx.color_of(elem)
 	finale_spot = (en.node as Node3D).position
+	finale_paint = vfx.paint_of(elem)
 	var pos: Vector3 = finale_spot + Vector3(0, 1.0, 0)
 	vfx.burst(pos, elem, 3.0)
 	vfx.dust(finale_spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 18)
@@ -4103,32 +4123,43 @@ func _finale_kill() -> void:
 	kill_button.visible = false
 	roll_button.visible = true
 	var spot := finale_spot
-	# a bolt drops from the top of the screen
-	var bolt := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.3
-	cyl.bottom_radius = 0.45
-	cyl.height = 14.0
-	var bm := Models.mat(Color("fff3b0"), 3.0, 0.3)
-	bolt.mesh = cyl
-	bolt.material_override = bm
-	bolt.position = spot + Vector3(0, 21.0, 0)
-	add_child(bolt)
+	# a big blob of paint falls from the top of the screen
+	var blob := Node3D.new()
+	var pm := Models.mat(finale_paint, 0.35, 0.18)
+	var core := MeshInstance3D.new()
+	core.mesh = Models.sphere(0.7)
+	core.material_override = pm
+	core.scale = Vector3(1.0, 1.35, 1.0)
+	blob.add_child(core)
+	for i in 4:
+		var drip := MeshInstance3D.new()
+		drip.mesh = Models.sphere(0.16 + 0.05 * (i % 2))
+		drip.material_override = pm
+		drip.position = Vector3(randf_range(-0.35, 0.35), 1.0 + 0.55 * i, randf_range(-0.35, 0.35))
+		blob.add_child(drip)
+	blob.position = spot + Vector3(0, 24.0, 0)
+	add_child(blob)
 	var drop := create_tween()
-	drop.tween_property(bolt, "position:y", spot.y + 7.0, 0.35 / anim_speed).set_ease(Tween.EASE_IN)
+	drop.tween_property(blob, "position:y", spot.y + 0.7, 0.4 / anim_speed).set_ease(Tween.EASE_IN)
 	await drop.finished
-	# the big blast
-	bolt.queue_free()
+	# it hits the ground: a huge splash over the board and paint thrown across the whole screen
+	blob.queue_free()
 	var white := Color("ffffff")
-	vfx.flash(spot + Vector3(0, 1.0, 0), white, 12.0, 0.7)
-	vfx.ring(spot + Vector3(0, 0.2, 0), Color("ffd23f"), 7.0, 0.8, 0.3)
-	vfx.ring(spot + Vector3(0, 0.2, 0), white, 4.5, 0.6, 0.25)
-	vfx.burst(spot + Vector3(0, 1.0, 0), "fire", 4.0)
+	vfx.flash(spot + Vector3(0, 1.0, 0), finale_paint, 10.0, 0.6)
+	vfx.ring(spot + Vector3(0, 0.2, 0), finale_paint, 7.0, 0.8, 0.3)
+	vfx.paint_burst(spot + Vector3(0, 0.6, 0), finale_paint, 2.2, 80.0, true)
+	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.2, 3.5)
+	for i in 14:
+		var a := randf() * TAU
+		var r := randf_range(1.5, 6.5)
+		vfx.splat(Vector3(spot.x + cos(a) * r, 0, spot.z + sin(a) * r), finale_paint, randf_range(0.6, 1.8), 3.5)
 	vfx.dust(spot + Vector3(0, 0.3, 0), 4.0, Color("cdbd9a"), 24)
 	vfx.camera_shake(cam, 1.0, 0.6)
-	flash_rect.modulate.a = 1.0
+	_screen_splatter()
+	flash_rect.color = finale_paint.lightened(0.55)
+	flash_rect.modulate.a = 0.8
 	flash_rect.visible = true
-	create_tween().tween_property(flash_rect, "modulate:a", 0.0, 0.6 / anim_speed)
+	create_tween().tween_property(flash_rect, "modulate:a", 0.0, 0.5 / anim_speed)
 	for p in finale_parts:
 		if is_instance_valid(p):
 			p.queue_free()
@@ -4229,6 +4260,9 @@ func _end_intro() -> void:
 	end_badge.visible = end_label.text != "DEFEATED"
 	end_badge.pivot_offset = end_badge.size * 0.5
 	end_badge.global_position = Vector2(pr.get_center().x + pr.size.x * 0.5 * big - 92, pr.get_center().y - pr.size.y * 0.5 * big - 70)
+	end_dim.modulate.a = 0.0
+	end_dim.visible = true
+	create_tween().tween_property(end_dim, "modulate:a", 1.0, 0.45 / anim_speed)
 	end_panel.scale = Vector2.ONE * 0.4
 	end_panel.modulate.a = 0.0
 	end_banner.scale = Vector2.ONE * 2.4
@@ -4372,3 +4406,35 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 				pivot.rotation = target * t + spin * (1.0 - t) * t, 0.0, 1.0, secs)
 		tw.tween_property(pivot, "position:y", land.y + 0.18, 0.1 / anim_speed)
 		tw.tween_property(pivot, "position:y", land.y, 0.1 / anim_speed)
+
+
+## Big paint splats thrown across the whole screen: they pop in, hang for a moment and then run off.
+func _screen_splatter() -> void:
+	var tex: Texture2D = load("res://assets/ui/splat.png")
+	var vs := get_viewport().get_visible_rect().size
+	var centre := vs * Vector2(0.5, 0.42)
+	for i in 16:
+		var t := TextureRect.new()
+		t.texture = tex
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		var sz := randf_range(110.0, 300.0)
+		t.size = Vector2(sz, sz)
+		t.pivot_offset = t.size * 0.5
+		var at := Vector2(randf_range(-0.05, 1.05) * vs.x, randf_range(0.0, 0.95) * vs.y)
+		if at.distance_to(centre) < 190.0:
+			at = centre + (at - centre).normalized() * randf_range(200.0, 320.0)  # keep the middle clear for the skulls
+		t.position = at - t.size * 0.5
+		t.rotation = randf() * TAU
+		t.modulate = finale_paint.lightened(randf_range(-0.1, 0.2))
+		t.modulate.a = 0.9
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.scale = Vector2.ONE * 0.2
+		screen_splats.add_child(t)
+		var tw := create_tween()
+		tw.tween_interval(randf_range(0.0, 0.2) / anim_speed)
+		tw.tween_property(t, "scale", Vector2.ONE, 0.18 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(randf_range(0.25, 0.6) / anim_speed)
+		tw.tween_property(t, "modulate:a", 0.0, 0.7 / anim_speed)
+		tw.parallel().tween_property(t, "position:y", t.position.y + 90.0, 0.8 / anim_speed)
+		tw.tween_callback(t.queue_free)
