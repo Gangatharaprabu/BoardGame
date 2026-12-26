@@ -47,6 +47,7 @@ func _init() -> void:
 	test_roles()
 	test_pad_damage_and_repair()
 	test_boulders()
+	test_one_attack_per_turn()
 	test_minions_spawn()
 	test_minion_behaviour()
 	test_swarmers_scatter()
@@ -138,6 +139,44 @@ func test_boulders() -> void:
 	var none := arena("level_03")
 	none.state.level_cfg.boulderChance = 1.0
 	check(types(none.roll(2), "boulder_strike").is_empty(), "boulders need an unlocked tower to hit")
+
+
+func test_one_attack_per_turn() -> void:
+	# a boulder takes the boss's whole turn: no hazards are thrown on the same roll
+	var e := arena("level_03", {1: "w_water", 4: "w_shock"})
+	e.state.level_cfg.boulderChance = 1.0
+	e.state.level_cfg.minions = []
+	var ev := e.roll(2)
+	check(not types(ev, "boulder_strike").is_empty() and types(ev, "enemy_attack").is_empty(), "a boulder turn throws no hazards")
+	# with no boulders the boss throws hazards and nothing hits a tower
+	var f := arena("level_03", {1: "w_water", 4: "w_shock"})
+	f.state.level_cfg.boulderChance = 0.0
+	f.state.level_cfg.minions = []
+	var fv := f.roll(2)
+	check(not types(fv, "enemy_attack").is_empty() and types(fv, "boulder_strike").is_empty(), "a hazard turn has no boulder")
+	# a charged strike landing also takes the turn
+	var h := arena("east_4", {1: "w_water", 4: "w_shock"})
+	h.state.level_cfg.minions = []
+	h.state.enemies[0].charge = {"tile": 4, "roll": 0}
+	h.state.hero.pos = 10
+	var hv := h.roll(1)
+	check(not types(hv, "charge_hit").is_empty() and types(hv, "enemy_attack").is_empty(), "a charge landing throws no hazards")
+	# rust and poison go to towers and never mix with hazards on the hero's path in one turn
+	var r := arena("level_03", {1: "w_water", 4: "w_shock"})
+	r.state.level_cfg.boulderChance = 0.0
+	r.state.level_cfg.minions = []
+	r.state.level_cfg.hazardKinds = ["rust", "poison"]
+	var mixed := false
+	for i in 12:
+		r.state.hero.pos = 10
+		for a in types(r.roll(1), "enemy_attack"):
+			var pads := 0
+			for hz in a.hazards:
+				if hz.kind == "rust" or hz.kind == "poison":
+					pads += 1
+			if pads != 0 and pads != a.hazards.size():
+				mixed = true
+	check(not mixed, "one turn is either tower hazards or path hazards, never both")
 
 
 func test_minions_spawn() -> void:

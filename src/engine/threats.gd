@@ -389,16 +389,6 @@ static func _check_phase(e: GameEngine, t: Dictionary, ev: Array) -> void:
 ## Runs after the demons place their hazards: boulders, boss powers, minions, then new arrivals.
 static func after_demons(e: GameEngine, ev: Array) -> void:
 	var s := e.state
-	if has_threat(e, "boulders"):
-		for i in s.enemies.size():
-			var en: Dictionary = s.enemies[i]
-			if en.life <= 0 or en.stun > 0:
-				continue
-			if e.rng.randf() < float(s.level_cfg.boulderChance):
-				var t := random_live_pad(e)
-				if t >= 0:
-					ev.append({"type": "boulder_strike", "enemy": i, "tile": t})
-					damage_pad(e, t, 1, "boulder", ev)
 	for i in s.enemies.size():
 		var en2: Dictionary = s.enemies[i]
 		if en2.life > 0:
@@ -407,7 +397,9 @@ static func after_demons(e: GameEngine, ev: Array) -> void:
 	spawn_wave(e, ev)
 
 
-static func _boss_turn(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> void:
+## A boss turn is either a tower attack or a hazard throw, never both. This does the tower attacks that take the
+## whole turn (a charged strike landing, a boulder) and returns true when one happened, so no hazards are thrown.
+static func tower_attack(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> bool:
 	var s := e.state
 	var pw: Dictionary = en.powers
 	# a charged strike lands the roll after it was wound up
@@ -415,8 +407,21 @@ static func _boss_turn(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> vo
 		var tile := int(en.charge.tile)
 		en.charge = {}
 		ev.append({"type": "charge_hit", "enemy": idx, "tile": tile})
-		if e.state.pads.has(tile):
+		if s.pads.has(tile):
 			damage_pad(e, tile, int(pw.get("charge", {}).get("damage", 2)), "charge", ev)
+		return true
+	if has_threat(e, "boulders") and e.rng.randf() < float(s.level_cfg.boulderChance):
+		var t := random_live_pad(e)
+		if t >= 0:
+			ev.append({"type": "boulder_strike", "enemy": idx, "tile": t})
+			damage_pad(e, t, 1, "boulder", ev)
+			return true
+	return false
+
+
+static func _boss_turn(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> void:
+	var s := e.state
+	var pw: Dictionary = en.powers
 	if pw.has("burrow"):
 		if s.rolls_used % 2 == 1:
 			en.burrowed = true

@@ -770,9 +770,20 @@ func _enemy_phase(ev: Array) -> void:
 			e.stun -= 1
 			ev.append({"type": "enemy_stunned", "enemy": i})
 			continue
+		# A boss attacks a tower OR throws hazards in one turn, never both: boulders and charged strikes
+		# take the whole turn, and so does a rust or poison throw (those hit towers, not the hero's path).
+		if Threats.tower_attack(self, e, i, ev):
+			continue
 		var atk: Dictionary = enemy_def(e.id).attack
 		var kinds: Array = atk.kinds.duplicate()
 		kinds.append_array(state.level_cfg.hazardKinds)
+		var pad_kinds := ["rust", "poison"]
+		var tower_kinds: Array = kinds.filter(func(k): return pad_kinds.has(k))
+		var path_kinds: Array = kinds.filter(func(k): return not pad_kinds.has(k))
+		if not tower_kinds.is_empty() and (path_kinds.is_empty() or rng.randf() < 0.5):
+			kinds = tower_kinds
+		elif not path_kinds.is_empty():
+			kinds = path_kinds
 		var count := int(atk.tilesPerRoll) * (2 if int(e.get("phase", 1)) >= 4 else 1)
 		var placed := []
 		for n in count:

@@ -21,6 +21,9 @@ Hazards on a tile are shown with the element's VFX and last for a number of roll
 - Special behaviour (OPEN)
 - Values live in `/data/enemies.json`.
 
+## One attack per turn
+In each of its turns a boss either **attacks a tower** or **throws hazards**, never both. Tower attacks (a boulder, a charged strike landing, a rust or poison throw) take the whole turn. Minions act on their own every turn, as before.
+
 ## Round limit
 Each level has a **fixed number of rounds** to kill all enemies while keeping the hero alive. See `01-core-loop.md`.
 
