@@ -52,6 +52,7 @@ var rig: Node3D
 var cam: Camera3D
 var vfx: Vfx
 var wfx: WeaponFx
+var hazard_fx: HazardFx
 var tfx: TowerFx
 var hero_ghost: ProgressBar
 var enemy_ghost: ProgressBar
@@ -119,6 +120,7 @@ func _ready() -> void:
 	profile = PlayerProfile.new(world)
 	vfx = Vfx.new(self)
 	wfx = WeaponFx.new(self, vfx)
+	hazard_fx = HazardFx.new(self, vfx)
 	tfx = TowerFx.new(self, vfx, wfx, JSON.parse_string(FileAccess.open("res://data/vfx.json", FileAccess.READ).get_as_text()))
 	_build_world()
 	_build_ui()
@@ -2655,34 +2657,11 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	var col := Models.hazard_color(e.element, e.kind, tier)
 	var pos: Vector3 = hero_chest()
 	_remove_hazard(e.tile)
-	# darker, solid-blended effects so they show up on the light tiles; stronger tiers get bigger effects
-	vfx.dark = true
-	var k := 1.0 + 0.35 * tier
-	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col, 2.2 * k, 0.55, 0.22)
-	vfx.ring(tile_pos(e.tile) + Vector3(0, 0.1, 0), col.lightened(0.3), 1.4 * k, 0.45, 0.3)
-	vfx.beam(tile_pos(e.tile), col, 3.0 * k, 0.6)
-	var burst := vfx.particles(col.lightened(0.25), int(36 * k), 0.8, 0.14, true)
-	burst.direction = Vector3.UP
-	burst.spread = 80.0
-	burst.initial_velocity_min = 2.5
-	burst.initial_velocity_max = 5.5 * k
-	burst.gravity = Vector3(0, -8.0, 0)
-	burst.position = pos
-	add_child(burst)
-	burst.emitting = true
-	vfx._free_later(burst, 1.2)
-	if e.kind == "damage" or e.kind == "scorch":
-		wfx.hero_hurt(hero, e.element, col)
-	vfx.dark = false
-	vfx.hit_flash(hero_body, 3.0)
-	if e.kind == "scorch":
-		vfx.ring(hero.position + Vector3(0, 0.3, 0), Color("ff7a1a"), 2.4, 0.6, 0.2)
-		vfx.burst(hero.position + Vector3(0, 0.6, 0), "fire", 2.2)
-		vfx.flash(hero.position + Vector3(0, 1.0, 0), Color("ff9d3a"), 3.0, 0.4)
-	elif e.kind == "freeze":
-		vfx.ring(hero.position + Vector3(0, 0.2, 0), Color("bfeaff"), 2.6, 0.6, 0.2)
-		vfx.burst(hero.position + Vector3(0, 0.8, 0), "water", 2.2)
-		vfx.flash(hero.position + Vector3(0, 1.0, 0), Color("bfeaff"), 3.0, 0.4)
+	# no blast: the paint does something to the hero (see HazardFx)
+	var fx := {"done": false}
+	(func():
+		await hazard_fx.play(str(e.kind), str(e.element), int(e.tile), col, tier)
+		fx.done = true).call()
 	if e.kind == "freeze":
 		_say("Frozen! Your next step earns no picks.")
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "FROZEN", Color("8fd3f0"), 56)
@@ -2691,7 +2670,6 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		_say("You cleaned the %s off the tower." % e.kind)
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "CLEANSED", Color("7dff9a"), 52)
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "tower is safe from the %s" % e.kind, Color("d6ffe0"), 28)
-		vfx.ring(hero.position + Vector3(0, 0.3, 0), Color("7dff9a"), 2.2, 0.5, 0.18)
 	elif e.kind == "damage" or e.kind == "scorch":
 		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
 		_say("Landed on a %s splash! -%d life." % [e.element, e.amount])
@@ -2700,15 +2678,15 @@ func _play_hazard_hit(e: Dictionary) -> void:
 			vfx.float_text(pos + Vector3(0, 1.9, 0), "%s SPLASH" % str(e.element).to_upper(), col.lightened(0.4), 30)
 		if e.kind == "scorch":
 			vfx.float_text(pos + Vector3(0, 1.9, 0), "BURNING for 2 rolls", Color("ffb347"), 30)
-		vfx.camera_shake(cam, 0.25 + 0.1 * tier, 0.3)
 	else:
 		_say("Landed on a weakening splash: your next weapon hit is %d%% weaker." % int(round((1.0 - e.factor) * 100.0)))
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "WEAKENED", Color("c9a6ff"), 52)
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "next weapon hit -%d%%" % int(round((1.0 - e.factor) * 100.0)), Color("e3d3ff"), 30)
-		_weak_swirl()
 		hero_tag_pop()
 	_update_weak_tag()
-	await _wait(0.9)
+	while not fx.done:
+		await get_tree().process_frame
+	await _wait(0.2)
 
 
 ## Purple wisps that spiral up around the hero when they are weakened.
