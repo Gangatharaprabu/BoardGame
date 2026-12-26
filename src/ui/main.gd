@@ -4049,13 +4049,13 @@ func _finale_burst(idx: int) -> void:
 	vfx.ring(finale_spot + Vector3(0, 0.2, 0), col, 4.0, 0.7, 0.2)
 	vfx.flash(pos, col, 6.0, 0.5)
 	vfx.camera_shake(cam, 0.6, 0.45)
-	_spawn_parts(finale_spot, 16, 0.22, 0.5, [col, Color("6d6f7a"), Color("3b3d47"), Color("ff2d95")], 2.0)
+	_spawn_model_parts(en.node, 2.1)
 	(en.node as Node3D).visible = false
 	for uid in minion_nodes.keys():
 		var mn: Dictionary = minion_nodes[uid]
 		var node: Node3D = mn.node
 		vfx.burst(node.position + Vector3(0, 0.8, 0), elem, 1.2)
-		_spawn_parts(node.position, 6, 0.1, 0.24, [mn.mesh.get_surface_override_material(0).albedo_color if mn.mesh is MeshInstance3D and mn.mesh.get_surface_override_material(0) is StandardMaterial3D else Color("8a8d99"), Color("3b3d47"), Color("ff2d95")], 1.2)
+		_spawn_model_parts(node, 1.0)
 		node.queue_free()
 	minion_nodes.clear()
 	finale_pending = true
@@ -4217,25 +4217,158 @@ func _flat_button(b: Button, col: Color, font: int) -> void:
 func _end_intro() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	end_panel.scale = Vector2.ONE
 	end_panel.pivot_offset = end_panel.size * 0.5
 	var pr := end_panel.get_global_rect()
+	var big := 1.1  # the whole popup is drawn 10% larger
 	end_banner.size = Vector2.ZERO
 	end_banner.reset_size()
 	end_banner.pivot_offset = end_banner.size * 0.5
-	end_banner.global_position = Vector2(pr.get_center().x - end_banner.size.x * 0.5, pr.position.y - end_banner.size.y * 0.5 - 6)
+	end_banner.global_position = Vector2(pr.get_center().x - end_banner.size.x * 0.5, pr.get_center().y - pr.size.y * 0.5 * big - end_banner.size.y * 0.5 - 6)
 	end_banner.visible = true
 	end_badge.visible = end_label.text != "DEFEATED"
 	end_badge.pivot_offset = end_badge.size * 0.5
-	end_badge.global_position = Vector2(pr.end.x - 70, pr.position.y - 70)
+	end_badge.global_position = Vector2(pr.get_center().x + pr.size.x * 0.5 * big - 92, pr.get_center().y - pr.size.y * 0.5 * big - 70)
 	end_panel.scale = Vector2.ONE * 0.4
 	end_panel.modulate.a = 0.0
 	end_banner.scale = Vector2.ONE * 2.4
 	end_banner.modulate.a = 0.0
 	end_badge.modulate.a = 0.0
+	end_badge.scale = Vector2.ONE * big
 	var k := 1.0 / anim_speed
 	var tw := create_tween().set_parallel(true)
-	tw.tween_property(end_panel, "scale", Vector2.ONE, 0.45 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(end_panel, "scale", Vector2.ONE * big, 0.45 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(end_panel, "modulate:a", 1.0, 0.2 * k)
-	tw.tween_property(end_banner, "scale", Vector2.ONE, 0.35 * k).set_delay(0.25 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(end_banner, "scale", Vector2.ONE * big, 0.35 * k).set_delay(0.25 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(end_banner, "modulate:a", 1.0, 0.1 * k).set_delay(0.25 * k)
 	tw.tween_property(end_badge, "modulate:a", 1.0, 0.3 * k).set_delay(0.4 * k)
+
+
+# ------------------------------------------------------------------ real body parts for the burst
+
+## Pieces by mesh name: the head, the body, an arm with its hand, a leg with its boot, and anything else the model carries.
+const PIECE_OF := {
+	"helmet": "head", "visor": "head", "flame_eyes": "head", "brows": "head", "jaw": "head", "horn": "head", "guard": "head", "crown": "head",
+	"skin": "body", "badge": "body", "badge_y": "body", "belt": "body", "studs": "body", "buckle": "body", "plate": "body", "plate_studs": "body", "stripes": "body", "pads": "body",
+	"arms": "arm", "hands": "arm", "legs": "leg", "boots": "leg", "soles": "leg",
+	"shield": "shield", "shield_band": "shield", "shield_rim": "shield", "sign": "sign", "sign_bar": "sign",
+}
+
+
+## Splits a mesh into its left and right halves by triangle position, keeping the colours. Returns [] if it cannot.
+func _split_halves(mesh: Mesh) -> Array:
+	if not (mesh is ArrayMesh) or mesh.get_surface_count() == 0:
+		return []
+	var cx: float = mesh.get_aabb().get_center().x
+	var halves := [ArrayMesh.new(), ArrayMesh.new()]
+	for sidx in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(sidx)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if idx.is_empty():
+			idx = PackedInt32Array(range(verts.size()))
+		var side := [PackedInt32Array(), PackedInt32Array()]
+		for t in range(0, idx.size() - 2, 3):
+			var c := (verts[idx[t]].x + verts[idx[t + 1]].x + verts[idx[t + 2]].x) / 3.0
+			var k := 0 if c < cx else 1
+			side[k].append(idx[t])
+			side[k].append(idx[t + 1])
+			side[k].append(idx[t + 2])
+		for k in 2:
+			if side[k].is_empty():
+				continue
+			var a := arrays.duplicate()
+			a[Mesh.ARRAY_INDEX] = side[k]
+			(halves[k] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			var m: Material = mesh.surface_get_material(sidx)
+			if m != null:
+				(halves[k] as ArrayMesh).surface_set_material((halves[k] as ArrayMesh).get_surface_count() - 1, m)
+	if (halves[0] as ArrayMesh).get_surface_count() == 0 or (halves[1] as ArrayMesh).get_surface_count() == 0:
+		return []
+	return halves
+
+
+func _used_aabb(mesh: Mesh) -> AABB:
+	var box := AABB()
+	var first := true
+	for sidx in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(sidx)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var used: Array = idx if not idx.is_empty() else range(verts.size())
+		for i in used:
+			if first:
+				box = AABB(verts[i], Vector3.ZERO)
+				first = false
+			else:
+				box = box.expand(verts[i])
+	return box
+
+
+## Breaks a creature's model into its real pieces and throws them out to lie on the floor. Returns nothing; the pieces
+## are kept in finale_parts so the blast can clear them.
+func _spawn_model_parts(model: Node3D, radius: float) -> void:
+	var groups := {}  # piece name -> [{"mi": MeshInstance3D, "mesh": Mesh}]
+	for c in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := c as MeshInstance3D
+		if mi.mesh == null or String(mi.name).begins_with("@") or mi.get_aabb().size.y < 0.001:
+			continue
+		var key: String = PIECE_OF.get(String(mi.name), String(mi.name))
+		if key == "arm" or key == "leg":
+			var halves := _split_halves(mi.mesh)
+			if halves.size() == 2:
+				for k in 2:
+					var gk := "%s_%d" % [key, k]
+					if not groups.has(gk):
+						groups[gk] = []
+					groups[gk].append({"mi": mi, "mesh": halves[k]})
+				continue
+		if not groups.has(key):
+			groups[key] = []
+		groups[key].append({"mi": mi, "mesh": mi.mesh})
+	var names := groups.keys()
+	var n := names.size()
+	var spin0 := randf() * TAU
+	for gi in n:
+		var members: Array = groups[names[gi]]
+		# the world-space box of the whole piece
+		var lo := Vector3(INF, INF, INF)
+		var hi := Vector3(-INF, -INF, -INF)
+		for mb in members:
+			var bb := _used_aabb(mb.mesh)
+			for cx in [0, 1]:
+				for cy in [0, 1]:
+					for cz in [0, 1]:
+						var p: Vector3 = (mb.mi as MeshInstance3D).global_transform * (bb.position + bb.size * Vector3(cx, cy, cz))
+						lo = lo.min(p)
+						hi = hi.max(p)
+		var centre := (lo + hi) * 0.5
+		var size := hi - lo
+		var pivot := Node3D.new()
+		add_child(pivot)
+		pivot.global_position = centre
+		for mb in members:
+			var d := MeshInstance3D.new()
+			d.mesh = mb.mesh
+			d.material_override = (mb.mi as MeshInstance3D).material_override
+			d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pivot.add_child(d)
+			d.global_transform = (mb.mi as MeshInstance3D).global_transform
+		finale_parts.append(pivot)
+		# where it lands: spread round the spot, the head and the body closest
+		var ang := spin0 + TAU * float(gi) / float(maxi(1, n)) + randf_range(-0.25, 0.25)
+		var dist := radius * (0.35 if names[gi] in ["body", "head"] else randf_range(0.7, 1.0))
+		var ground_y := model.global_position.y
+		var lie := size.y > 1.3 * minf(size.x, size.z) and not String(names[gi]).begins_with("shield")
+		var land := Vector3(model.global_position.x + cos(ang) * dist, ground_y + (size.x if lie else size.y) * 0.5 + 0.04, model.global_position.z + sin(ang) * dist)
+		var target := Vector3(randf_range(-0.12, 0.12), randf() * TAU, (PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)) if lie else randf_range(-0.2, 0.2))
+		var spin := Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
+		var start := centre
+		var secs := randf_range(0.55, 0.85) / anim_speed
+		var tw := create_tween()
+		tw.tween_method(func(t: float):
+			if is_instance_valid(pivot):
+				pivot.position = start.lerp(land, t) + Vector3(0, sin(PI * t) * randf_range(1.2, 1.2) * (1.0 + size.y * 0.5), 0)
+				pivot.rotation = target * t + spin * (1.0 - t) * t, 0.0, 1.0, secs)
+		tw.tween_property(pivot, "position:y", land.y + 0.18, 0.1 / anim_speed)
+		tw.tween_property(pivot, "position:y", land.y, 0.1 / anim_speed)
