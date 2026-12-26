@@ -763,20 +763,52 @@ func paint_up(pos: Vector3, color: Color, height := 1.8, radius := 0.75) -> void
 		dt.tween_callback(d.queue_free)
 
 
-## Sticky paint splats on a creature's body that run down in long drips, hang there for a moment, then fade.
+## The body of a creature in its own local space (meshes only, shadows ignored): where paint can stick.
+func _body_box(node: Node3D) -> AABB:
+	var box := AABB()
+	var first := true
+	var inv := node.global_transform.affine_inverse()
+	var stack: Array = [node]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null or mi.mesh is PlaneMesh or not mi.visible:
+			continue
+		var bb: AABB = (inv * mi.global_transform) * mi.mesh.get_aabb()
+		if first:
+			box = bb
+			first = false
+		else:
+			box = box.merge(bb)
+	if first:
+		box = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 2.0, 1.0))
+	return box
+
+
+## Paint splats stick to a creature's front and then run down its body in long drips: the splat thins as the paint
+## flows out of it, the drip lengthens, and finally the trail drains away from the top.
 func body_splats(node: Node3D, color: Color, count := 3, scale := 1.0) -> void:
 	if node == null or not is_instance_valid(node):
 		return
+	var body := _body_box(node)
+	var top := body.position.y + body.size.y
+	var front := body.position.z + body.size.z + 0.04
 	for i in count:
 		var holder := Node3D.new()
-		holder.position = Vector3(randf_range(-0.55, 0.55), randf_range(1.2, 2.2), randf_range(0.4, 0.65))
+		var px := body.position.x + body.size.x * randf_range(0.2, 0.8)
+		var py := body.position.y + body.size.y * randf_range(0.62, 0.92)
+		holder.position = Vector3(px, py, front)
 		node.add_child(holder)
-		var r := randf_range(0.3, 0.42) * scale
-		# the splat: one big flat blob with smaller ones around it
+		var r := clampf(body.size.x * 0.2, 0.22, 0.5) * scale * randf_range(0.85, 1.15)
+		var drop := clampf(py - body.position.y - 0.05, 0.4, 1.8)  # how far it can run
+		var blobs := Node3D.new()
+		holder.add_child(blobs)
 		var parts := [[Vector3.ZERO, 1.0]]
 		for k in 4:
-			var a := float(k) / 4.0 * TAU + randf() * 0.6
-			parts.append([Vector3(cos(a), sin(a) * 0.8, 0.0) * r * 1.15, randf_range(0.28, 0.45)])
+			var ang := float(k) / 4.0 * TAU + randf() * 0.6
+			parts.append([Vector3(cos(ang), sin(ang) * 0.8, 0.0) * r * 1.15, randf_range(0.28, 0.45)])
 		for pt in parts:
 			var blob := MeshInstance3D.new()
 			blob.mesh = _blob_mesh(1.0)
@@ -784,42 +816,51 @@ func body_splats(node: Node3D, color: Color, count := 3, scale := 1.0) -> void:
 			var br: float = r * float(pt[1])
 			blob.scale = Vector3(br * 2.0, br * 1.8, br * 0.7)
 			blob.position = pt[0]
-			holder.add_child(blob)
-		# two drips, one long and one short, each ending in a round bead
-		var drips: Array = []
-		for k in 2:
-			var drip := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.5
-			cm.bottom_radius = 0.5
-			cm.height = 1.0
-			cm.radial_segments = 8
-			drip.mesh = cm
-			drip.material_override = paint_mat(color)
-			drip.position = Vector3((-0.35 if k == 0 else 0.4) * r, -r * 0.4, 0.04)
-			holder.add_child(drip)
-			var bead := MeshInstance3D.new()
-			bead.mesh = _blob_mesh(1.0)
-			bead.material_override = paint_mat(color)
-			holder.add_child(bead)
-			drips.append([drip, bead, (1.0 if k == 0 else 0.55) * randf_range(0.9, 1.2)])
+			blobs.add_child(blob)
+		# the running paint: a trail (a column whose ends we move) and a bead at its tip
+		var trail := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.5
+		cm.bottom_radius = 0.5
+		cm.height = 1.0
+		cm.radial_segments = 8
+		trail.mesh = cm
+		trail.material_override = paint_mat(color)
+		holder.add_child(trail)
+		var bead := MeshInstance3D.new()
+		bead.mesh = _blob_mesh(1.0)
+		bead.material_override = paint_mat(color)
+		holder.add_child(bead)
+		var w := r * 0.36
+		var run := drop * randf_range(0.7, 1.0)
+		var dx := randf_range(-0.25, 0.25) * r
+		var set_run := func(head: float, tail: float, thick: float):
+			# head and tail are depths below the splat (0 = at the splat)
+			var len := maxf(0.001, head - tail)
+			trail.scale = Vector3(w * thick, len, w * thick * 0.8)
+			trail.position = Vector3(dx, -r * 0.3 - tail - len * 0.5, 0.03)
+			bead.scale = Vector3(w * 1.9 * thick, w * 2.3 * thick, w * 1.6 * thick)
+			bead.position = Vector3(dx, -r * 0.3 - head, 0.03)
+			bead.visible = thick > 0.05
+			trail.visible = thick > 0.05
+		set_run.call(0.0, 0.0, 0.0)
 		holder.scale = Vector3.ZERO
 		var tw := host.create_tween()
-		tw.tween_property(holder, "scale", Vector3.ONE, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(0.08 * i / spd())
+		tw.tween_property(holder, "scale", Vector3.ONE, 0.12 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		# 1) the paint runs down; the splat thins as it empties
 		tw.tween_method(func(k: float):
-			for d in drips:
-				var drip: MeshInstance3D = d[0]
-				var bead: MeshInstance3D = d[1]
-				if not is_instance_valid(drip):
-					return
-				var len: float = k * 1.1 * float(d[2]) * scale + 0.01
-				var w := r * 0.34
-				drip.scale = Vector3(w, len, w * 0.8)
-				drip.position.y = -r * 0.4 - len * 0.5
-				bead.scale = Vector3(w * 1.9, w * 2.2, w * 1.6)
-				bead.position = Vector3(drip.position.x, -r * 0.4 - len, 0.04), 0.0, 1.0, 0.9 / spd()).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(1.1 / spd())
-		tw.tween_property(holder, "scale", Vector3.ZERO, 0.35 / spd())
+			if not is_instance_valid(blobs):
+				return
+			set_run.call(run * k, 0.0, 1.0)
+			blobs.scale = Vector3.ONE * lerpf(1.0, 0.62, k), 0.0, 1.0, 1.5 / spd()).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_interval(0.35 / spd())
+		# 2) the trail drains: its top end slides down to the bead while it thins, and the bead sinks away
+		tw.tween_method(func(k: float):
+			if not is_instance_valid(blobs):
+				return
+			set_run.call(run + 0.12 * k, run * k, lerpf(1.0, 0.1, k))
+			blobs.scale = Vector3.ONE * lerpf(0.62, 0.0, k), 0.0, 1.0, 1.0 / spd()).set_ease(Tween.EASE_IN)
 		tw.tween_callback(holder.queue_free)
 
 
