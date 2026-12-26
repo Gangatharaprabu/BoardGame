@@ -541,6 +541,27 @@ func test_multiplier() -> void:
 		check(ev2.any(func(x): return x.type == "multiplier_expired"), "the expiry is reported")
 
 
+func test_2x_tiles_stay_clear() -> void:
+	var e := fresh()
+	var tiles := e.multiplier_tiles()
+	for i in 300:
+		e.state.scroll_tile = -1
+		e.state.card_tile = -1
+		var ev: Array = []
+		e.state.hero.pos = 0
+		e._maybe_spawn_scroll(ev)
+		e._maybe_spawn_card(ev)
+		check(not tiles.has(e.state.scroll_tile) and not tiles.has(e.state.card_tile), "tickets and cards never spawn on a 2X tile")
+	# a hazard on a 2X tile disables its bonus
+	var e3 := fresh()
+	e3.state.attack_mult = 1.0
+	e3.state.hazards[tiles[0]] = {"element": "fire", "kind": "damage", "tier": 0, "damage": 1, "life": 1}
+	var ev3: Array = []
+	e3._land(tiles[0], ev3)
+	check(float(e3.state.attack_mult) == 1.0, "a hazard on a 2X tile blocks the bonus")
+	check(ev3.any(func(x): return x.type == "multiplier_blocked"), "the block is reported")
+
+
 func test_crit() -> void:
 	var dmg := {}
 	for chance in [0.0, 1.0]:

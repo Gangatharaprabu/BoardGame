@@ -33,6 +33,7 @@ var panel := "board"
 
 var pads := {}          # tile -> {area, base, price, lock, weapon, badge, badge_text}
 var hazard_nodes := {}  # tile -> Node3D
+var x2_tiles := {}  # 2X tile -> {"block", "top", "label", "cross", "col_block", "col_top", "off"}
 var enemy_nodes := []   # [{"node": Node3D, "mesh": MeshInstance3D}]
 var minion_nodes := {}  # uid -> {node, mesh, kind, tag, tile, pad}
 var _summoned := false  # the demon already did its summoning pose this roll
@@ -395,6 +396,7 @@ func _build_island() -> void:
 			var x2 := _flat_label("2X", 100, Color("0e0e12"))
 			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
 			add_child(x2)
+			_register_2x_tile(i, t, x2)
 		elif kind == "step":
 			var emblem := MeshInstance3D.new()
 			var quad := PlaneMesh.new()
@@ -1877,6 +1879,7 @@ func refresh() -> void:
 	for t in s.hazards:
 		if not hazard_nodes.has(t):
 			_add_hazard_node(t, s.hazards[t].element, s.hazards[t].kind, false, int(s.hazards[t].get("tier", 0)))
+	_sync_2x(false)
 	_sync_scroll(false)
 	_sync_card(false)
 
@@ -2175,7 +2178,7 @@ func _sync_card(pop: bool) -> void:
 
 
 func _add_hazard_node(tile: int, element: String, kind: String, pop := false, tier := 0) -> void:
-	_remove_hazard(tile)
+	_remove_hazard(tile, false)
 	var node := Node3D.new()
 	# an irregular splat on the tile, like a blob that landed and splashed: a dark layer under a lighter one
 	var tex: Texture2D = load("res://assets/ui/splat.png")
@@ -2239,6 +2242,7 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 	if glyph != null:
 		_face_cam(glyph)
 	hazard_nodes[tile] = node
+	_set_2x_disabled(tile, true, true)
 	# a gentle pulse so it reads as "live"
 	var loop := node.create_tween().set_loops()
 	loop.tween_property(edge, "scale", Vector3(1.1, 1.0, 1.1), 0.7 / anim_speed).set_trans(Tween.TRANS_SINE)
@@ -2269,7 +2273,80 @@ func _add_hazard_node(tile: int, element: String, kind: String, pop := false, ti
 		vfx.dust(tile_pos(tile) + Vector3(0, 0.2, 0), 0.6, Color("e8e4d4"), 4)
 
 
-func _remove_hazard(tile: int) -> void:
+func _register_2x_tile(tile: int, block: MeshInstance3D, label: Label3D) -> void:
+	var top := block.get_child(0) as MeshInstance3D
+	var cross := Node3D.new()
+	cross.position = tile_pos(tile) + Vector3(0, 0.15, 0)
+	cross.rotation_degrees = Vector3(0, 0, 0)
+	for sgn in [-1.0, 1.0]:
+		var bar := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.5, 0.03, 0.14)
+		bar.mesh = bm
+		bar.material_override = Models.unshaded(Color("0e0e12"))
+		bar.rotation_degrees = Vector3(0, 45.0 * sgn, 0)
+		cross.add_child(bar)
+	cross.visible = false
+	add_child(cross)
+	x2_tiles[tile] = {"block": block, "top": top, "label": label, "cross": cross, "off": false,
+		"col_block": (block.material_override as StandardMaterial3D).albedo_color,
+		"col_top": (top.material_override as StandardMaterial3D).albedo_color}
+
+
+## A hazard on a 2X tile switches its bonus off: the tile goes grey, the 2X is struck through. It comes back when the hazard is gone.
+func _set_2x_disabled(tile: int, off: bool, animate := true) -> void:
+	if not x2_tiles.has(tile):
+		return
+	var d: Dictionary = x2_tiles[tile]
+	if d.off == off:
+		return
+	d.off = off
+	var grey := Color("4a4d55")
+	var cb: Color = grey.darkened(0.3) if off else d.col_block
+	var ct: Color = grey if off else d.col_top
+	var lc: Color = Color("2a2c33") if off else Color("0e0e12")
+	var mb := (d.block as MeshInstance3D).material_override as StandardMaterial3D
+	var mt := (d.top as MeshInstance3D).material_override as StandardMaterial3D
+	var lab: Label3D = d.label
+	var cross: Node3D = d.cross
+	if not animate:
+		mb.albedo_color = cb
+		mt.albedo_color = ct
+		lab.modulate = lc
+		cross.visible = off
+		return
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(mb, "albedo_color", cb, 0.3 / anim_speed)
+	tw.tween_property(mt, "albedo_color", ct, 0.3 / anim_speed)
+	tw.tween_property(lab, "modulate", lc, 0.3 / anim_speed)
+	var tp := tile_pos(tile)
+	if off:
+		cross.visible = true
+		cross.scale = Vector3.ONE * 2.2
+		tw.tween_property(cross, "scale", Vector3.ONE, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		vfx.dust(tp + Vector3(0, 0.3, 0), 0.9, Color("8a8f9c"), 6)
+		var blk: MeshInstance3D = d.block
+		var sh := create_tween()
+		for i in 4:
+			sh.tween_property(blk, "position:x", tp.x + (0.06 if i % 2 == 0 else -0.06), 0.04 / anim_speed)
+		sh.tween_property(blk, "position:x", tp.x, 0.04 / anim_speed)
+	else:
+		cross.visible = false
+		vfx.sparkles(tp + Vector3(0, 0.5, 0), Color("ff2d95"), 8, 1.0)
+		var blk2: MeshInstance3D = d.block
+		var pop := create_tween()
+		pop.tween_property(blk2, "scale", Vector3.ONE * 1.1, 0.1 / anim_speed)
+		pop.tween_property(blk2, "scale", Vector3.ONE, 0.12 / anim_speed)
+
+
+func _sync_2x(animate := false) -> void:
+	for t in x2_tiles:
+		_set_2x_disabled(t, engine.state.hazards.has(t), animate)
+
+
+func _remove_hazard(tile: int, restore := true) -> void:
+	if restore:
+		_set_2x_disabled(tile, false)
 	if hazard_nodes.has(tile):
 		if is_instance_valid(hazard_nodes[tile]):
 			hazard_nodes[tile].queue_free()
@@ -2515,6 +2592,13 @@ func _play(events: Array) -> void:
 				await _wait(0.35)
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
+			"multiplier_blocked":
+				# the hero stands on a 2X tile that a hazard switched off: show it clearly, then let it come back
+				_set_2x_disabled(e.tile, true, true)
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.6, 0), "2X", Color("8a8f9c"), 60)
+				_say("The hazard switched this 2X tile off.")
+				await _wait(0.9)
+				_set_2x_disabled(e.tile, false, true)
 			"multiplier_expired":
 				_twox_off("expired")
 				await _wait(0.7)
@@ -2863,7 +2947,7 @@ func _play_hazard_hit(e: Dictionary) -> void:
 	var tier: int = int(e.get("tier", 0))
 	var col := Models.hazard_color(e.element, e.kind, tier)
 	var pos: Vector3 = hero_chest()
-	_remove_hazard(e.tile)
+	_remove_hazard(e.tile, false)  # a 2X tile stays off until the "blocked" beat has been shown
 	# no blast: the paint does something to the hero (see HazardFx)
 	var fx := {"done": false}
 	(func():

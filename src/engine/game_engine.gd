@@ -571,7 +571,7 @@ func roll(forced: int = 0) -> Array:
 func _maybe_spawn_scroll(ev: Array) -> void:
 	if state.scroll_tile >= 0 or rng.randf() >= float(data.board.scrollChance):
 		return
-	var free := step_tiles().filter(func(t): return t != state.hero.pos)
+	var free := step_tiles().filter(func(t): return t != state.hero.pos and not multiplier_tiles().has(t))
 	state.scroll_tile = free[rng.randi() % free.size()]
 	ev.append({"type": "scroll_spawned", "tile": state.scroll_tile})
 
@@ -580,7 +580,7 @@ func _maybe_spawn_scroll(ev: Array) -> void:
 func _maybe_spawn_card(ev: Array) -> void:
 	if state.card_tile >= 0 or rng.randf() >= float(data.towers.cardChance):
 		return
-	var free := step_tiles().filter(func(t): return t != state.hero.pos and t != state.scroll_tile)
+	var free := step_tiles().filter(func(t): return t != state.hero.pos and t != state.scroll_tile and not multiplier_tiles().has(t))
 	state.card_tile = free[rng.randi() % free.size()]
 	var tier2 := rng.randf() < float(data.towers.tier2CardShare)
 	var pool: Array = data.weapons.weapons.filter(func(w): return (int(w.get("tier", 1)) > 1) == tier2)
@@ -660,13 +660,16 @@ func _land(tile: int, ev: Array) -> void:
 		state.scroll_tile = -1
 		state.scrolls += 1
 		ev.append({"type": "scroll_collected", "tile": tile, "scrolls": state.scrolls})
+	var tile_blocked: bool = state.hazards.has(tile)  # a hazard sitting on a 2X tile switches its bonus off
 	if state.hazards.has(tile):
 		_trigger_hazard(tile, ev)
 		if state.hero.life <= 0:
 			_lose("Your hero fell.", ev)
 			return
 	var kind := tile_kind(tile)
-	if kind == "step" and multiplier_tiles().has(tile):
+	if kind == "step" and multiplier_tiles().has(tile) and tile_blocked:
+		ev.append({"type": "multiplier_blocked", "tile": tile})
+	elif kind == "step" and multiplier_tiles().has(tile):
 		state.attack_mult = float(data.board.attackMultiplier)
 		state["mult_fresh"] = true
 		ev.append({"type": "multiplier_armed", "tile": tile, "value": state.attack_mult})
