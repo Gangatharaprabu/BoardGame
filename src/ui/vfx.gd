@@ -246,6 +246,7 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2) -> void:
 	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 6
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	m.position = Vector3(pos.x, 0.135 + randf() * 0.004, pos.z)

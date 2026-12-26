@@ -207,7 +207,7 @@ static func hero() -> Dictionary:
 		Paint.part(spear, Lathe.limb(0.01, 0.006, 0.18, 6), sash, Vector3(cos(a) * 0.035, 1.0, sin(a) * 0.035), Vector3(0, 0, 0))
 	Models.loop_prop(rig, "position:y", 0.0, 0.07, 0.6)
 	Models.loop_prop(cape, "rotation_degrees:x", 6.0, 16.0, 0.9)
-	root.add_child(Models.shadow(0.45))
+	root.add_child(Models.shadow(0.55, 1.0))
 	root.scale = Vector3.ONE * 0.95
 	return {"node": root, "body": tmi}
 
@@ -305,7 +305,7 @@ static func rakshasa(element: String) -> Dictionary:
 		Models.spin(ring, 3.0, Vector3(0, 0, 1))
 	else:
 		Paint.part(rig, _torus(1.1, 0.05), _plain(col.lightened(0.5), 0.2, 0.6), Vector3(0, 0.1, 0), Vector3.ZERO)
-	root.add_child(Models.shadow(1.15, 0.3))
+	root.add_child(Models.shadow(1.15, 1.0))
 	Models.loop_prop(rig, "position:y", 0.0, 0.16, 1.1)
 	Models.loop_prop(rig, "scale", Vector3.ONE, Vector3(1.03, 0.97, 1.03), 0.8)
 	return {"node": root, "body": body}
@@ -343,7 +343,7 @@ static func pot_bomber() -> Dictionary:
 	# little stumpy feet
 	for s in [-1.0, 1.0]:
 		Paint.part(rig, Lathe.ball(0.09, 10, 8), clay, Vector3(0.18 * s, 0.03, 0.12), Vector3.ZERO, Vector3(1.0, 0.7, 1.3))
-	root.add_child(Models.shadow(0.55, 0.3))
+	root.add_child(Models.shadow(0.55, 1.0))
 	Models.loop_prop(rig, "scale", Vector3.ONE, Vector3(1.05, 0.96, 1.05), 0.26)
 	return {"node": root, "body": body}
 
@@ -405,7 +405,7 @@ static func sand_naga() -> Dictionary:
 		var a := PI * 0.1 + k * PI * 0.8 / 6.0
 		Paint.part(head, Lathe.cone(0.07, 0.24, 6), gold, Vector3(cos(a) * 1.15, 0.18 + sin(a) * 1.15 * 1.05, -0.3), Vector3(0, 0, rad_to_deg(a) - 90))
 	Models.loop_prop(head, "rotation:x", -0.18, 0.08, 1.1)
-	root.add_child(Models.shadow(1.5, 0.3))
+	root.add_child(Models.shadow(1.5, 1.0))
 	return {"node": root, "body": body}
 
 
@@ -428,7 +428,7 @@ static func tower(element: String, level := 3, tier := 1) -> Node3D:
 static func tower_body(root: Node3D, element: String, level := 3, tier := 1) -> Node3D:
 	var col: Color = Models.ELEMENT_COLORS[element]
 	level = clampi(level, 1, 5)
-	root.add_child(Models.shadow(0.85, 0.3))
+	root.add_child(Models.shadow(0.85, 1.0))
 	var case_m := _plain(Color("2a2f38"), 0.55)
 	var cab_m := _plain(Color("1f2127"), 0.6)
 	var cone_m := _plain(Color("0d0d10"), 0.9)

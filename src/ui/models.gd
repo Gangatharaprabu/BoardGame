@@ -209,21 +209,22 @@ static func soft_tex() -> GradientTexture2D:
 
 
 ## A soft dark blob under an object so it sits on the ground instead of floating. It fades out to nothing at the edge.
-static func shadow(radius: float, strength := 0.35) -> MeshInstance3D:
+static func shadow(radius: float, strength := 0.35, y := 0.03) -> MeshInstance3D:
 	var tex := soft_tex()
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = tex
-	m.albedo_color = Color(0.05, 0.1, 0.0, minf(1.0, strength * 1.3))
+	m.albedo_color = Color(0.0, 0.0, 0.02, minf(1.0, strength * 1.3))
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.disable_receive_shadows = true
-	var q := QuadMesh.new()
+	var q := PlaneMesh.new()
 	q.size = Vector2.ONE * radius * 2.3
-	q.orientation = PlaneMesh.FACE_Y
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 5  # draw after the sand patch and tile emblems, which are transparent too
 	var mi := MeshInstance3D.new()
 	mi.mesh = q
 	mi.material_override = m
-	mi.position = Vector3(0, 0.03, 0)
+	mi.position = Vector3(0, y, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 
@@ -345,7 +346,7 @@ static func hero() -> Dictionary:
 		loop_prop(pivot, "rotation_degrees:x", 4.0, 14.0, 0.9)
 	loop_prop(rig, "position:y", 0.0, 0.07, 0.6)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.02, 0.98, 1.02), 0.6)
-	root.add_child(shadow(0.5))
+	root.add_child(shadow(0.5, 1.0, 0.125))
 	return {"node": root, "body": _part(model, "skin")}
 
 
@@ -365,7 +366,7 @@ static func minion(kind: String) -> Dictionary:
 	var model := toon("res://assets/models/%s.glb" % spec[0])
 	model.scale = Vector3.ONE * float(spec[1])
 	rig.add_child(model)
-	root.add_child(shadow(0.6, 0.3))
+	root.add_child(shadow(0.5, 1.0, 0.125))
 	loop_prop(rig, "position:y", 0.0, 0.1, 0.9)
 	return {"node": root, "body": _first_mesh(model)}
 
@@ -380,10 +381,10 @@ static func enemy(element: String, id := "", stage_scale := 1.0) -> Dictionary:
 	model.scale = Vector3.ONE * (float(boss[1]) if not boss.is_empty() else 1.17) * stage_scale
 	rig.add_child(model)
 	if not boss.is_empty():
-		root.add_child(shadow(1.05, 0.3))
+		root.add_child(shadow(0.85, 1.0, 0.125))
 		loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 		return {"node": root, "body": _first_mesh(model), "rig": rig}
-	root.add_child(shadow(1.05, 0.3))
+	root.add_child(shadow(0.85, 1.0, 0.125))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
 	return {"node": root, "body": _part(model, "skin"), "rig": rig}
@@ -570,7 +571,7 @@ static func _tower_body(root: Node3D, level: int, col: Color) -> float:
 static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
-	root.add_child(shadow(0.8, 0.3))
+	root.add_child(shadow(0.9, 0.7))
 	var top: Node3D = Ancient.tower_body(root, element, level, tier)
 	var wood := vivid(Color("7c8496"), 0.0, 0.55)
 	var wood_dark := vivid(Color("525a6a"), 0.0, 0.65)
@@ -671,6 +672,7 @@ static func scroll() -> Node3D:
 	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("1d1f26"), 0.2, 0.5), Vector3(0, 0.06, 0))
 	add(root, torus(0.58, 0.68), mat(Color("ff2d95"), 1.4, 0.4), Vector3(0, 0.08, 0))
 	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
+	root.add_child(shadow(0.5, 0.6, 0.1))
 	var body := Node3D.new()
 	body.position = Vector3(0, 0.45, 0)
 	root.add_child(body)
@@ -699,6 +701,7 @@ static func tower_card(element: String) -> Node3D:
 	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("1d1f26"), 0.2, 0.5), Vector3(0, 0.06, 0))
 	add(root, torus(0.58, 0.68), mat(Color("19e3ff"), 1.4, 0.4), Vector3(0, 0.08, 0))
 	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
+	root.add_child(shadow(0.5, 0.6, 0.1))
 	var body := Node3D.new()
 	body.position = Vector3(0, 0.55, 0)
 	body.rotation_degrees = Vector3(0, 0, 0)
@@ -1019,7 +1022,7 @@ const CHESTS := {
 static func chest(kind: String) -> Node3D:
 	var c: Dictionary = CHESTS[kind]
 	var r := Node3D.new()
-	r.add_child(shadow(0.7, 0.3))
+	r.add_child(shadow(0.8, 0.7))
 	r.scale = Vector3.ONE * 1.45
 	var body := vivid(c.body, 0.0, 0.7, 0.1)
 	var steel := vivid(c.band, 0.0, 0.35, 0.5)
