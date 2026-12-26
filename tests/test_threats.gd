@@ -48,6 +48,7 @@ func _init() -> void:
 	test_pad_damage_and_repair()
 	test_boulders()
 	test_one_attack_per_turn()
+	test_new_towers()
 	test_minions_spawn()
 	test_minion_behaviour()
 	test_swarmers_scatter()
@@ -177,6 +178,100 @@ func test_one_attack_per_turn() -> void:
 			if pads != 0 and pads != a.hazards.size():
 				mixed = true
 	check(not mixed, "one turn is either tower hazards or path hazards, never both")
+
+
+func set_level(e: GameEngine, tile: int, lv: int) -> void:
+	e.state.pads[tile].level = lv
+
+
+func test_new_towers() -> void:
+	# Torch Pit: burn ticks for a few rolls and then stops; at level 4 it spreads to minions
+	var e := arena("level_03", {1: "w_torch", 4: "w_water"})
+	e.state.level_cfg.minions = []
+	set_level(e, 1, 3)
+	var boss: Dictionary = e.state.enemies[0]
+	fire(e, 1)
+	check(boss.has("burn") and int(boss.burn.turns) == 3, "the torch sets the demon on fire for 3 rolls at level 3")
+	var life0: int = boss.life
+	var tv := []
+	Threats.tick_burns(e, tv)
+	check(boss.life < life0 and not types(tv, "burn_tick").is_empty(), "a burning demon loses life each roll")
+	Threats.tick_burns(e, tv)
+	Threats.tick_burns(e, tv)
+	check(not boss.has("burn"), "the fire goes out after its rolls")
+	var sp := arena("level_03", {1: "w_torch"})
+	var m1 := Threats.spawn_minion(sp, "swarmer", [])
+	set_level(sp, 1, 3)
+	fire(sp, 1)
+	check(not m1.has("burn"), "level 3 burn stays on the target")
+	set_level(sp, 1, 4)
+	fire(sp, 1)
+	check(m1.has("burn"), "level 4 burn spreads to the minions")
+	# Frost Pump: slows the demon (one hazard fewer) and freezes minions from level 3
+	var d := data.duplicate(true)
+	var fz := GameEngine.new(d)
+	fz.new_game("level_03", 1)
+	fz.state.pads[1].unlocked = true
+	fz.state.pads[1].level = 1
+	fz.state.pads[1].weapon = "w_frost"
+	fz.state.level_cfg.minions = []
+	fz.state.level_cfg.boulderChance = 0.0
+	fz.state.hero.pos = 10
+	var normal := 0
+	for a in types(fz.roll(1), "enemy_attack"):
+		normal += (a.hazards as Array).size()
+	fire(fz, 1)
+	check(int(fz.state.enemies[0].slow) == 1, "the frost pump slows the demon")
+	fz.state.hero.pos = 10
+	var slowed := 0
+	var sev := fz.roll(1)
+	for a in types(sev, "enemy_attack"):
+		slowed += (a.hazards as Array).size()
+	check(slowed == maxi(0, normal - 1) and not types(sev, "enemy_slowed").is_empty(), "a slowed demon throws one hazard fewer")
+	var fr := arena("level_03", {1: "w_frost", 4: "w_water"})
+	var bm := Threats.spawn_minion(fr, "biter", [])
+	bm.pad = 4
+	set_level(fr, 1, 3)
+	fire(fr, 1)
+	check(int(bm.frozen) == 1, "level 3 frost freezes the minions")
+	var hp: int = fr.state.pads[4].hp
+	var fev := []
+	Threats.minions_act(fr, fev)
+	check(fr.state.pads[4].hp == hp and not types(fev, "minion_frozen").is_empty(), "a frozen minion does not attack")
+	# Tesla Coil: stuns minions, sometimes the demon
+	var te := arena("level_03", {1: "w_tesla"})
+	set_level(te, 1, 4)
+	var tm: Array = []
+	for i in 4:
+		tm.append(Threats.spawn_minion(te, "swarmer", []))
+	fire(te, 1)
+	var stunned := tm.filter(func(m): return int(m.get("stun", 0)) > 0).size()
+	check(stunned == 3, "level 4 tesla stuns three minions")
+	var boss_stuns := 0
+	te.state.enemies[0].life = 1000000
+	te.state.enemies[0].max_life = 1000000
+	for i in 40:
+		te.state.enemies[0].stun = 0
+		fire(te, 1)
+		boss_stuns += 1 if te.state.enemies[0].stun > 0 else 0
+	check(boss_stuns > 5 and boss_stuns < 40, "the tesla stuns the demon only some of the time")
+	# Fan Cannon: delays a charged strike once, shoves minions and strips shields
+	var fa := arena("level_03", {1: "w_fan", 4: "w_water"})
+	fa.state.enemies[0].charge = {"tile": 4, "roll": 0}
+	fire(fa, 1)
+	check(int(fa.state.enemies[0].charge.roll) == 1, "the fan delays a charged strike")
+	fire(fa, 1)
+	check(int(fa.state.enemies[0].charge.roll) == 1, "a charge can only be delayed once")
+	var sh := arena("level_03", {1: "w_fan", 4: "w_water"})
+	var shield := Threats.spawn_minion(sh, "shielder", [])
+	set_level(sh, 1, 1)
+	fire(sh, 1)
+	check(int(shield.get("stripped", 0)) == 0, "level 1 fan leaves the shield up")
+	set_level(sh, 1, 4)
+	fire(sh, 1)
+	check(int(shield.get("stripped", 0)) == 1, "level 4 fan strips the shield")
+	var hit := fire(sh, 4)
+	check(types(hit, "enemy_hit").size() > 0 and types(hit, "enemy_hit")[0].immune == "", "the demon can be hurt while its shield is stripped")
 
 
 func test_minions_spawn() -> void:

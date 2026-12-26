@@ -568,7 +568,19 @@ static func _tower_body(root: Node3D, level: int, col: Color) -> float:
 ## A weapon standing on its pad: a round medieval tower whose materials follow the pad level, with a siege weapon on top
 ## (fire: catapult, water: bombard, shock: ballista, air: great bow). It faces -Z. The root carries metadata used by
 ## WeaponFx: "kind", the moving parts ("arm", "barrel", "string", "bolt", "limbs") and "muzzle" (where shots leave).
-static func weapon(element: String, level := 1, tier := 1) -> Node3D:
+const NEW_TOWERS := ["w_torch", "w_frost", "w_tesla", "w_fan"]
+
+
+static func cone_up(r: float, h: float) -> Mesh:
+	var m := CylinderMesh.new()
+	m.top_radius = 0.0
+	m.bottom_radius = r
+	m.height = h
+	m.radial_segments = 10
+	return m
+
+
+static func weapon(element: String, level := 1, tier := 1, id := "") -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
 	root.add_child(shadow(0.9, 0.7))
@@ -577,7 +589,64 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var wood_dark := vivid(Color("525a6a"), 0.0, 0.65)
 	var iron := vivid(Color("2c3039"), 0.0, 0.5, 0.3)
 	var brass := vivid(col.lightened(0.1), 0.7, 0.35, 0.2)
-	match element:
+	match id if NEW_TOWERS.has(id) else element:
+		"w_torch":  # a fire pit: an oil drum with flames licking out and a gas nozzle
+			root.set_meta("kind", "brazier")
+			add(top, cyl(0.3, 0.26, 0.5, 14), iron, Vector3(0, 0.25, 0))
+			for y in [0.1, 0.4]:
+				add(top, torus(0.27, 0.32), vivid(Color("5a2a18"), 0.0, 0.7), Vector3(0, y, 0), Vector3(90, 0, 0))
+			var fl := add(top, cone_up(0.22, 0.55), vivid(Color("ff6a12"), 2.2, 0.4), Vector3(0, 0.75, 0))
+			add(top, cone_up(0.12, 0.4), vivid(Color("ffd23f"), 2.6, 0.4), Vector3(0, 0.7, 0))
+			loop_prop(fl, "scale", Vector3(0.9, 0.85, 0.9), Vector3(1.1, 1.2, 1.1), 0.35)
+			add(top, cyl(0.05, 0.05, 0.55, 8), brass, Vector3(0.0, 0.5, -0.34), Vector3(80, 0, 0))
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.6, -0.6)
+			top.add_child(mz)
+			root.set_meta("muzzle", mz)
+		"w_frost":  # a frost pump: an ice-blue tank with a hand pump and a nozzle
+			root.set_meta("kind", "pump")
+			add(top, cyl(0.28, 0.28, 0.6, 16), vivid(Color("7fd8ff"), 0.5, 0.3), Vector3(0, 0.34, 0.08))
+			add(top, sphere(0.28), vivid(Color("bdeaff"), 0.6, 0.25), Vector3(0, 0.64, 0.08))
+			add(top, torus(0.27, 0.32), iron, Vector3(0, 0.3, 0.08), Vector3(90, 0, 0))
+			var handle := add(top, box(Vector3(0.5, 0.05, 0.05), 0.2), iron, Vector3(0, 0.98, 0.08))
+			add(top, cyl(0.03, 0.03, 0.3, 6), iron, Vector3(0, 0.88, 0.08))
+			loop_prop(handle, "position:y", 0.94, 1.02, 0.6)
+			add(top, cyl(0.06, 0.06, 0.55, 8), brass, Vector3(0, 0.4, -0.38), Vector3(90, 0, 0))
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0.4, -0.7)
+			top.add_child(mz)
+			root.set_meta("muzzle", mz)
+		"w_tesla":  # a tesla coil: stacked copper rings under a glowing ball
+			root.set_meta("kind", "coil")
+			add(top, cyl(0.12, 0.2, 0.2, 12), iron, Vector3(0, 0.1, 0))
+			for i in 6:
+				add(top, torus(0.1 + 0.015 * i, 0.15 + 0.015 * i), brass, Vector3(0, 0.3 + i * 0.1, 0), Vector3(90, 0, 0))
+			add(top, cyl(0.08, 0.08, 0.7, 8), vivid(Color("3a3a42"), 0.0, 0.5), Vector3(0, 0.5, 0))
+			var orb := add(top, sphere(0.2), vivid(Color("ffe94a"), 2.4, 0.2), Vector3(0, 1.15, 0))
+			loop_prop(orb, "scale", Vector3.ONE * 0.9, Vector3.ONE * 1.12, 0.3)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 1.15, -0.1)
+			top.add_child(mz)
+			root.set_meta("muzzle", mz)
+		"w_fan":  # a fan cannon: a ducted fan on a short barrel
+			root.set_meta("kind", "fan")
+			add(top, box(Vector3(0.16, 0.35, 0.16), 0.2), wood_dark, Vector3(0, 0.18, 0.05))
+			var duct := Node3D.new()
+			duct.position = Vector3(0, 0.55, 0.0)
+			duct.rotation_degrees.x = 10.0
+			top.add_child(duct)
+			add(duct, cyl(0.34, 0.34, 0.5, 20), iron, Vector3(0, 0, 0), Vector3(90, 0, 0))
+			add(duct, torus(0.3, 0.38), brass, Vector3(0, 0, -0.26), Vector3(90, 0, 0))
+			var blades := Node3D.new()
+			duct.add_child(blades)
+			blades.position = Vector3(0, 0, -0.1)
+			for i in 4:
+				add(blades, box(Vector3(0.6, 0.12, 0.02), 0.1), vivid(col.lightened(0.2), 0.8, 0.4), Vector3(0, 0, 0), Vector3(0, 0, i * 45))
+			loop_prop(blades, "rotation_degrees:z", 0.0, 360.0, 0.5)
+			var mz := Node3D.new()
+			mz.position = Vector3(0, 0, -0.5)
+			duct.add_child(mz)
+			root.set_meta("muzzle", mz)
 		"fire":  # a catapult: the arm swings the loaded bucket up and over
 			root.set_meta("kind", "catapult")
 			for sx in [-1, 1]:

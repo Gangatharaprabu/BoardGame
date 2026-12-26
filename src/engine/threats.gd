@@ -178,6 +178,16 @@ static func minions_act(e: GameEngine, ev: Array) -> void:
 		if m.life <= 0:
 			continue
 		m.age += 1
+		if int(m.get("stripped", 0)) > 0:
+			m.stripped -= 1
+		if int(m.get("frozen", 0)) > 0 or int(m.get("stun", 0)) > 0:
+			var why := "frozen" if int(m.get("frozen", 0)) > 0 else "stunned"
+			if why == "frozen":
+				m.frozen -= 1
+			else:
+				m.stun -= 1
+			ev.append({"type": "minion_" + why, "uid": m.uid})
+			continue
 		var d := minion_def(e, m.kind)
 		match m.kind:
 			"swarmer":
@@ -317,7 +327,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 	var altitude_hit := false
 	if t.get("burrowed", false):
 		immune = "burrowed"
-	elif not alive_minions(e, "shielder").is_empty():
+	elif not _shielders(e).is_empty():
 		immune = "shield"
 	elif t.has("altitude") and t.altitude > 0 and not aa:
 		immune = "airborne"
@@ -332,6 +342,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 	if immune == "" and t.get("phase", 1) == 2 and role != "breaker":
 		raw2 *= float(t.powers.get("armour", 0.6))
 	var dmg2 := maxi(1, int(round(raw2)))
+	t["hit_ok"] = false
 	var ev_hit := {"type": "enemy_hit", "enemy": idx_of(e, t), "damage": 0, "life": t.life, "stunned": t.stun > 0, "crit": crit,
 		"effect": "strong" if mult > 1.0 else ("weak" if mult < 1.0 else ""), "immune": immune}
 	if immune != "":
@@ -356,6 +367,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 			ev.append({"type": "boss_fall", "enemy": idx_of(e, t), "rolls": t.grounded})
 		return
 	t.life = maxi(0, t.life - dmg2)
+	t["hit_ok"] = true
 	if combo.get("stunRolls", 0) > 0:
 		t.stun = int(combo.stunRolls)
 		ev_hit.stunned = true
@@ -368,6 +380,125 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 		var dust := int(e.data.board.sundustPerKill)
 		s.sundust += dust
 		ev.append({"type": "enemy_defeated", "enemy": idx_of(e, t), "sundust": dust})
+
+
+## Shielders whose shield is up (a stripped shield is down for a few rolls).
+static func _shielders(e: GameEngine) -> Array:
+	return alive_minions(e, "shielder").filter(func(m): return int(m.get("stripped", 0)) <= 0)
+
+
+static func _lv(arr: Array, level: int) -> float:
+	if arr.is_empty():
+		return 0.0
+	return float(arr[clampi(level - 1, 0, arr.size() - 1)])
+
+
+## The special effect of the towers that have one (burn, freeze and slow, stun, push), applied after their hit.
+static func weapon_effects(e: GameEngine, weapon_id: String, level: int, targets: Array, hit_damage: float, aa: bool, ev: Array) -> void:
+	var fx: Dictionary = e.weapon_def(weapon_id).get("effect", {})
+	if fx.is_empty():
+		return
+	var minions := _reachable_minions(e, aa)
+	var mains := targets.filter(func(t): return not _is_minion(t))
+	match str(fx.kind):
+		"burn":
+			var turns := int(_lv(fx.turns, level))
+			var tick := maxi(1, int(round(hit_damage * float(fx.pct))))
+			var burning: Array = []
+			for t in targets:
+				if _is_minion(t) or t.get("hit_ok", false):
+					burning.append(t)
+			if _lv(fx.get("spread", []), level) > 0:
+				for m in minions:
+					if not burning.has(m):
+						burning.append(m)
+			for t in burning:
+				t["burn"] = {"turns": turns, "tick": tick}
+				_status(e, t, "burn", turns, ev)
+		"freeze":
+			for t in mains:
+				if t.get("hit_ok", false):
+					t["slow"] = int(_lv(fx.slow, level))
+					_status(e, t, "slow", int(t.slow), ev)
+			var fz := int(_lv(fx.freeze, level))
+			if fz > 0:
+				for m in minions:
+					m["frozen"] = fz
+					_status(e, m, "freeze", fz, ev)
+		"stun":
+			var chance := _lv(fx.bossChance, level)
+			for t in mains:
+				if t.get("hit_ok", false) and e.rng.randf() < chance:
+					t.stun = maxi(int(t.stun), 1)
+					_status(e, t, "stun", 1, ev)
+			var n := int(_lv(fx.minions, level))
+			var order := minions.duplicate()
+			order.sort_custom(func(a, b): return SNIPER_ORDER.find(a.kind) < SNIPER_ORDER.find(b.kind))
+			for i in mini(n, order.size()):
+				order[i]["stun"] = 1
+				_status(e, order[i], "stun", 1, ev)
+		"push":
+			if _lv(fx.delay, level) > 0:
+				for en in e._alive_enemies():
+					if not en.charge.is_empty() and not en.charge.get("delayed", false):
+						en.charge.roll = int(en.charge.roll) + 1
+						en.charge["delayed"] = true
+						_status(e, en, "push", 1, ev)
+			if _lv(fx.minions, level) > 0:
+				for m in minions:
+					m["stun"] = 1
+					_status(e, m, "push", 1, ev)
+			var strip := int(_lv(fx.get("strip", []), level))
+			if strip > 0:
+				for m in alive_minions(e, "shielder"):
+					m["stripped"] = strip
+					_status(e, m, "strip", strip, ev)
+
+
+static func _status(e: GameEngine, t: Dictionary, status: String, turns: int, ev: Array) -> void:
+	var item := {"type": "status", "status": status, "turns": turns}
+	if _is_minion(t):
+		item["uid"] = t.uid
+	else:
+		item["enemy"] = idx_of(e, t)
+	ev.append(item)
+
+
+## Burning enemies and minions take their damage at the start of the demons' turn. Returns true if that ended the level.
+static func tick_burns(e: GameEngine, ev: Array) -> void:
+	var s := e.state
+	for m in s.minions:
+		if m.life > 0 and m.has("burn"):
+			var b: Dictionary = m.burn
+			m.life = maxi(0, m.life - int(b.tick))
+			b.turns -= 1
+			ev.append({"type": "burn_tick", "uid": m.uid, "damage": int(b.tick), "life": m.life, "left": b.turns})
+			if b.turns <= 0:
+				m.erase("burn")
+			if m.life <= 0:
+				var gold := int(minion_def(e, m.kind).get("gold", 5))
+				s.gold += gold
+				ev.append({"type": "minion_defeated", "uid": m.uid, "kind": m.kind, "gold": gold, "tile": m.tile})
+	s.minions = s.minions.filter(func(m): return m.life > 0)
+	for i in s.enemies.size():
+		var en: Dictionary = s.enemies[i]
+		if en.life > 0 and en.has("burn"):
+			var b2: Dictionary = en.burn
+			en.life = maxi(0, en.life - int(b2.tick))
+			b2.turns -= 1
+			ev.append({"type": "burn_tick", "enemy": i, "damage": int(b2.tick), "life": en.life, "left": b2.turns})
+			if b2.turns <= 0:
+				en.erase("burn")
+			if en.life > 0 and en.powers.has("phases"):
+				_check_phase(e, en, ev)
+			if en.life <= 0:
+				var dust := int(e.data.board.sundustPerKill)
+				s.sundust += dust
+				ev.append({"type": "enemy_defeated", "enemy": i, "sundust": dust})
+	if e._alive_enemies().is_empty() and s.status == "playing":
+		s.status = "won"
+		s.minions = []
+		ev.append({"type": "game_won", "rolls_used": s.rolls_used})
 
 
 static func _check_phase(e: GameEngine, t: Dictionary, ev: Array) -> void:

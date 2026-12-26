@@ -22,13 +22,15 @@ const TAN_EDGE := Color("0e0e12")
 const BAR_BG := Color("14151a")
 const BAR_BLUE := Color("19e3ff")
 const BAR_GREEN := Color("b6ff2e")
-const ICON_FILE := {"w_water": "water", "w_water2": "water2", "w_air": "air", "w_air2": "air", "w_shock": "shock", "w_shock2": "shock", "w_fire": "fire", "w_fire2": "fire"}
+const ICON_FILE := {"w_water": "water", "w_water2": "water2", "w_air": "air", "w_air2": "air", "w_shock": "shock", "w_shock2": "shock", "w_fire": "fire", "w_fire2": "fire", "w_torch": "torch", "w_frost": "frost", "w_tesla": "tesla", "w_fan": "fan"}
 
 
 const ICONS := {
 	"water": preload("res://assets/ui/towers/tw_water.png"), "water2": preload("res://assets/ui/towers/tw_water2.png"),
 	"air": preload("res://assets/ui/towers/tw_air.png"), "shock": preload("res://assets/ui/towers/tw_shock.png"),
 	"fire": preload("res://assets/ui/towers/tw_fire.png"),
+	"torch": preload("res://assets/ui/towers/tw_torch.png"), "frost": preload("res://assets/ui/towers/tw_frost.png"),
+	"tesla": preload("res://assets/ui/towers/tw_tesla.png"), "fan": preload("res://assets/ui/towers/tw_fan.png"),
 }
 
 

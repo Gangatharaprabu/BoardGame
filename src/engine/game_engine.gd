@@ -735,6 +735,7 @@ func _fire(tile: int, ev: Array) -> void:
 	var many := targets.size() > 1
 	for t in targets:
 		Threats.hit(self, t, base, element, role, aa, combo, many, ev)
+	Threats.weapon_effects(self, w.id, Threats.effective_level(self, tile), targets, base, aa, ev)
 	state.minions = state.minions.filter(func(m): return m.life > 0)
 
 	state.last_weapon_element = "" if double else element
@@ -762,6 +763,9 @@ func _enemy_phase(ev: Array) -> void:
 			state.hazards.erase(tile)
 			ev.append({"type": "hazard_expired", "tile": tile})
 
+	Threats.tick_burns(self, ev)
+	if state.status != "playing":
+		return
 	for i in state.enemies.size():
 		var e: Dictionary = state.enemies[i]
 		if e.life <= 0:
@@ -785,12 +789,19 @@ func _enemy_phase(ev: Array) -> void:
 		elif not path_kinds.is_empty():
 			kinds = path_kinds
 		var count := int(atk.tilesPerRoll) * (2 if int(e.get("phase", 1)) >= 4 else 1)
+		var was_slowed := int(e.get("slow", 0)) > 0
+		if was_slowed:
+			# a slowed demon throws one hazard fewer this roll
+			e.slow -= 1
+			count = maxi(0, count - 1)
+			ev.append({"type": "enemy_slowed", "enemy": i, "left": e.slow})
 		var placed := []
 		for n in count:
 			var h := _place_hazard(e, atk, kinds)
 			if not h.is_empty():
 				placed.append(h)
-		ev.append({"type": "enemy_attack", "enemy": i, "hazards": placed})
+		if not (was_slowed and count == 0):
+			ev.append({"type": "enemy_attack", "enemy": i, "hazards": placed})
 	Threats.after_demons(self, ev)
 
 

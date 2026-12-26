@@ -1839,7 +1839,7 @@ func refresh() -> void:
 			p.brackets.visible = false
 			p.rim.visible = true
 			if p.weapon == null:
-				var wn := Models.weapon(w.element, int(pad.level), int(w.get("tier", 1)))
+				var wn := Models.weapon(w.element, int(pad.level), int(w.get("tier", 1)), str(w.id))
 				p["look"] = look
 				wn.rotation.y = atan2(outward(t).x, outward(t).z)  # the weapon faces the middle of the board
 				wn.position = Vector3(0, 0.08, 0)
@@ -2657,6 +2657,17 @@ func _play(events: Array) -> void:
 				await _minion_gone(e.uid, "", false)
 			"enemy_healed":
 				_play_healed(e)
+			"status":
+				_play_status(e)
+				await _wait(0.12)
+			"burn_tick":
+				_play_burn_tick(e)
+				await _wait(0.3)
+			"minion_frozen", "minion_stunned":
+				_minion_skips(e)
+			"enemy_slowed":
+				if enemy_nodes.has(e.enemy):
+					vfx.float_text(enemy_nodes[e.enemy].node.position + Vector3(0, 2.4, 0), "SLOWED", Color("6fd0ff"), 44)
 			"pad_damaged":
 				_pad_hurt(e.tile, "-%d" % int(e.amount))
 				refresh()
@@ -3478,6 +3489,55 @@ func _minion_exploded(e: Dictionary) -> void:
 		vfx.flash(pp, Color("ffb347"), 4.0, 0.4)
 		vfx.camera_shake(cam, 0.4, 0.35)
 	await _wait(0.3)
+
+
+## What a status looks like when it lands: a tag over the target in the status's own colour and a small burst.
+const STATUS_LOOK := {
+	"burn": ["BURNING", "fire"], "slow": ["SLOWED", "water"], "freeze": ["FROZEN", "water"], "stun": ["STUNNED", "shock"],
+	"push": ["PUSHED", "air"], "strip": ["SHIELD OFF", "air"],
+}
+
+
+func _status_pos(e: Dictionary) -> Vector3:
+	if e.has("uid"):
+		if minion_nodes.has(e.uid):
+			return minion_nodes[e.uid].node.position + Vector3(0, 1.4, 0)
+	elif enemy_nodes.has(e.get("enemy", -1)):
+		return enemy_nodes[e.enemy].node.position + Vector3(0, 2.4, 0)
+	return Vector3.INF
+
+
+func _play_status(e: Dictionary) -> void:
+	var at := _status_pos(e)
+	if at == Vector3.INF or not STATUS_LOOK.has(e.status):
+		return
+	var look: Array = STATUS_LOOK[e.status]
+	vfx.burst(at, look[1], 0.7)
+	vfx.float_text(at + Vector3(0, 0.4, 0), look[0], vfx.paint_of(look[1]), 40)
+
+
+func _play_burn_tick(e: Dictionary) -> void:
+	var at := _status_pos(e)
+	if at == Vector3.INF:
+		return
+	vfx.burst(at, "fire", 0.5)
+	vfx.float_text(at, "-%d" % int(e.damage), Color("ff8a2a"), 40)
+	if e.has("uid") and minion_nodes.has(e.uid):
+		var mn: Dictionary = minion_nodes[e.uid]
+		var frac := clampf(float(e.life) / float(mn.max), 0.0, 1.0)
+		mn.fill.scale.x = maxf(0.02, frac)
+		mn.fill.position.x = -0.38 * (1.0 - frac)
+		vfx.hit_flash(mn.mesh, 2.0)
+	elif e.has("enemy"):
+		refresh()
+
+
+func _minion_skips(e: Dictionary) -> void:
+	if not minion_nodes.has(e.uid):
+		return
+	var mn: Dictionary = minion_nodes[e.uid]
+	var frozen: bool = e.type == "minion_frozen"
+	vfx.float_text(mn.node.position + Vector3(0, 1.4, 0), "FROZEN" if frozen else "ZAP", Color("6fd0ff") if frozen else Color("ffe94a"), 36)
 
 
 func _minion_hit(e: Dictionary) -> void:

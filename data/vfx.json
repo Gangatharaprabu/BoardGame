@@ -238,6 +238,143 @@
     "kind": "tornado",
     "area": true
    }
+  ],
+  "w_torch": [
+   {
+    "kind": "volley",
+    "n": 8,
+    "gap": 0.02,
+    "size": 0.12,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.1
+   },
+   {
+    "kind": "volley",
+    "n": 16,
+    "gap": 0.02,
+    "size": 0.15,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.2
+   },
+   {
+    "kind": "volley",
+    "n": 26,
+    "gap": 0.02,
+    "size": 0.17,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.3
+   },
+   {
+    "kind": "throw",
+    "obj": "gascan",
+    "scale": 1.2
+   },
+   {
+    "kind": "volley",
+    "n": 44,
+    "gap": 0.02,
+    "size": 0.22,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.45
+   }
+  ],
+  "w_frost": [
+   {
+    "kind": "throw",
+    "obj": "water_balloon",
+    "scale": 0.8
+   },
+   {
+    "kind": "throw",
+    "obj": "water_balloon",
+    "n": 2
+   },
+   {
+    "kind": "volley",
+    "n": 20,
+    "gap": 0.02,
+    "size": 0.14,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.3
+   },
+   {
+    "kind": "erupt",
+    "el": "ice",
+    "area": true,
+    "at_each": true,
+    "n": 1,
+    "shape": "spike"
+   },
+   {
+    "kind": "wave",
+    "el": "ice",
+    "area": true,
+    "h": 1.5,
+    "w": 3.0,
+    "secs": 0.9
+   }
+  ],
+  "w_tesla": [
+   {
+    "kind": "bolt",
+    "flickers": 1,
+    "width": 0.1
+   },
+   {
+    "kind": "bolt",
+    "flickers": 3,
+    "width": 0.14
+   },
+   {
+    "kind": "ground_bolt"
+   },
+   {
+    "kind": "chain",
+    "area": true
+   },
+   {
+    "kind": "chain",
+    "area": true,
+    "ball": true
+   }
+  ],
+  "w_fan": [
+   {
+    "kind": "throw",
+    "obj": "plane",
+    "scale": 0.8
+   },
+   {
+    "kind": "volley",
+    "n": 12,
+    "gap": 0.02,
+    "size": 0.1,
+    "secs": 0.3,
+    "arc": 0.3,
+    "jit": 0.25
+   },
+   {
+    "kind": "wave",
+    "area": true,
+    "h": 1.1,
+    "w": 2.4,
+    "secs": 0.7,
+    "el": "air",
+    "alpha": 0.45
+   },
+   {
+    "kind": "throw",
+    "obj": "record"
+   },
+   {
+    "kind": "tornado",
+    "area": true
+   }
   ]
  },
  "combos": {

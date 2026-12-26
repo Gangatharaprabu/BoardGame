@@ -6,7 +6,7 @@ func _init() -> void:
 	root.add_child(main)
 	for i in 10:
 		await process_frame
-	var ids := ["w_fire", "w_fire2", "w_water", "w_water2", "w_shock", "w_shock2", "w_air", "w_air2"]
+	var ids := ["w_fire", "w_fire2", "w_water", "w_water2", "w_shock", "w_shock2", "w_air", "w_air2", "w_torch", "w_frost", "w_tesla", "w_fan"]
 	var from: Vector3 = main.tile_pos(1) + Vector3(0, 1.4, 0)
 	var aims: Array = []
 	for e in main.enemy_nodes:
