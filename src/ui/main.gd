@@ -2731,7 +2731,7 @@ func _twox_on() -> void:
 	g.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
 	var disc := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(2.9, 2.9)
+	pm.size = Vector2(1.9, 1.9)
 	disc.mesh = pm
 	var dm := StandardMaterial3D.new()
 	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -2746,12 +2746,12 @@ func _twox_on() -> void:
 	var tag := Label3D.new()
 	tag.text = "2X"
 	tag.font_size = 130
-	tag.pixel_size = 0.0085
+	tag.pixel_size = 0.0056
 	tag.modulate = Color("ffd400")
 	tag.outline_size = 24
 	tag.outline_modulate = Color("0e0e12")
 	tag.rotation_degrees = Vector3(-90, 45, 0)
-	tag.position = Vector3(0.62, 0.16, 0.62)
+	tag.position = Vector3(0.4, 0.16, 0.4)
 	tag.render_priority = 7
 	tag.outline_render_priority = 6
 	tag.shaded = false
