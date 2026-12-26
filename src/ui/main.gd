@@ -120,6 +120,12 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var finale_pending := false
+var finale_spot := Vector3.ZERO
+var finale_parts: Array = []
+var kill_button: Button
+var flash_rect: ColorRect
+signal kill_pressed
 var end_reward_rows: Array = []
 
 
@@ -772,6 +778,11 @@ func _build_enemies() -> void:
 	for uid in minion_nodes.keys():
 		minion_nodes[uid].node.queue_free()
 	minion_nodes.clear()
+	for p in finale_parts:
+		if is_instance_valid(p):
+			p.queue_free()
+	finale_parts.clear()
+	finale_pending = false
 	for t in charge_marks.keys():
 		charge_marks[t].queue_free()
 	charge_marks.clear()
@@ -1328,6 +1339,40 @@ func _build_ui() -> void:
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	roll_button.add_child(roll_icon)
 	root.add_child(roll_button)
+	kill_button = Button.new()
+	kill_button.text = "KILL"
+	kill_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	kill_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	kill_button.offset_left = -76
+	kill_button.offset_right = 76
+	kill_button.offset_top = -200
+	kill_button.offset_bottom = -64
+	kill_button.pivot_offset = Vector2(76, 68)
+	for st in ["normal", "hover", "pressed", "focus"]:
+		var ksb := StyleBoxFlat.new()
+		ksb.bg_color = Color("ff2d95") if st != "pressed" else Color("c81d72")
+		ksb.set_corner_radius_all(40)
+		ksb.set_border_width_all(7)
+		ksb.border_width_bottom = 11
+		ksb.border_color = Color("0e0e12")
+		ksb.shadow_color = Color(0, 0, 0, 0.35)
+		ksb.shadow_size = 8
+		kill_button.add_theme_stylebox_override(st, ksb)
+	kill_button.add_theme_font_size_override("font_size", 40)
+	kill_button.add_theme_color_override("font_color", Color.WHITE)
+	kill_button.add_theme_color_override("font_hover_color", Color.WHITE)
+	kill_button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	kill_button.add_theme_constant_override("outline_size", 8)
+	kill_button.add_theme_color_override("font_outline_color", Color("0e0e12"))
+	kill_button.visible = false
+	kill_button.pressed.connect(func(): kill_pressed.emit())
+	root.add_child(kill_button)
+	flash_rect = ColorRect.new()
+	flash_rect.color = Color.WHITE
+	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_rect.visible = false
+	root.add_child(flash_rect)
 	reroll_button = Button.new()
 	reroll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	reroll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -3187,8 +3232,8 @@ func _finisher() -> void:
 		return
 	var base := cam.size
 	Engine.time_scale = 0.3
-	var tw: Tween = create_tween().set_ignore_time_scale(true)
-	tw.tween_property(cam, "size", base * 0.86, 0.2)
+	var tw: Tween = create_tween()
+	tw.tween_property(cam, "size", base * 0.86, 0.06)  # tweens run in game time, which is slowed to 30%
 	await get_tree().create_timer(0.6, true, false, true).timeout
 	Engine.time_scale = 1.0
 	var tb := create_tween()
@@ -3196,6 +3241,9 @@ func _finisher() -> void:
 
 
 func _play_defeated(e: Dictionary) -> void:
+	if engine.state.status == "won" and anim_speed <= 3.0:
+		await _finale_burst(e.enemy)
+		return
 	await _finisher()
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var elem: String = engine.state.enemies[e.enemy].element
@@ -3776,6 +3824,8 @@ func _check_end() -> void:
 	var s := engine.state
 	if s.status == "playing":
 		return
+	if finale_pending:
+		await _finale_kill()
 	end_panel.visible = true
 	end_busy = false
 	for c in end_rows.get_children():
@@ -3931,3 +3981,154 @@ func _on_end_pressed(_to_map := false) -> void:
 	end_panel.visible = false
 	end_panel.modulate.a = 1.0
 	_show_panel("map")
+
+
+# ------------------------------------------------------------------ the finale: burst, KILL, blast, skulls
+
+## The boss and every minion burst where they stand; their parts fall and lie on the floor until the KILL is tapped.
+func _finale_burst(idx: int) -> void:
+	await _finisher()
+	var en: Dictionary = enemy_nodes[idx]
+	var elem: String = engine.state.enemies[idx].element
+	var col := vfx.color_of(elem)
+	finale_spot = (en.node as Node3D).position
+	var pos: Vector3 = finale_spot + Vector3(0, 1.0, 0)
+	vfx.burst(pos, elem, 3.0)
+	vfx.dust(finale_spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 18)
+	vfx.ring(finale_spot + Vector3(0, 0.2, 0), col, 4.0, 0.7, 0.2)
+	vfx.flash(pos, col, 6.0, 0.5)
+	vfx.camera_shake(cam, 0.6, 0.45)
+	_spawn_parts(finale_spot, 16, 0.22, 0.5, [col, Color("6d6f7a"), Color("3b3d47"), Color("ff2d95")], 2.0)
+	(en.node as Node3D).visible = false
+	for uid in minion_nodes.keys():
+		var mn: Dictionary = minion_nodes[uid]
+		var node: Node3D = mn.node
+		vfx.burst(node.position + Vector3(0, 0.8, 0), elem, 1.2)
+		_spawn_parts(node.position, 6, 0.1, 0.24, [mn.mesh.get_surface_override_material(0).albedo_color if mn.mesh is MeshInstance3D and mn.mesh.get_surface_override_material(0) is StandardMaterial3D else Color("8a8d99"), Color("3b3d47"), Color("ff2d95")], 1.2)
+		node.queue_free()
+	minion_nodes.clear()
+	finale_pending = true
+	await _wait(0.9)
+
+
+func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
+	for i in count:
+		var sz := randf_range(smin, smax)
+		var mi := MeshInstance3D.new()
+		mi.mesh = Models.box(Vector3(sz, sz * randf_range(0.5, 1.3), sz * randf_range(0.6, 1.2)), 0.2, 0.04)
+		mi.material_override = Models.mat(colors[i % colors.size()], 0.0, 0.7)
+		add_child(mi)
+		var a := randf() * TAU
+		var r := randf_range(0.3, radius)
+		var start := origin + Vector3(randf_range(-0.3, 0.3), randf_range(0.5, 1.6), randf_range(-0.3, 0.3))
+		var land := origin + Vector3(cos(a) * r, sz * 0.4 + 0.05, sin(a) * r)
+		mi.position = start
+		mi.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		finale_parts.append(mi)
+		var spin := Vector3(randf_range(-6, 6), randf_range(-6, 6), randf_range(-6, 6))
+		var tw := create_tween()
+		var secs := randf_range(0.5, 0.8) / anim_speed
+		tw.tween_method(func(t: float):
+			if is_instance_valid(mi):
+				mi.position = start.lerp(land, t) + Vector3(0, sin(PI * t) * 1.6, 0)
+				mi.rotation += spin * 0.016, 0.0, 1.0, secs)
+		tw.tween_property(mi, "position:y", land.y + 0.14, 0.09 / anim_speed)
+		tw.tween_property(mi, "position:y", land.y, 0.09 / anim_speed)
+
+
+## Shows KILL where the dice button was and waits for a tap, then plays the blast, the skulls and the pause before the win panel.
+func _finale_kill() -> void:
+	finale_pending = false
+	busy = true
+	roll_button.visible = false
+	reroll_button.visible = false
+	kill_button.visible = true
+	var pulse := create_tween().set_loops()
+	pulse.tween_property(kill_button, "scale", Vector2(1.08, 1.08), 0.35)
+	pulse.tween_property(kill_button, "scale", Vector2.ONE, 0.35)
+	await kill_pressed
+	pulse.kill()
+	kill_button.scale = Vector2.ONE
+	kill_button.visible = false
+	roll_button.visible = true
+	var spot := finale_spot
+	# a bolt drops from the top of the screen
+	var bolt := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.3
+	cyl.bottom_radius = 0.45
+	cyl.height = 14.0
+	var bm := Models.mat(Color("fff3b0"), 3.0, 0.3)
+	bolt.mesh = cyl
+	bolt.material_override = bm
+	bolt.position = spot + Vector3(0, 21.0, 0)
+	add_child(bolt)
+	var drop := create_tween()
+	drop.tween_property(bolt, "position:y", spot.y + 7.0, 0.35 / anim_speed).set_ease(Tween.EASE_IN)
+	await drop.finished
+	# the big blast
+	bolt.queue_free()
+	var white := Color("ffffff")
+	vfx.flash(spot + Vector3(0, 1.0, 0), white, 12.0, 0.7)
+	vfx.ring(spot + Vector3(0, 0.2, 0), Color("ffd23f"), 7.0, 0.8, 0.3)
+	vfx.ring(spot + Vector3(0, 0.2, 0), white, 4.5, 0.6, 0.25)
+	vfx.burst(spot + Vector3(0, 1.0, 0), "fire", 4.0)
+	vfx.dust(spot + Vector3(0, 0.3, 0), 4.0, Color("cdbd9a"), 24)
+	vfx.camera_shake(cam, 1.0, 0.6)
+	flash_rect.modulate.a = 1.0
+	flash_rect.visible = true
+	create_tween().tween_property(flash_rect, "modulate:a", 0.0, 0.6 / anim_speed)
+	for p in finale_parts:
+		if is_instance_valid(p):
+			p.queue_free()
+	finale_parts.clear()
+	await _wait(0.25)
+	# smoke and two skulls
+	_skull_rise(spot, 2.2, 0.0)
+	_skull_rise(spot + Vector3(0.3, 0, 0.1), 1.2, 0.55)
+	for i in 14:
+		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 10)
+		await _wait(0.09)
+	await _wait(1.0)
+	# a short pause, then the win panel
+	await _wait(1.2)
+	busy = false
+
+
+func _skull_rise(spot: Vector3, size: float, delay: float) -> void:
+	await _wait(delay)
+	var sk := Node3D.new()
+	var bone := Models.mat(Color("f3efe0"), 0.5, 0.6)
+	var hole := Models.mat(Color("0e0e12"), 0.0, 0.9)
+	for m in [bone, hole]:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	sk.add_child(_skull_part(Models.sphere(0.5), bone, Vector3(0, 0.1, 0)))
+	sk.add_child(_skull_part(Models.box(Vector3(0.55, 0.28, 0.5), 0.3, 0.06), bone, Vector3(0, -0.42, 0.02)))
+	for sx in [-1.0, 1.0]:
+		sk.add_child(_skull_part(Models.sphere(0.13), hole, Vector3(0.2 * sx, 0.08, 0.38)))
+	sk.add_child(_skull_part(Models.box(Vector3(0.1, 0.14, 0.06), 0.2, 0.02), hole, Vector3(0, -0.12, 0.47)))
+	for i in 4:
+		sk.add_child(_skull_part(Models.box(Vector3(0.05, 0.14, 0.05), 0.1, 0.01), hole, Vector3(-0.15 + i * 0.1, -0.5, 0.27)))
+	add_child(sk)
+	var d := cam.global_position - spot
+	sk.rotation.y = atan2(d.x, d.z)
+	sk.scale = Vector3.ONE * size
+	sk.position = spot + Vector3(0, 1.4 * size, 0)
+	var rise := create_tween().set_parallel(true)
+	var secs := 1.5 / anim_speed
+	rise.tween_property(sk, "position:y", sk.position.y + 2.2, secs).set_ease(Tween.EASE_OUT)
+	rise.tween_property(sk, "scale", Vector3.ONE * size * 1.25, secs)
+	rise.tween_method(func(a: float):
+		bone.albedo_color.a = a
+		hole.albedo_color.a = a, 1.0, 0.0, secs).set_delay(secs * 0.35)
+	await rise.finished
+	sk.queue_free()
+
+
+func _skull_part(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
