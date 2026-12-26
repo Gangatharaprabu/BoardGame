@@ -6,7 +6,7 @@ func _init() -> void:
 	root.add_child(main)
 	for i in 10:
 		await process_frame
-	main._reward_popup(main.tile_pos(7) + Vector3(0, 2.6, 0), "res://assets/ui/icon_coin.png", "+50", Color("ffd400"))
+	main._reward_popup(main.tile_pos(7) + Vector3(0, 2.6, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 	await create_timer(0.45).timeout
 	root.get_viewport().get_texture().get_image().save_png(out + "/popup_a.png")
 	await create_timer(0.7).timeout

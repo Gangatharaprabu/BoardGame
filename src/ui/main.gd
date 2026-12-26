@@ -1691,6 +1691,7 @@ func _play_chest(e: Dictionary) -> void:
 		"coins": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ffd400"))
 		"gem": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ff2d95"))
 		"scroll": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
+		"card": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 		_: vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
 	vfx.burst(rw.position, "shock", 1.8)
 	vfx.ring(Vector3(base.x, 0.15, base.z), tint, 2.4, 0.5, 0.2)
@@ -1703,13 +1704,13 @@ func _play_chest(e: Dictionary) -> void:
 
 
 ## "icon +N" popping up over a chest: it scales in, hangs for a moment, drifts up and fades out.
-func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color) -> void:
+func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color, size := 1.0) -> void:
 	var n := Node3D.new()
 	n.position = pos
 	add_child(n)
 	var spr := Sprite3D.new()
 	spr.texture = load(icon_path)
-	spr.pixel_size = 0.0042
+	spr.pixel_size = 0.85 / float(spr.texture.get_width())
 	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	spr.no_depth_test = true
 	spr.shaded = false
@@ -1726,10 +1727,10 @@ func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color
 	l.modulate = color
 	l.position = Vector3(0.25, 0, 0)
 	n.add_child(l)
-	n.scale = Vector3.ONE * 0.2
+	n.scale = Vector3.ONE * 0.2 * size
 	var tw := create_tween()
-	tw.tween_property(n, "scale", Vector3.ONE * 1.15, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(n, "scale", Vector3.ONE, 0.1 / anim_speed)
+	tw.tween_property(n, "scale", Vector3.ONE * 1.15 * size, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", Vector3.ONE * size, 0.1 / anim_speed)
 	tw.tween_interval(0.5 / anim_speed)
 	tw.set_parallel(true)
 	tw.tween_property(n, "position:y", pos.y + 1.2, 0.7 / anim_speed).set_ease(Tween.EASE_OUT)
@@ -2441,7 +2442,7 @@ func _play(events: Array) -> void:
 					banner.text = ""
 			"gold":
 				gold_label.text = str(engine.state.gold)
-				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.0, 0), "+%d" % e.amount, Color("ffd23f"), 30)
+				_reward_popup(tile_pos(e.tile) + Vector3(0, 1.4, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.amount), Color("ffd400"), 0.6)
 			"scroll_spawned":
 				_sync_scroll(true)
 				_say("A gig ticket appeared on the board!")
@@ -2458,7 +2459,7 @@ func _play(events: Array) -> void:
 				var sp := tile_pos(e.tile)
 				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)
 				vfx.ring(sp + Vector3(0, 0.1, 0), Color("ffe08a"), 1.8, 0.5)
-				vfx.float_text(sp + Vector3(0, 1.8, 0), "+1 GIG TICKET", Color("fff3c4"), 48)
+				_reward_popup(sp + Vector3(0, 2.0, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
 				_sync_scroll(false)
 				scroll_label.text = str(engine.state.scrolls)
 				_say("You grabbed a gig ticket. Spend it on gear in the Hero menu.")
@@ -2470,7 +2471,7 @@ func _play(events: Array) -> void:
 				var cel: String = engine.weapon_def(e.tower).element
 				vfx.burst(cp + Vector3(0, 0.6, 0), cel, 1.4)
 				vfx.ring(cp + Vector3(0, 0.1, 0), Color("d9b8ff"), 1.8, 0.5)
-				vfx.float_text(cp + Vector3(0, 1.8, 0), "NEW TOWER!" if e.found else "+1 CARD", Color("f3e4ff"), 48)
+				_reward_popup(cp + Vector3(0, 2.0, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 				_sync_card(false)
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
