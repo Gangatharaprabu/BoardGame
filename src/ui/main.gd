@@ -1866,6 +1866,7 @@ func refresh() -> void:
 
 	hero_screen.refresh()
 	tower_screen.refresh()
+	HeroGear.dress_if_changed(hero, engine)
 	_update_weak_tag()
 
 	for i in enemy_nodes.size():

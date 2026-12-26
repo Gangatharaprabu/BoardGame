@@ -660,6 +660,8 @@ func refresh() -> void:
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
+	if hero_model != null:
+		HeroGear.dress_if_changed(hero_model, engine)
 
 	for slot in SLOTS:
 		var cell: ItemCell = slot_cells[slot]
