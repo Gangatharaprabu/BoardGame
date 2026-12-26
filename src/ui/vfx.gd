@@ -763,41 +763,63 @@ func paint_up(pos: Vector3, color: Color, height := 1.8, radius := 0.75) -> void
 		dt.tween_callback(d.queue_free)
 
 
-## Sticky paint splats on a creature's body that run down in drips, then fade.
+## Sticky paint splats on a creature's body that run down in long drips, hang there for a moment, then fade.
 func body_splats(node: Node3D, color: Color, count := 3, scale := 1.0) -> void:
 	if node == null or not is_instance_valid(node):
 		return
 	for i in count:
 		var holder := Node3D.new()
-		holder.position = Vector3(randf_range(-0.5, 0.5), randf_range(0.8, 1.9), randf_range(0.35, 0.6))
+		holder.position = Vector3(randf_range(-0.55, 0.55), randf_range(1.2, 2.2), randf_range(0.4, 0.65))
 		node.add_child(holder)
-		var r := randf_range(0.16, 0.26) * scale
-		var blob := MeshInstance3D.new()
-		blob.mesh = _blob_mesh(1.0)
-		blob.material_override = paint_mat(color)
-		blob.scale = Vector3(r * 2.0, r * 1.7, r * 0.8)
-		holder.add_child(blob)
-		var drip := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.5
-		cm.bottom_radius = 0.5
-		cm.height = 1.0
-		cm.radial_segments = 8
-		drip.mesh = cm
-		drip.material_override = paint_mat(color)
-		drip.scale = Vector3(r * 0.6, 0.01, r * 0.5)
-		drip.position = Vector3(0, -r * 0.3, 0.02)
-		holder.add_child(drip)
+		var r := randf_range(0.3, 0.42) * scale
+		# the splat: one big flat blob with smaller ones around it
+		var parts := [[Vector3.ZERO, 1.0]]
+		for k in 4:
+			var a := float(k) / 4.0 * TAU + randf() * 0.6
+			parts.append([Vector3(cos(a), sin(a) * 0.8, 0.0) * r * 1.15, randf_range(0.28, 0.45)])
+		for pt in parts:
+			var blob := MeshInstance3D.new()
+			blob.mesh = _blob_mesh(1.0)
+			blob.material_override = paint_mat(color)
+			var br: float = r * float(pt[1])
+			blob.scale = Vector3(br * 2.0, br * 1.8, br * 0.7)
+			blob.position = pt[0]
+			holder.add_child(blob)
+		# two drips, one long and one short, each ending in a round bead
+		var drips: Array = []
+		for k in 2:
+			var drip := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.5
+			cm.bottom_radius = 0.5
+			cm.height = 1.0
+			cm.radial_segments = 8
+			drip.mesh = cm
+			drip.material_override = paint_mat(color)
+			drip.position = Vector3((-0.35 if k == 0 else 0.4) * r, -r * 0.4, 0.04)
+			holder.add_child(drip)
+			var bead := MeshInstance3D.new()
+			bead.mesh = _blob_mesh(1.0)
+			bead.material_override = paint_mat(color)
+			holder.add_child(bead)
+			drips.append([drip, bead, (1.0 if k == 0 else 0.55) * randf_range(0.9, 1.2)])
 		holder.scale = Vector3.ZERO
 		var tw := host.create_tween()
-		tw.tween_property(holder, "scale", Vector3.ONE, 0.12 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(holder, "scale", Vector3.ONE, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		tw.tween_method(func(k: float):
-			if is_instance_valid(drip):
-				var len := k * randf_range(0.45, 0.8) + 0.01
-				drip.scale = Vector3(r * 0.6, len, r * 0.5)
-				drip.position = Vector3(0, -r * 0.3 - len * 0.5, 0.02), 0.0, 1.0, 0.7 / spd())
-		tw.tween_interval(0.5 / spd())
-		tw.tween_property(holder, "scale", Vector3.ZERO, 0.3 / spd())
+			for d in drips:
+				var drip: MeshInstance3D = d[0]
+				var bead: MeshInstance3D = d[1]
+				if not is_instance_valid(drip):
+					return
+				var len: float = k * 1.1 * float(d[2]) * scale + 0.01
+				var w := r * 0.34
+				drip.scale = Vector3(w, len, w * 0.8)
+				drip.position.y = -r * 0.4 - len * 0.5
+				bead.scale = Vector3(w * 1.9, w * 2.2, w * 1.6)
+				bead.position = Vector3(drip.position.x, -r * 0.4 - len, 0.04), 0.0, 1.0, 0.9 / spd()).set_ease(Tween.EASE_OUT)
+		tw.tween_interval(1.1 / spd())
+		tw.tween_property(holder, "scale", Vector3.ZERO, 0.35 / spd())
 		tw.tween_callback(holder.queue_free)
 
 

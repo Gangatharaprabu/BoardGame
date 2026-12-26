@@ -3019,7 +3019,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
 	vfx.hit_flash(en.mesh, 2.5)
 	if not last_fire.get("thrown", false):
-		vfx.body_splats(en.node, vfx.paint_of(elem), 3 if big else 2)
+		vfx.body_splats(en.node, vfx.paint_of(elem), 4 if big else 3)
 	var crit: bool = e.get("crit", false)
 	if crit:
 		# a critical hit: bigger gold number, a CRITICAL tag, extra sparks, ring and shake
