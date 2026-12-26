@@ -525,6 +525,20 @@ func test_multiplier() -> void:
 			boosted = x.damage
 	check(boosted >= base_dmg * 2 - 1, "the next attack does double damage")
 	check(float(e.state.attack_mult) == 1.0, "the multiplier is used up by one attack")
+	# a 2X only lasts one turn: armed on a 2X tile, then a roll that reaches no tower lets it fizzle
+	var e2 := fresh()
+	e2.state.attack_mult = 2.0
+	e2.state.hero.pos = 0
+	var plain_roll := -1
+	for r in range(1, 7):
+		var t := (0 + r) % GameEngine.RING
+		if GameEngine.tile_kind(t) == "step" and not GameEngine.pad_tiles().has(t) and not e2.multiplier_tiles().has(t):
+			plain_roll = r
+			break
+	if plain_roll > 0:
+		var ev2: Array = e2.roll(plain_roll)
+		check(float(e2.state.attack_mult) == 1.0, "an unused 2X expires after one turn")
+		check(ev2.any(func(x): return x.type == "multiplier_expired"), "the expiry is reported")
 
 
 func test_crit() -> void:

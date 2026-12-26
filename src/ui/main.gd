@@ -39,7 +39,8 @@ var _summoned := false  # the demon already did its summoning pose this roll
 var _callouts := {}     # minion kinds already announced during this roll
 var hero_fire: CPUParticles3D
 var hero_ice: Node3D
-var twox_tag: Label3D
+var twox_glow: Node3D
+var twox_chip: Control
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
 const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
@@ -1797,9 +1798,8 @@ func _region_name() -> String:
 
 func refresh() -> void:
 	var s := engine.state
-	if twox_tag != null and is_instance_valid(twox_tag) and float(s.get("attack_mult", 1.0)) <= 1.0:
-		twox_tag.queue_free()
-		twox_tag = null
+	if (twox_glow != null or twox_chip != null) and float(s.get("attack_mult", 1.0)) <= 1.0:
+		_twox_off("quiet")
 	node_label.text = "%s  %d  %s" % [_region_name(), level_index + 1, level_info(level_id).node]
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
@@ -2510,10 +2510,13 @@ func _play(events: Array) -> void:
 				_sync_scroll(true)
 				_say("A gig ticket appeared on the board!")
 			"multiplier_armed":
-				var mp := tile_pos(e.tile)
-				_spray_2x()
+				_twox_on()
+				await _wait(0.35)
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
+			"multiplier_expired":
+				_twox_off("expired")
+				await _wait(0.7)
 			"chest_opened":
 				await _play_chest(e)
 			"scroll_collected":
@@ -2685,34 +2688,111 @@ func _play_enemy_attack(e: Dictionary) -> void:
 		await get_tree().process_frame
 
 
-## "2X" spray-painted over the hero's head, letter by letter. It stays until the boosted attack is used.
-func _spray_2x() -> void:
-	if twox_tag != null and is_instance_valid(twox_tag):
-		twox_tag.queue_free()
-	var l := Label3D.new()
+## The 2X bonus is on: a gold glow wraps the hero and a pink "2X" chip sits by their portrait.
+func _twox_on() -> void:
+	_twox_off("quiet")
+	var g := Node3D.new()
+	hero.add_child(g)
+	var orb := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	orb.mesh = sm
+	var om := vfx.glow(Color("ffd400"), 0.2)
+	orb.material_override = om
+	orb.position = Vector3(0, 1.1, 0)
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(orb)
+	var rg := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.88
+	tm.outer_radius = 1.0
+	rg.mesh = tm
+	var rm := vfx.glow(Color("ffd400"), 0.85)
+	rg.material_override = rm
+	rg.scale = Vector3(1.15, 0.5, 1.15)
+	rg.position = Vector3(0, 0.12, 0)
+	rg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(rg)
+	var sp := vfx.dust(Vector3.ZERO, 0.35, Color("ffd400"), 6, true)
+	sp.get_parent().remove_child(sp)
+	sp.position = Vector3(0, 0.3, 0)
+	g.add_child(sp)
+	g.set_meta("mats", [om, rm])
+	g.set_meta("sparks", sp)
+	twox_glow = g
+	g.scale = Vector3.ONE * 0.1
+	var tw := g.create_tween()
+	tw.tween_property(g, "scale", Vector3.ONE * 1.25, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(g, "scale", Vector3.ONE, 0.15 / anim_speed)
+	var pl := orb.create_tween().set_loops()
+	pl.tween_property(orb, "scale", Vector3.ONE * 1.12, 0.45)
+	pl.tween_property(orb, "scale", Vector3.ONE * 0.95, 0.45)
+	vfx.sparkles(hero.position + Vector3(0, 1.2, 0), Color("ffd400"), 12, 1.4)
+	# the chip by the portrait
+	var chip := PanelContainer.new()
+	chip.add_theme_stylebox_override("panel", UiKit.style(Color("ff2d95"), Color("000000"), 9, 3))
+	var l := Label.new()
 	l.text = "2X"
-	l.font_size = 150
-	l.pixel_size = 0.009
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = true
-	l.outline_size = 36
-	l.outline_modulate = Color("0e0e12")
-	l.modulate = Color("ff2d95")
-	l.position = Vector3(0, 3.5, 0)
-	l.text = ""
-	hero.add_child(l)
-	twox_tag = l
-	var tw := create_tween()
-	for i in 2:
-		tw.tween_callback(func(): l.text = "2X".substr(0, i + 1))
-		tw.tween_callback(func(): vfx.dust(hero.position + Vector3(0.0, 3.3, 0), 0.5, Color("ff2d95"), 4))
-		tw.tween_interval(0.14 / anim_speed)
-	tw.tween_property(l, "position:y", 3.4, 0.2 / anim_speed)
-	tw.set_loops(1)
-	var bob := create_tween().set_loops()
-	bob.tween_property(l, "position:y", 3.62, 0.5)
-	bob.tween_property(l, "position:y", 3.4, 0.5)
-	l.tree_exiting.connect(func(): bob.kill())
+	UiKit.outline_label(l, 24)
+	chip.add_child(l)
+	chip.top_level = true
+	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hero_status.add_child(chip)
+	chip.global_position = hero_status.global_position + Vector2(66, hero_status.size.y - 6)
+	chip.pivot_offset = Vector2(26, 18)
+	chip.scale = Vector2.ZERO
+	twox_chip = chip
+	var ct := chip.create_tween()
+	ct.tween_property(chip, "scale", Vector2(1.5, 1.5), 0.18 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ct.tween_property(chip, "scale", Vector2.ONE, 0.12 / anim_speed)
+	ct.tween_callback(func():
+		var cp := chip.create_tween().set_loops()
+		cp.tween_property(chip, "scale", Vector2(1.1, 1.1), 0.45)
+		cp.tween_property(chip, "scale", Vector2.ONE, 0.45))
+
+
+## The 2X bonus goes away. "used": the glow bursts into sparkles as the tower fires. "expired": it dims, shrinks and
+## the chip greys out and falls. "quiet": cleared without any show (new level, tidy up).
+func _twox_off(how: String) -> void:
+	var g := twox_glow
+	var chip := twox_chip
+	twox_glow = null
+	twox_chip = null
+	if g != null and is_instance_valid(g):
+		if how == "quiet":
+			g.queue_free()
+		else:
+			var sp: CPUParticles3D = g.get_meta("sparks")
+			if is_instance_valid(sp):
+				sp.emitting = false
+			var mats: Array = g.get_meta("mats")
+			var tw := g.create_tween().set_parallel(true)
+			if how == "used":
+				vfx.sparkles(hero.position + Vector3(0, 1.2, 0), Color("ffd400"), 14, 1.8, 0.4)
+				tw.tween_property(g, "scale", Vector3.ONE * 1.7, 0.3 / anim_speed).set_ease(Tween.EASE_OUT)
+			else:
+				vfx.dust(hero.position + Vector3(0, 1.0, 0), 1.1, Color("8a8f9c"), 7)
+				tw.tween_property(g, "scale", Vector3.ONE * 0.2, 0.6 / anim_speed).set_ease(Tween.EASE_IN)
+			for m in mats:
+				tw.tween_property(m, "albedo_color:a", 0.0, (0.3 if how == "used" else 0.6) / anim_speed)
+			tw.chain().tween_callback(g.queue_free)
+	if chip != null and is_instance_valid(chip):
+		if how == "quiet":
+			chip.queue_free()
+		else:
+			var ct := chip.create_tween()
+			if how == "used":
+				ct.tween_property(chip, "scale", Vector2(1.7, 1.7), 0.12 / anim_speed)
+				ct.parallel().tween_property(chip, "modulate:a", 0.0, 0.3 / anim_speed)
+			else:
+				chip.modulate = Color(0.55, 0.55, 0.6)
+				var y0 := chip.position.y
+				for i in 3:
+					ct.tween_property(chip, "position:x", chip.position.x + (6 if i % 2 == 0 else -6), 0.05 / anim_speed)
+				ct.tween_property(chip, "position:y", y0 + 24, 0.4 / anim_speed).set_ease(Tween.EASE_IN)
+				ct.parallel().tween_property(chip, "modulate:a", 0.0, 0.4 / anim_speed)
+			ct.tween_callback(chip.queue_free)
 
 
 func _hazard_impact(h: Dictionary) -> void:
@@ -2807,10 +2887,8 @@ func _play_fire(e: Dictionary) -> void:
 	var ppos := pad_node.position + Vector3(0, 0.7, 0)
 	last_fire = {"element": e.element, "double": e.double, "weapon": e.weapon, "prev": e.prev_element}
 
-	if twox_tag != null and is_instance_valid(twox_tag):
-		twox_tag.queue_free()
-		twox_tag = null
 	if float(e.get("multiplier", 1.0)) > 1.0:
+		_twox_off("used")
 		_flash_banner("%dX DAMAGE!" % int(e.multiplier), Color("ffd23f"))
 	# 1. the tower wakes up: a rune ring on its base, a column of light up its body, a swell and a glow. Nothing on the hero.
 	var base_p := pad_node.position

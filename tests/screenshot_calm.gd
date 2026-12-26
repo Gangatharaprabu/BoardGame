@@ -15,7 +15,7 @@ func _init() -> void:
 	shot.call("fly")
 	await create_timer(0.9).timeout
 	# 2X over the hero, a heal, cracks, confetti, paint sweep
-	main._spray_2x()
+	main._twox_on()
 	main.vfx.heal_mist(main.tile_pos(6) + Vector3(0, 1.6, 0))
 	main.vfx.cracks(main.tile_pos(3), 1.8)
 	main.vfx.confetti(main.tile_pos(12) + Vector3(0, 1, 0), 26)
@@ -26,4 +26,9 @@ func _init() -> void:
 	shot.call("a")
 	await create_timer(0.35).timeout
 	shot.call("b")
+	await create_timer(0.8).timeout
+	shot.call("c")
+	main._twox_off("expired")
+	await create_timer(0.3).timeout
+	shot.call("d")
 	quit()

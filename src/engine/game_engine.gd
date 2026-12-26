@@ -546,9 +546,14 @@ func roll(forced: int = 0) -> Array:
 			_lose("Your hero fell.", ev)
 			return ev
 
+	state["mult_fresh"] = false
 	_land(hero.pos, ev)
 	if state.status != "playing":
 		return ev
+	# a 2X lasts for one turn only: if this roll did not reach a tower, the bonus fizzles out
+	if float(state.get("attack_mult", 1.0)) > 1.0 and not state.get("mult_fresh", false):
+		state.attack_mult = 1.0
+		ev.append({"type": "multiplier_expired"})
 
 	_enemy_phase(ev)
 	if state.status != "playing":
@@ -663,6 +668,7 @@ func _land(tile: int, ev: Array) -> void:
 	var kind := tile_kind(tile)
 	if kind == "step" and multiplier_tiles().has(tile):
 		state.attack_mult = float(data.board.attackMultiplier)
+		state["mult_fresh"] = true
 		ev.append({"type": "multiplier_armed", "tile": tile, "value": state.attack_mult})
 	if kind == "step" and state.pads.has(tile):
 		var pad: Dictionary = state.pads[tile]
