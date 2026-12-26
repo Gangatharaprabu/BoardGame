@@ -120,6 +120,8 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var end_banner: PanelContainer
+var end_badge: TextureRect
 var finale_pending := false
 var finale_spot := Vector3.ZERO
 var finale_parts: Array = []
@@ -1435,17 +1437,53 @@ func _build_ui() -> void:
 	end_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	end_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	end_panel.custom_minimum_size = Vector2(480, 0)
-	end_panel.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
+	var eps := _hard_box(Color("d2ccb6"), 18, 5, 6)
+	eps.content_margin_top = 58
+	eps.content_margin_bottom = 14
+	eps.content_margin_left = 14
+	eps.content_margin_right = 14
+	end_panel.add_theme_stylebox_override("panel", eps)
 	end_panel.visible = false
+	# the game's rounded heavy font, the same as the Hero and Towers screens
+	var efv := FontVariation.new()
+	efv.base_font = load("res://assets/fonts/Nunito.ttf")
+	efv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 900}
+	var eth := Theme.new()
+	eth.default_font = efv
+	end_panel.theme = eth
 	root.add_child(end_panel)
+	# the stamped headline and the boss badge sit on the panel's top edge
+	end_banner = PanelContainer.new()
+	end_banner.theme = eth
+	var ebs := _hard_box(Color("ff2d95"), 4, 5, 4)
+	ebs.content_margin_left = 22
+	ebs.content_margin_right = 22
+	ebs.content_margin_top = 2
+	ebs.content_margin_bottom = 6
+	end_banner.add_theme_stylebox_override("panel", ebs)
+	end_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_banner.visible = false
+	end_banner.rotation = deg_to_rad(-4.0)
+	root.add_child(end_banner)
+	end_badge = TextureRect.new()
+	end_badge.texture = load("res://assets/ui/avatar_enemy.png")
+	end_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	end_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	end_badge.custom_minimum_size = Vector2(84, 82)
+	end_badge.size = Vector2(84, 82)
+	end_badge.modulate = Color(0.55, 0.55, 0.6)
+	end_badge.rotation = deg_to_rad(10.0)
+	end_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	end_badge.visible = false
+	root.add_child(end_badge)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	end_panel.add_child(box)
 	end_label = Label.new()
-	UiKit.outline_label(end_label, 40, Color("ff2d95"))
+	UiKit.outline_label(end_label, 40, Color.WHITE)
+	end_label.add_theme_constant_override("outline_size", 10)
 	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	end_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(end_label)
+	end_banner.add_child(end_label)
 	end_sub = Label.new()
 	end_sub.add_theme_font_size_override("font_size", 22)
 	end_sub.add_theme_color_override("font_color", UiKit.INK)
@@ -1468,13 +1506,13 @@ func _build_ui() -> void:
 	end_map_button = Button.new()
 	end_map_button.text = "MAP"
 	end_map_button.custom_minimum_size = Vector2(120, 70)
-	UiKit.sand_button(end_map_button, 24, false)
+	_flat_button(end_map_button, Color.WHITE, 24)
 	end_map_button.pressed.connect(func(): _on_end_pressed(true))
 	btns.add_child(end_map_button)
 	end_button = Button.new()
 	end_button.custom_minimum_size = Vector2(0, 70)
 	end_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiKit.sand_button(end_button, 26, true)
+	_flat_button(end_button, Color("b6ff2e"), 26)
 	end_button.pressed.connect(func(): _on_end_pressed(false))
 	btns.add_child(end_button)
 
@@ -1641,6 +1679,8 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	engine = GameEngine.new(data)
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
+	end_banner.visible = false
+	end_badge.visible = false
 	banner.text = ""
 	log_label.text = "Tap a weapon pad to unlock it. Land on a 2X tile to double your next attack."
 	log_label.visible = false
@@ -3828,6 +3868,7 @@ func _check_end() -> void:
 		await _finale_kill()
 	end_panel.visible = true
 	end_busy = false
+	_end_intro()
 	for c in end_rows.get_children():
 		c.queue_free()
 	for c in end_segments.get_children():
@@ -3854,6 +3895,10 @@ func _check_end() -> void:
 				col = Color("ff2d95")
 			seg.add_theme_stylebox_override("panel", UiKit.style(col, Color("0e0e12"), 6, 3))
 			end_segments.add_child(seg)
+			if col == Color("ff2d95"):
+				var blink := create_tween().set_loops()
+				blink.tween_property(seg, "modulate:a", 0.45, 0.5)
+				blink.tween_property(seg, "modulate:a", 1.0, 0.5)
 		end_progress.visible = true
 		end_segments.visible = true
 	else:
@@ -3883,7 +3928,7 @@ func _fill_reward_rows(g: Dictionary) -> void:
 
 func _reward_row(icon: String, title: String, note: String, amount: int, kind: String, tower := "", fill := -1.0) -> void:
 	var row := PanelContainer.new()
-	row.add_theme_stylebox_override("panel", UiKit.style(Color.WHITE, Color("0e0e12"), 12, 4, 3))
+	row.add_theme_stylebox_override("panel", _hard_box(Color.WHITE, 12, 4, 3))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	row.add_child(h)
@@ -3927,9 +3972,11 @@ func _reward_row(icon: String, title: String, note: String, amount: int, kind: S
 	end_rows.add_child(row)
 	end_reward_rows.append({"node": tex, "kind": kind, "amount": amount, "icon": icon if tower == "" else "res://assets/ui/icon_card.png"})
 	row.modulate.a = 0.0
+	v.text = "+0"
 	var tw := create_tween()
-	tw.tween_interval(0.12 * end_reward_rows.size() / anim_speed)
+	tw.tween_interval((0.9 + 0.45 * (end_reward_rows.size() - 1)) / anim_speed)
 	tw.tween_property(row, "modulate:a", 1.0, 0.25 / anim_speed)
+	tw.tween_method(func(x: float): v.text = "+%d" % int(round(x)), 0.0, float(amount), 0.5 / anim_speed)
 
 
 func _on_end_pressed(_to_map := false) -> void:
@@ -3973,12 +4020,16 @@ func _on_end_pressed(_to_map := false) -> void:
 	var fade := create_tween()
 	fade.tween_interval(0.4 / anim_speed)
 	fade.tween_property(end_panel, "modulate:a", 0.0, 0.3 / anim_speed)
+	fade.parallel().tween_property(end_banner, "modulate:a", 0.0, 0.3 / anim_speed)
+	fade.parallel().tween_property(end_badge, "modulate:a", 0.0, 0.3 / anim_speed)
 	await get_tree().create_timer((latest + 1.0) / anim_speed).timeout
 	gold_label.text = str(s.gold)
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
 	end_busy = false
 	end_panel.visible = false
+	end_banner.visible = false
+	end_badge.visible = false
 	end_panel.modulate.a = 1.0
 	_show_panel("map")
 
@@ -4132,3 +4183,59 @@ func _skull_part(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+
+
+## A flat sticker box: solid colour, black outline and a hard black shadow, like the reference.
+func _hard_box(col: Color, radius: int, width: int, shadow: int) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.border_color = Color("0e0e12")
+	sb.set_border_width_all(width)
+	sb.set_corner_radius_all(radius)
+	sb.shadow_color = Color("000000")
+	sb.shadow_size = 1
+	sb.shadow_offset = Vector2(shadow, shadow)
+	return sb
+
+
+func _flat_button(b: Button, col: Color, font: int) -> void:
+	b.add_theme_stylebox_override("normal", _hard_box(col, 12, 4, 3))
+	b.add_theme_stylebox_override("hover", _hard_box(col.lightened(0.08), 12, 4, 3))
+	b.add_theme_stylebox_override("pressed", _hard_box(col.darkened(0.12), 12, 4, 0))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", Color("0e0e12"))
+	b.add_theme_color_override("font_hover_color", Color("0e0e12"))
+	b.add_theme_color_override("font_pressed_color", Color("0e0e12"))
+	b.add_theme_font_size_override("font_size", font)
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Nunito.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 900}
+	b.add_theme_font_override("font", fv)
+
+
+## Pop the panel in, stamp the headline onto it and settle the badge, like the reference.
+func _end_intro() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	end_panel.pivot_offset = end_panel.size * 0.5
+	var pr := end_panel.get_global_rect()
+	end_banner.size = Vector2.ZERO
+	end_banner.reset_size()
+	end_banner.pivot_offset = end_banner.size * 0.5
+	end_banner.global_position = Vector2(pr.get_center().x - end_banner.size.x * 0.5, pr.position.y - end_banner.size.y * 0.5 - 6)
+	end_banner.visible = true
+	end_badge.visible = end_label.text != "DEFEATED"
+	end_badge.pivot_offset = end_badge.size * 0.5
+	end_badge.global_position = Vector2(pr.end.x - 70, pr.position.y - 70)
+	end_panel.scale = Vector2.ONE * 0.4
+	end_panel.modulate.a = 0.0
+	end_banner.scale = Vector2.ONE * 2.4
+	end_banner.modulate.a = 0.0
+	end_badge.modulate.a = 0.0
+	var k := 1.0 / anim_speed
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(end_panel, "scale", Vector2.ONE, 0.45 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(end_panel, "modulate:a", 1.0, 0.2 * k)
+	tw.tween_property(end_banner, "scale", Vector2.ONE, 0.35 * k).set_delay(0.25 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(end_banner, "modulate:a", 1.0, 0.1 * k).set_delay(0.25 * k)
+	tw.tween_property(end_badge, "modulate:a", 1.0, 0.3 * k).set_delay(0.4 * k)

@@ -17,7 +17,7 @@ func _init() -> void:
 	e.state.enemies[0].life = 0
 	e.state.status = "won"
 	main._check_end()
-	await create_timer(1.6).timeout
+	await create_timer(2.8).timeout
 	root.get_viewport().get_texture().get_image().save_png("%s/win_panel.png" % out)
 	main._on_end_pressed(false)
 	await create_timer(0.9).timeout
