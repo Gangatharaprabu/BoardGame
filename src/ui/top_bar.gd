@@ -16,49 +16,44 @@ var _profile: PlayerProfile
 static var _round_cache := {}
 
 
+## Set by the main scene: called with the currency kind when a "+" is tapped (opens the Shop).
+static var plus_handler := Callable()
+const CELL_COLORS := {"coin": Color("ffd400"), "scroll": Color("ff2d95"), "dust": Color("19e3ff")}
+
+
 func _init() -> void:
 	custom_minimum_size = Vector2(0, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# the thin currency bar, to the right of the profile
-	var strip := PanelContainer.new()
-	strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	strip.offset_left = 70
-	strip.offset_bottom = 46
-	strip.add_theme_stylebox_override("panel", UiKit.glass(10, 0.58))
-	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(strip)
+	# three equal currency cells to the right of the profile: icon, number, "+"
 	var cur := HBoxContainer.new()
-	cur.add_theme_constant_override("separation", 4)
+	cur.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	cur.offset_left = 78
+	cur.offset_bottom = 52
+	cur.add_theme_constant_override("separation", 8)
 	cur.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.add_child(cur)
-	gold_label = _currency(cur, "coin")
-	_divider(cur)
-	scroll_label = _currency(cur, "scroll")
-	_divider(cur)
-	dust_label = _currency(cur, "dust")
-	# the profile badge: the dice medallion ...
+	add_child(cur)
+	gold_label = _cell(cur, "coin")
+	scroll_label = _cell(cur, "scroll")
+	dust_label = _cell(cur, "dust")
+	# the profile badge: the hero's portrait in a pink ring ...
 	var med := Medallion.new()
 	med.position = Vector2(0, 0)
 	med.size = Vector2(68, 56)
 	add_child(med)
-	var cube := UiKit.Icon.new("cube", 40)
-	cube.position = Vector2(14, 3)
-	cube.size = Vector2(40, 40)
-	add_child(cube)
 	# ... and the level and XP bar hanging under it
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
 	xp_bar.position = Vector2(0, 54)
 	xp_bar.size = Vector2(68, 18)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("1a3342")
-	bg.set_corner_radius_all(9)
+	bg.bg_color = Color("14151a")
+	bg.set_corner_radius_all(4)
 	bg.set_border_width_all(2)
-	bg.border_color = Color("3f6b80")
+	bg.border_color = Color("000000")
 	var fl := StyleBoxFlat.new()
-	fl.bg_color = Color("55c4ee")
-	fl.set_corner_radius_all(9)
+	fl.bg_color = Color("19e3ff")
+	fl.set_corner_radius_all(3)
 	xp_bar.add_theme_stylebox_override("background", bg)
 	xp_bar.add_theme_stylebox_override("fill", fl)
 	xp_bar.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -96,29 +91,55 @@ static func _circle_texture(path := AVATAR) -> ImageTexture:
 	return _round_cache[path]
 
 
-func _currency(parent: Control, kind: String) -> Label:
+func _cell(parent: Control, kind: String) -> Label:
+	var col: Color = CELL_COLORS[kind]
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	p.custom_minimum_size = Vector2(0, 52)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := UiKit.style(Color("1d1f26"), col, 10, 3)
+	sb.content_margin_left = 5
+	sb.content_margin_right = 5
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	p.add_theme_stylebox_override("panel", sb)
+	parent.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 4)
-	h.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(h)
-	var ic := UiKit.Icon.new(kind, 36)
+	p.add_child(h)
+	var well := PanelContainer.new()
+	well.add_theme_stylebox_override("panel", UiKit.style(Color("0e0e12"), Color("0e0e12"), 8, 0))
+	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(well)
+	var ic := UiKit.Icon.new(kind, 30)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(ic)
+	well.add_child(ic)
 	var l := Label.new()
 	UiKit.outline_label(l, 22)
-	l.custom_minimum_size = Vector2(44, 0)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	h.add_child(l)
+	var plus := Button.new()
+	plus.custom_minimum_size = Vector2(32, 32)
+	plus.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	plus.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var ps := UiKit.style(col if st != "pressed" else col.darkened(0.2), Color("000000"), 7, 2)
+		ps.content_margin_left = 0
+		ps.content_margin_right = 0
+		plus.add_theme_stylebox_override(st, ps)
+	plus.text = "+"
+	plus.add_theme_font_size_override("font_size", 26)
+	plus.add_theme_color_override("font_color", Color("0e0e12"))
+	plus.add_theme_color_override("font_hover_color", Color("0e0e12"))
+	plus.add_theme_color_override("font_pressed_color", Color("0e0e12"))
+	plus.pressed.connect(func():
+		if plus_handler.is_valid():
+			plus_handler.call(kind))
+	h.add_child(plus)
 	return l
-
-
-func _divider(parent: Control) -> void:
-	var d := ColorRect.new()
-	d.color = Color(1, 1, 1, 0.18)
-	d.custom_minimum_size = Vector2(2, 26)
-	d.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	parent.add_child(d)
 
 
 func _on_bar_input(ev: InputEvent) -> void:
@@ -140,23 +161,15 @@ func _update() -> void:
 	level_label.text = ("%d/%d" % [_profile.xp, _profile.xp_needed()]) if show_numbers else ("Lv %d" % _profile.level)
 
 
-## A bronze-and-gold badge with little wings and a red disc; the dice sits in the middle of it.
+## A black disc with a pink ring and the punk hero's portrait.
 class Medallion extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var c := Vector2(size.x * 0.5, 23.0)
-		var gold := Color("e9b24a")
-		var bronze := Color("8a5a2b")
-		for sx in [-1, 1]:
-			var w := PackedVector2Array([c + Vector2(sx * 22, -6), c + Vector2(sx * 33, -10), c + Vector2(sx * 31, 0), c + Vector2(sx * 34, 8), c + Vector2(sx * 22, 8)])
-			draw_colored_polygon(w, gold)
-			draw_polyline(w, bronze, 1.6, true)
-		draw_circle(c, 25.0, bronze)
-		draw_circle(c, 23.0, gold)
-		draw_circle(c, 19.5, Color("a8661f"))
-		draw_circle(c, 17.5, Color("d8372b"))
-		draw_circle(c + Vector2(-3, -5), 12.0, Color(1, 1, 1, 0.12))
-		for a in [0.0, PI * 0.5, PI, PI * 1.5]:
-			draw_circle(c + Vector2(cos(a), sin(a)) * 21.5, 1.8, Color("fff3c4"))
+		var c := Vector2(size.x * 0.5, 26.0)
+		draw_circle(c, 27.0, Color("000000"))
+		draw_circle(c, 24.5, Color("ff2d95"))
+		draw_circle(c, 21.0, Color("1d1f26"))
+		var r := 21.0
+		draw_texture_rect(TopBar._circle_texture(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)

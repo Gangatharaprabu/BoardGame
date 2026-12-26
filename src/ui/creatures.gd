@@ -394,7 +394,7 @@ static func _flyer(rig: Node3D) -> MeshInstance3D:
 
 # ---------------------------------------------------------------- bosses
 
-## Frostpeak: Hima Rakshasa, a snow demon in a white fur mantle. Three floating mandala discs are its armour plates.
+## Freezer Works: Hima Rakshasa, a snow demon in a white fur mantle. Three floating mandala discs are its armour plates.
 static func _ice_titan(rig: Node3D) -> MeshInstance3D:
 	var ice := _m(Color("8fd0f0"), 0.2, 0.3, 0.1)
 	var deep := _m(Color("3f84c8"), 0.1, 0.4)
@@ -474,7 +474,7 @@ static func _sand_naga(rig: Node3D) -> MeshInstance3D:
 	return body
 
 
-## Whispering Woods: the Vetala, a folk-tale spirit that floats cross-legged in the air, with a flame in one hand.
+## Rail Yard: the Vetala, a folk-tale spirit that floats cross-legged in the air, with a flame in one hand.
 static func _vetala(rig: Node3D) -> MeshInstance3D:
 	var skin := _m(Color("5aa89a"), 0.2, 0.5)
 	var ash := _m(Color("d6fff4"), 0.3, 0.5)
@@ -522,7 +522,7 @@ static func _vetala(rig: Node3D) -> MeshInstance3D:
 	return head
 
 
-## Iron Peaks: Lohasura, a bronze giant with a horned crown, big ear-rings and a mace. Changes phase and enrages.
+## Steelworks: Lohasura, a bronze giant with a horned crown, big ear-rings and a mace. Changes phase and enrages.
 static func _lohasura(rig: Node3D) -> MeshInstance3D:
 	var bronze := _m(Color("b8742e"), 0.1, 0.35, 0.6)
 	var dark := _m(Color("5a3a20"), 0.0, 0.5, 0.4)

@@ -7,21 +7,21 @@ extends Control
 signal acted(events: Array)
 
 const ELEMENTS := ["water", "air", "shock", "fire"]
-const EL_COLOR := {"water": Color("4a90d4"), "air": Color("86cde0"), "shock": Color("e6b83c"), "fire": Color("e5693b")}
+const EL_COLOR := {"water": Color("2a8cff"), "air": Color("22dccd"), "shock": Color("ffe03a"), "fire": Color("ff5418")}
 const TIER := {
 	1: {"name": "Tier I", "a": Color("46a2ae"), "b": Color("2b7a88"), "e": Color("1b4f5c")},
 	2: {"name": "Tier II", "a": Color("a46ccc"), "b": Color("7142a0"), "e": Color("4b2a78")},
 }
-const SLOT_TILE := {"a": Color("5b94cc"), "b": Color("2f6197"), "e": Color("1f4770")}
-const LOCKED_TILE := {"a": Color("8d969c"), "b": Color("6a737a"), "e": Color("4d555b")}
-const INK := Color("5a3d24")
-const MUTED := Color("8a6a45")
-const CREAM := Color("f6ecd2")
-const TAN := Color("d9c397")
-const TAN_EDGE := Color("b8955c")
-const BAR_BG := Color("2a3a4a")
-const BAR_BLUE := Color("3c8fd6")
-const BAR_GREEN := Color("3fb55a")
+const SLOT_TILE := {"a": Color("19e3ff"), "b": Color("10b4cc"), "e": Color("0e0e12")}
+const LOCKED_TILE := {"a": Color("8a909b"), "b": Color("6a7180"), "e": Color("0e0e12")}
+const INK := Color("14151a")
+const MUTED := Color("5b5b64")
+const CREAM := Color("f6f2e4")
+const TAN := Color("d2ccb6")
+const TAN_EDGE := Color("0e0e12")
+const BAR_BG := Color("14151a")
+const BAR_BLUE := Color("19e3ff")
+const BAR_GREEN := Color("b6ff2e")
 const ICON_FILE := {"w_water": "water", "w_water2": "water2", "w_air": "air", "w_air2": "air", "w_shock": "shock", "w_shock2": "shock", "w_fire": "fire", "w_fire2": "fire"}
 
 
@@ -262,12 +262,12 @@ func setup(main_node: Node) -> void:
 
 func _build() -> void:
 	var sky := ColorRect.new()
-	sky.color = Color("4d9cc3")
+	sky.color = Color("2e3331")
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sky)
 	var glow := ColorRect.new()
-	glow.color = Color("7fc4e4", 0.45)
+	glow.color = Color("19e3ff", 0.07)
 	glow.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	glow.offset_bottom = 330
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE

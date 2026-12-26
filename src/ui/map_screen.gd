@@ -13,12 +13,12 @@ const ZOOM_MAX := 1.4
 const TOP_PAD := 84.0  # the top bar covers this much of the map
 const BOTTOM_PAD := 8.0
 
-const SEA := Color("1d4663")
-const LAND := {"meadow": Color("b2c451"), "forest": Color("76ad4c"), "desert": Color("e8c56a"), "rock": Color("bfa77c"), "snow": Color("dfeaf0")}
-const PLATEAU := {"meadow": Color("c9d874"), "forest": Color("92c366"), "desert": Color("f4d98a"), "rock": Color("d4c096"), "snow": Color("f1f7fa")}
-const PALE := Color("ecd9a0")
-const DARK := Color("2a2008")
-const FOG := Color("12303f")
+const SEA := Color("20262a")
+const LAND := {"meadow": Color("49583c"), "forest": Color("3b5648"), "desert": Color("6a5b38"), "rock": Color("595c68"), "snow": Color("56666e")}
+const PLATEAU := {"meadow": Color("56694a"), "forest": Color("476452"), "desert": Color("7a6a43"), "rock": Color("686b78"), "snow": Color("66777f")}
+const PALE := Color("e9e4d2")
+const DARK := Color("0e0e12")
+const FOG := Color("14171a")
 
 var main: Node
 var data: Dictionary
@@ -940,10 +940,10 @@ class MapOverlay extends Control:
 		var ctr := tip + Vector2(0, -38 * s)
 		var r := 27.0 * s
 		draw_circle(ctr, r + 14.0 * s, Color("7fe0ff", 0.18 + 0.12 * sin(t * TAU / 1.2)))
-		draw_colored_polygon(PackedVector2Array([tip, ctr + Vector2(-14, 10) * s, ctr + Vector2(14, 10) * s]), Color("d9a032"))
+		draw_colored_polygon(PackedVector2Array([tip, ctr + Vector2(-14, 10) * s, ctr + Vector2(14, 10) * s]), Color("ff2d95"))
 		draw_circle(ctr, r + 4.0 * s, MapScreen.DARK)
-		draw_circle(ctr, r + 2.0 * s, Color("d9a032"))
-		draw_circle(ctr, r - 1.0 * s, Color("ecdcb8"))
+		draw_circle(ctr, r + 2.0 * s, Color("ff2d95"))
+		draw_circle(ctr, r - 1.0 * s, Color("e9e4d2"))
 		draw_texture_rect(TopBar._circle_texture(), Rect2(ctr - Vector2(r, r) + Vector2(2, 2) * s, Vector2(r, r) * 2.0 - Vector2(4, 4) * s), false)
 
 	func _lock(c: Vector2, s: float) -> void:
@@ -968,7 +968,7 @@ class MapOverlay extends Control:
 		if locked:
 			var b := c + Vector2(16, 15) * s
 			draw_circle(b, 10.0 * s, MapScreen.DARK)
-			draw_circle(b, 8.5 * s, Color("d9a032"))
+			draw_circle(b, 8.5 * s, Color("ff2d95"))
 			draw_rect(Rect2(b + Vector2(-4, -1) * s, Vector2(8, 6) * s), MapScreen.DARK)
 			draw_arc(b + Vector2(0, -1 * s), 2.6 * s, PI, TAU, 8, MapScreen.DARK, 1.8 * s)
 
@@ -981,14 +981,14 @@ class ZoomSlider extends Control:
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		var sb := UiKit.style(Color("ecdcb8"), Color("c4a56c"), 25, 3, 3)
+		var sb := UiKit.style(Color("e9e4d2"), Color("0e0e12"), 25, 3, 3)
 		draw_style_box(sb, r)
 		var f := get_theme_default_font()
 		draw_string(f, Vector2(0, 32), "+", HORIZONTAL_ALIGNMENT_CENTER, size.x, 32, HeroScreen.INK)
 		draw_string(f, Vector2(0, size.y - 10), "–", HORIZONTAL_ALIGNMENT_CENTER, size.x, 36, HeroScreen.INK)
 		var top := 46.0
 		var bot := size.y - 46.0
-		draw_rect(Rect2(size.x * 0.5 - 4, top, 8, bot - top), Color("c4a56c"))
+		draw_rect(Rect2(size.x * 0.5 - 4, top, 8, bot - top), Color("0e0e12"))
 		var t := map.zoom_t() if map else 0.0
 		var y := lerpf(bot, top, t)
 		draw_circle(Vector2(size.x * 0.5, y), 13.0, Color("4a2f1a"))
@@ -1015,7 +1015,7 @@ class LocateButton extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 
 	func _draw() -> void:
-		draw_style_box(UiKit.style(Color("ecdcb8"), Color("c4a56c"), 14, 3, 3), Rect2(Vector2.ZERO, size))
+		draw_style_box(UiKit.style(Color("e9e4d2"), Color("0e0e12"), 14, 3, 3), Rect2(Vector2.ZERO, size))
 		var c := size * 0.5
 		draw_arc(c, 9.0, 0.0, TAU, 24, HeroScreen.INK, 2.6, true)
 		draw_circle(c, 3.0, Color("e5533a"))
@@ -1112,7 +1112,7 @@ class RegionThumb extends Control:
 	var region: Dictionary
 
 	func _draw() -> void:
-		draw_style_box(UiKit.style(Color("1d4663"), Color("c4a56c"), 14, 3), Rect2(Vector2.ZERO, size))
+		draw_style_box(UiKit.style(Color("20262a"), Color("0e0e12"), 14, 3), Rect2(Vector2.ZERO, size))
 		var pts: PackedVector2Array = region.poly
 		var bb := Rect2(pts[0], Vector2.ZERO)
 		for p in pts:

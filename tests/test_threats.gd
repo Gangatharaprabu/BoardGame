@@ -624,7 +624,7 @@ func test_regions_are_independent() -> void:
 	for rid in ["north", "east", "south", "west"]:
 		var first: Dictionary = levels.filter(func(l): return l.region == rid and int(l.index) == 0)[0]
 		var th: Array = first.get("threats", [])
-		check(not th.has("boulders") and not th.has("swarmers") and not th.has("biters"), "%s node 1 does not assume Meadow Vale's threats" % rid)
+		check(not th.has("boulders") and not th.has("swarmers") and not th.has("biters"), "%s node 1 does not assume Old Estate's threats" % rid)
 	# each region only uses threats of its own: no region's levels mention another region's minions
 	var own := {"north": ["shielder"], "east": ["bomber", "blocker"], "south": ["flyer", "healer"], "west": ["swarmer", "bomber", "biter"]}
 	for l in levels:

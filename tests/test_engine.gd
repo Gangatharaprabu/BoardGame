@@ -335,7 +335,7 @@ func test_gear() -> void:
 	e4.new_game("level_01", 4)
 	e4.unequip("bracelet")
 	e4.equip("g_h4")
-	check(is_equal_approx(e4.gear_hunt("water"), 0.10), "Tide Diadem hunts water enemies")
+	check(is_equal_approx(e4.gear_hunt("water"), 0.10), "Wave Bandana hunts water enemies")
 	e4.equip("g_a1")
 	check(is_equal_approx(e4.gear_hunt("water"), 0.10), "a locked trait does not count yet")
 	e4.state.inventory["g_a1"] = 4

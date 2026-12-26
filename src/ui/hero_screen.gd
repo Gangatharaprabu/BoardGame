@@ -7,32 +7,32 @@ extends Control
 signal acted(events: Array)
 
 const RARITY := {
-	1: {"name": "Common", "a": Color("8d969c"), "b": Color("6a737a"), "e": Color("4d555b")},
-	2: {"name": "Uncommon", "a": Color("52b06f"), "b": Color("2f7d4a"), "e": Color("1f5a33")},
-	3: {"name": "Rare", "a": Color("5b94cc"), "b": Color("2f6197"), "e": Color("1f4770")},
-	4: {"name": "Epic", "a": Color("9a70c6"), "b": Color("6a4796"), "e": Color("4b3070")},
-	5: {"name": "Legendary", "a": Color("efc25a"), "b": Color("b8821f"), "e": Color("8a5f12")},
+	1: {"name": "Common", "a": Color("9aa0ac"), "b": Color("7a808c"), "e": Color("0e0e12")},
+	2: {"name": "Uncommon", "a": Color("b6ff2e"), "b": Color("8fd41a"), "e": Color("0e0e12")},
+	3: {"name": "Rare", "a": Color("19e3ff"), "b": Color("10b4cc"), "e": Color("0e0e12")},
+	4: {"name": "Epic", "a": Color("ff2d95"), "b": Color("cc1a76"), "e": Color("0e0e12")},
+	5: {"name": "Legendary", "a": Color("ffd400"), "b": Color("e0b800"), "e": Color("0e0e12")},
 }
 const ELEMENTS := ["water", "air", "shock", "fire"]
-const EL_COLOR := {"water": Color("4a90d4"), "air": Color("86cde0"), "shock": Color("e6b83c"), "fire": Color("e5693b")}
+const EL_COLOR := {"water": Color("2a8cff"), "air": Color("22dccd"), "shock": Color("ffe03a"), "fire": Color("ff5418")}
 const SLOTS := ["helmet", "armor", "bracelet", "anklet"]
-const SLOT_NAME := {"helmet": "Helmet", "armor": "Armor", "bracelet": "Bracelets", "anklet": "Anklets"}
+const SLOT_NAME := {"helmet": "Headgear", "armor": "Jacket", "bracelet": "Gloves", "anklet": "Shoes"}
 const TAB_ICON := {"helmet": "crown", "armor": "armor", "bracelet": "bracelet", "anklet": "anklet"}
 const SORTS := ["Quality", "Level", "Element"]
-const PANEL := Color("ecdcb8")
-const PANEL_EDGE := Color("c4a56c")
-const CARD := Color("f6ecd2")
-const CARD_EDGE := Color("d3bb8a")
-const TAN := Color("d9c397")
-const TAN_EDGE := Color("b8955c")
-const GOLD_ON := Color("f2b84a")
-const GOLD_EDGE := Color("b8821f")
-const INK := Color("5a3d24")
-const MUTED := Color("8a6a45")
-const BADGE := Color("e2cf9e")
-const PILL := Color("3a2a1c")
-const PILL_TEXT := Color("f0e1b8")
-const UP_GREEN := Color("4dd26b")
+const PANEL := Color("e9e4d2")
+const PANEL_EDGE := Color("0e0e12")
+const CARD := Color("f6f2e4")
+const CARD_EDGE := Color("0e0e12")
+const TAN := Color("d2ccb6")
+const TAN_EDGE := Color("0e0e12")
+const GOLD_ON := Color("ffd400")
+const GOLD_EDGE := Color("0e0e12")
+const INK := Color("14151a")
+const MUTED := Color("5b5b64")
+const BADGE := Color("d8d2bd")
+const PILL := Color("14151a")
+const PILL_TEXT := Color("f2f0e6")
+const UP_GREEN := Color("7ad61b")
 
 
 static func _flat_panel(radius := 18) -> StyleBoxFlat:
@@ -184,7 +184,7 @@ class Platform extends Control:
 		var c := size / 2.0
 		var rx := size.x / 2.0
 		var ry := size.y / 2.0 - 8.0
-		for step in [[Vector2(0, 14), Color("9b7a48")], [Vector2(0, 0), Color("dcc08c")]]:
+		for step in [[Vector2(0, 14), Color("0e0e12")], [Vector2(0, 0), Color("b6ff2e")]]:
 			var pts := PackedVector2Array()
 			for i in 48:
 				var a := TAU * i / 48.0
@@ -194,7 +194,7 @@ class Platform extends Control:
 		for i in 48:
 			var a2 := TAU * i / 48.0
 			inner.append(c + Vector2(cos(a2) * rx * 0.88, sin(a2) * ry * 0.84))
-		draw_colored_polygon(inner, Color("e8cfa0"))
+		draw_colored_polygon(inner, Color("1d1f26"))
 
 
 var main: Node
@@ -253,12 +253,12 @@ func _process(delta: float) -> void:
 
 func _build() -> void:
 	var sky := ColorRect.new()
-	sky.color = Color("4d9cc3")
+	sky.color = Color("2e3331")
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
 	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(sky)
 	var glow := ColorRect.new()  # a lighter top, like the sky on the board
-	glow.color = Color("7fc4e4", 0.45)
+	glow.color = Color("ff2d95", 0.10)
 	glow.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	glow.offset_bottom = 330
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -323,9 +323,9 @@ func _build() -> void:
 	hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hl := Label.new()
-	hl.text = "Live 3D hero  -  drag to turn"
+	hl.text = "drag to turn"
 	hl.add_theme_font_size_override("font_size", 15)
-	hl.add_theme_color_override("font_color", Color("e6f3f8"))
+	hl.add_theme_color_override("font_color", Color("f2f0e6"))
 	hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.add_child(hl)
 	stage.add_child(hint)
@@ -480,7 +480,7 @@ func _build_hero_view(parent: Control) -> void:
 	hero_view.add_child(sun)
 	var h: Dictionary = Models.hero()
 	hero_model = h.node
-	hero_model.rotation_degrees.y = 25
+	hero_model.rotation_degrees.y = 12
 	hero_view.add_child(hero_model)
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

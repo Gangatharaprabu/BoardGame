@@ -14,11 +14,11 @@ R = random.Random(11)
 RULES = {"xpPerStart": 25, "levelBase": 100, "levelGrowth": 1.5, "keyCost": 1, "keyOffers": [{"keys": 1, "gold": 500, "level": 1}, {"keys": 3, "gold": 1300, "level": 4}, {"keys": 5, "gold": 2000, "level": 8}], "startRegion": "meadow"}
 # id -> (cell, name, biome, gate level to open, blurb)
 REGIONS = {
-    "meadow": ((1, 1), "Meadow Vale", "meadow", 0, "Where your journey starts"),
-    "north": ((1, 0), "Frostpeak", "snow", 3, "Snowy peaks, north of Meadow Vale"),
-    "east": ((2, 1), "Sunscorch Dunes", "desert", 5, "Sandy desert, east of Meadow Vale"),
-    "south": ((1, 2), "Whispering Woods", "forest", 8, "Deep forest, south of Meadow Vale"),
-    "west": ((0, 1), "Iron Peaks", "rock", 12, "Rocky highlands, west of Meadow Vale"),
+    "meadow": ((1, 1), "Old Estate", "meadow", 0, "Where your journey starts"),
+    "north": ((1, 0), "Freezer Works", "snow", 3, "Snowy peaks, north of Old Estate"),
+    "east": ((2, 1), "Scrapyard", "desert", 5, "Sandy desert, east of Old Estate"),
+    "south": ((1, 2), "Rail Yard", "forest", 8, "Deep forest, south of Old Estate"),
+    "west": ((0, 1), "Steelworks", "rock", 12, "Rocky highlands, west of Old Estate"),
 }
 GHOSTS = [(250, 500, 230), (2150, 520, 240), (230, 2520, 250), (2130, 2560, 230), (1180, 150, 200), (1180, 2950, 200), (120, 1540, 180), (2250, 1540, 190)]
 

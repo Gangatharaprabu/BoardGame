@@ -10,7 +10,7 @@ const ELEMENT_COLORS := {
 	"water": Color("1f6bff"), "air": Color("14c4bb"),
 	"shock": Color("ffb800"), "fire": Color("ff4a12"),
 }
-const SLOT_NAMES := {"helmet": "Helmet", "armor": "Armor", "bracelet": "Bracelets", "anklet": "Anklets"}
+const SLOT_NAMES := {"helmet": "Headgear", "armor": "Jacket", "bracelet": "Gloves", "anklet": "Shoes"}
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
 const BOARD_LIFT := 1.0               # world units the board is nudged up the screen
@@ -1014,10 +1014,10 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	av.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ring := Panel.new()
 	var rs := StyleBoxFlat.new()
-	rs.bg_color = Color("ecdcb8")
+	rs.bg_color = Color("e9e4d2")
 	rs.set_corner_radius_all(41)
 	rs.set_border_width_all(4)
-	rs.border_color = Color("d9a032")
+	rs.border_color = Color("ff2d95")
 	rs.shadow_color = Color(0, 0, 0, 0.3)
 	rs.shadow_size = 3
 	rs.shadow_offset = Vector2(0, 2)
@@ -1106,26 +1106,31 @@ func _plaque(parent: Control, expand := true) -> Label:
 	return l
 
 
+const NAV_TINT := {"shop": Color("ffd400"), "hero": Color("ff2d95"), "towers": Color("19e3ff"), "map": Color("b6ff2e")}
+
+
 func _nav_button(text: String, icon: String) -> Button:
 	var b := Button.new()
+	b.set_meta("tint", NAV_TINT.get(icon, Color("ffd400")))
 	_flat_nav(b, false)
 	b.custom_minimum_size = Vector2(0, 80)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_FULL_RECT)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 0)
-	var ic := UiKit.Icon.new(icon, 54)
+	v.add_theme_constant_override("separation", 2)
+	var ic := UiKit.Icon.new(icon, 44)
 	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	v.add_child(ic)
 	var l := Label.new()
-	l.text = text
-	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_color_override("font_color", Color("5a3d24"))
+	l.text = text.to_upper()
+	l.add_theme_font_size_override("font_size", 15)
+	l.add_theme_color_override("font_color", Color.WHITE)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(l)
 	b.add_child(v)
+	_flat_nav(b, false)
 	return b
 
 
@@ -1140,8 +1145,8 @@ func _nav_divider(parent: Control) -> void:
 
 ## The big middle button: a raised rounded square. Red dice on the board, gold "Play" on every other screen.
 func _style_roll_button(play: bool) -> void:
-	var face := Color("f6c75e") if play else Color("dc5230")
-	var edge := Color("8a5f12") if play else Color("7a2a10")
+	var face := Color("ffd400") if play else Color("ff2d95")
+	var edge := Color("0e0e12")
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = face
@@ -1162,18 +1167,26 @@ func _style_roll_button(play: bool) -> void:
 
 
 func _flat_nav(b: Button, active: bool) -> void:
+	var tint: Color = b.get_meta("tint", Color("ffd400"))
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.85, 0.62, 0.18, 0.28) if active else Color(0, 0, 0, 0)
-	sb.set_corner_radius_all(14)
+	sb.bg_color = tint if active else Color(0, 0, 0, 0)
+	sb.set_corner_radius_all(10)
 	if active:
-		sb.border_width_bottom = 4
-		sb.border_color = Color("d9a032")
+		sb.set_border_width_all(3)
+		sb.border_color = Color("000000")
+	sb.set_expand_margin_all(-3)
 	for st in ["normal", "hover", "disabled", "focus"]:
 		b.add_theme_stylebox_override(st, sb)
 	var pr := StyleBoxFlat.new()
-	pr.bg_color = Color(1, 1, 1, 0.14)
-	pr.set_corner_radius_all(14)
+	pr.bg_color = Color(1, 1, 1, 0.16)
+	pr.set_corner_radius_all(10)
+	pr.set_expand_margin_all(-3)
 	b.add_theme_stylebox_override("pressed", pr)
+	if b.get_child_count() > 0:
+		var v: Control = b.get_child(0)
+		var ink := Color("0e0e12") if active else Color.WHITE
+		(v.get_child(1) as Label).add_theme_color_override("font_color", ink)
+		(v.get_child(0) as Control).modulate = ink if active else Color.WHITE
 
 
 func _parchment_panel() -> PanelContainer:
@@ -1210,6 +1223,7 @@ func _build_ui() -> void:
 	top.add_child(topbar)
 	top_bars.append(topbar)
 	topbar.set_profile(profile)
+	TopBar.plus_handler = func(_k): _show_panel("shop")
 	gold_label = topbar.gold_label
 	scroll_label = topbar.scroll_label
 	dust_label = topbar.dust_label
@@ -1333,7 +1347,7 @@ func _build_ui() -> void:
 	reroll_button.add_theme_font_size_override("font_size", 24)
 	reroll_button.add_theme_color_override("font_color", Color("2a2418"))
 	for st in ["normal", "hover", "pressed", "disabled"]:
-		reroll_button.add_theme_stylebox_override(st, UiKit.style(Color("d9b8ff"), Color("7a4fb0"), 28, 4))
+		reroll_button.add_theme_stylebox_override(st, UiKit.style(Color("19e3ff"), Color("0e0e12"), 28, 4))
 	reroll_button.visible = false
 	reroll_button.pressed.connect(func(): reroll_pressed = true)
 	root.add_child(reroll_button)
@@ -1346,7 +1360,9 @@ func _build_ui() -> void:
 	pill.offset_bottom = -18
 	pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	var pill_sb := StyleBoxFlat.new()
-	pill_sb.bg_color = Color("3a2a1c")
+	pill_sb.bg_color = Color("14151a")
+	pill_sb.set_border_width_all(3)
+	pill_sb.border_color = Color("000000")
 	pill_sb.set_corner_radius_all(17)
 	pill.add_theme_stylebox_override("panel", pill_sb)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1356,7 +1372,7 @@ func _build_ui() -> void:
 	rolls_bar.show_percentage = false
 	rolls_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var fill_sb := StyleBoxFlat.new()
-	fill_sb.bg_color = Color("e6a834")
+	fill_sb.bg_color = Color("ffb21f")
 	fill_sb.set_corner_radius_all(17)
 	rolls_bar.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	rolls_bar.add_theme_stylebox_override("fill", fill_sb)
@@ -1373,7 +1389,7 @@ func _build_ui() -> void:
 	rolls_label.add_theme_font_size_override("font_size", 22)
 	rolls_label.add_theme_color_override("font_color", Color("fff6dc"))
 	rolls_label.add_theme_constant_override("outline_size", 6)
-	rolls_label.add_theme_color_override("font_outline_color", Color("3a2a1c"))
+	rolls_label.add_theme_color_override("font_outline_color", Color("0e0e12"))
 	ph.add_child(rolls_label)
 
 	# win / lose panel
@@ -1438,7 +1454,7 @@ func _build_panels(root: Control) -> void:
 	shop_offers.add_theme_constant_override("separation", 10)
 	sv.add_child(shop_offers)
 	var sn := Label.new()
-	sn.text = "Gold, scroll and Sundust packs are coming soon."
+	sn.text = "Pick, ticket and spray paint packs are coming soon."
 	sn.add_theme_font_size_override("font_size", 18)
 	sn.add_theme_color_override("font_color", UiKit.INK)
 	sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1690,7 +1706,7 @@ func _play_chest(e: Dictionary) -> void:
 	match e.reward:
 		"coins": label = "+%d GOLD" % e.gold
 		"gem": label = "JACKPOT! +%d" % e.gold
-		"scroll": label = "+1 SCROLL"
+		"scroll": label = "+1 GIG TICKET"
 		"card": label = "NEW TOWER!" if e.found else "+1 CARD"
 		"fire": label = "FREE ATTACK!"
 	vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
@@ -2409,7 +2425,7 @@ func _play(events: Array) -> void:
 				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.0, 0), "+%d" % e.amount, Color("ffd23f"), 30)
 			"scroll_spawned":
 				_sync_scroll(true)
-				_say("A scroll appeared on the board!")
+				_say("A gig ticket appeared on the board!")
 			"multiplier_armed":
 				var mp := tile_pos(e.tile)
 				vfx.burst(mp + Vector3(0, 0.6, 0), "fire", 1.6)
@@ -2423,10 +2439,10 @@ func _play(events: Array) -> void:
 				var sp := tile_pos(e.tile)
 				vfx.burst(sp + Vector3(0, 0.6, 0), "shock", 1.4)
 				vfx.ring(sp + Vector3(0, 0.1, 0), Color("ffe08a"), 1.8, 0.5)
-				vfx.float_text(sp + Vector3(0, 1.8, 0), "+1 SCROLL", Color("fff3c4"), 48)
+				vfx.float_text(sp + Vector3(0, 1.8, 0), "+1 GIG TICKET", Color("fff3c4"), 48)
 				_sync_scroll(false)
 				scroll_label.text = str(engine.state.scrolls)
-				_say("You collected a scroll. Spend it on gear in the Hero menu.")
+				_say("You grabbed a gig ticket. Spend it on gear in the Hero menu.")
 			"card_spawned":
 				_sync_card(true)
 				_say("A tower card appeared on the board!")
@@ -3377,7 +3393,7 @@ func _check_end() -> void:
 			end_label.text = "%s CLEARED!\nWon in %d rolls." % [_region_name().to_upper(), s.rolls_used]
 			end_button.text = "Back to the map"
 		else:
-			end_label.text = "VICTORY!\nWon in %d rolls.\n+%d scrolls  +%d sundust so far" % [s.rolls_used, s.scrolls, s.sundust]
+			end_label.text = "VICTORY!\nWon in %d rolls.\n+%d tickets  +%d spray paint so far" % [s.rolls_used, s.scrolls, s.sundust]
 			end_button.text = "Choose next node"
 	else:
 		end_label.text = "DEFEATED\nTry again."

@@ -19,7 +19,7 @@
   "gear": [
     {
       "id": "g_h1",
-      "name": "Sun Crown",
+      "name": "Flame Mohawk Cap",
       "slot": "helmet",
       "rarity": 5,
       "element": "fire",
@@ -52,7 +52,7 @@
     },
     {
       "id": "g_h2",
-      "name": "Leaf Circlet",
+      "name": "Moss Beanie",
       "slot": "helmet",
       "rarity": 2,
       "element": "air",
@@ -79,7 +79,7 @@
     },
     {
       "id": "g_h3",
-      "name": "Bronze Helm",
+      "name": "Riot Helmet",
       "slot": "helmet",
       "rarity": 1,
       "element": "shock",
@@ -106,7 +106,7 @@
     },
     {
       "id": "g_h4",
-      "name": "Tide Diadem",
+      "name": "Wave Bandana",
       "slot": "helmet",
       "rarity": 3,
       "element": "water",
@@ -138,7 +138,7 @@
     },
     {
       "id": "g_a1",
-      "name": "Silk Sash Robe",
+      "name": "Tagged Hoodie",
       "slot": "armor",
       "rarity": 4,
       "element": "water",
@@ -171,7 +171,7 @@
     },
     {
       "id": "g_a2",
-      "name": "Scale Vest",
+      "name": "Chain Vest",
       "slot": "armor",
       "rarity": 2,
       "element": "fire",
@@ -198,7 +198,7 @@
     },
     {
       "id": "g_a3",
-      "name": "Cloud Silk",
+      "name": "Windbreaker",
       "slot": "armor",
       "rarity": 3,
       "element": "air",
@@ -230,7 +230,7 @@
     },
     {
       "id": "g_a4",
-      "name": "Storm Plate",
+      "name": "Studded Storm Jacket",
       "slot": "armor",
       "rarity": 5,
       "element": "shock",
@@ -263,7 +263,7 @@
     },
     {
       "id": "g_b1",
-      "name": "Copper Cuff",
+      "name": "Copper Wristband",
       "slot": "bracelet",
       "rarity": 1,
       "element": "fire",
@@ -290,7 +290,7 @@
     },
     {
       "id": "g_b2",
-      "name": "Thunder Gauntlets",
+      "name": "Thunder Gloves",
       "slot": "bracelet",
       "rarity": 4,
       "element": "shock",
@@ -323,7 +323,7 @@
     },
     {
       "id": "g_b3",
-      "name": "Wave Bangles",
+      "name": "Wave Wristbands",
       "slot": "bracelet",
       "rarity": 3,
       "element": "water",
@@ -355,7 +355,7 @@
     },
     {
       "id": "g_b4",
-      "name": "Ember Armlets",
+      "name": "Ember Gloves",
       "slot": "bracelet",
       "rarity": 2,
       "element": "fire",
@@ -382,7 +382,7 @@
     },
     {
       "id": "g_n1",
-      "name": "Silver Anklets",
+      "name": "Steel-Toe Boots",
       "slot": "anklet",
       "rarity": 2,
       "element": "air",
@@ -409,7 +409,7 @@
     },
     {
       "id": "g_n2",
-      "name": "Gale Anklets",
+      "name": "Gale Hi-Tops",
       "slot": "anklet",
       "rarity": 4,
       "element": "air",
@@ -442,7 +442,7 @@
     },
     {
       "id": "g_n3",
-      "name": "Jade Anklets",
+      "name": "Jade Skate Shoes",
       "slot": "anklet",
       "rarity": 3,
       "element": "water",
@@ -474,7 +474,7 @@
     },
     {
       "id": "g_n4",
-      "name": "Lava Anklets",
+      "name": "Lava Boots",
       "slot": "anklet",
       "rarity": 5,
       "element": "fire",

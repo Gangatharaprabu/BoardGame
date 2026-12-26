@@ -2,12 +2,12 @@ class_name UiKit
 extends RefCounted
 ## Sandstone-and-gold UI look: styles and small vector icons drawn in code.
 
-const INK := Color("5a3418")
-const CREAM := Color("f6e9cf")
-const GOLD := Color("ffc83d")
-const BORDER := Color("8a5a2b")
-const SAND := Color("e3bd7a")
-const SLATE := Color("3b4562")
+const INK := Color("14151a")
+const CREAM := Color("f2f0e6")
+const GOLD := Color("ffd400")
+const BORDER := Color("0e0e12")
+const SAND := Color("e9e4d2")
+const SLATE := Color("2a2d36")
 
 
 static func style(bg: Color, border: Color, radius := 12, width := 3, shadow := 0) -> StyleBoxFlat:
@@ -34,14 +34,14 @@ static func style(bg: Color, border: Color, radius := 12, width := 3, shadow := 
 const PLATE_SIZE := 96
 const PLATE_MARGIN := 30
 const PLATES := {
-	"stone": ["dcbf8c", "b99058", "4a2c14", "f0d894", 0.05],
-	"gold": ["ffe58a", "f0a52a", "6b3d12", "fff3c0", 0.0],
-	"sand": ["f7e2ae", "dcb878", "6b4220", "fff0c8", 0.03],
-	"slate": ["5d6a94", "343d5c", "1f2540", "f1dfb8", 0.0],
-	"dark": ["5a3a26", "36200f", "1d0f06", "a9742f", 0.02],
-	"green": ["9ae884", "3f9a2a", "1d5e26", "dcffd0", 0.0],
-	"red": ["ff8f80", "c93030", "5e1010", "ffd0c8", 0.0],
-	"parchment": ["f9e9bf", "e6cb8c", "6b4220", "c79a4e", 0.04],
+	"stone": ["e9e4d2", "d8d2bd", "0e0e12", "0e0e12", 0.0],
+	"gold": ["ffd400", "f2c400", "0e0e12", "0e0e12", 0.0],
+	"sand": ["efeadb", "e0dac4", "0e0e12", "0e0e12", 0.0],
+	"slate": ["3a3f4a", "2a2d36", "0e0e12", "0e0e12", 0.0],
+	"dark": ["23252c", "1a1c22", "0e0e12", "0e0e12", 0.0],
+	"green": ["b6ff2e", "9fe61f", "0e0e12", "0e0e12", 0.0],
+	"red": ["ff5a4e", "ff3b30", "0e0e12", "0e0e12", 0.0],
+	"parchment": ["f0ebdb", "e4dfcb", "0e0e12", "0e0e12", 0.0],
 }
 static var _plate_cache := {}
 
@@ -54,10 +54,8 @@ static func _rrect_sdf(x: float, y: float, r: float) -> float:
 
 
 static func _plate_texture(top: Color, bottom: Color, edge: Color, trim: Color, grain: float, radius: float) -> ImageTexture:
+	# flat sticker look: a thick black outline, flat fill with a faint darker lower half, no bevel or gloss
 	var img := Image.create(PLATE_SIZE, PLATE_SIZE, false, Image.FORMAT_RGBA8)
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.22
-	var light := Vector2(-0.6, -0.8)
 	for y in PLATE_SIZE:
 		for x in PLATE_SIZE:
 			var px := x + 0.5
@@ -67,22 +65,9 @@ static func _plate_texture(top: Color, bottom: Color, edge: Color, trim: Color, 
 				img.set_pixel(x, y, Color(0, 0, 0, 0))
 				continue
 			var alpha := clampf(0.5 - d, 0.0, 1.0)
-			var depth := -d
-			var n := Vector2(_rrect_sdf(px + 1, py, radius) - _rrect_sdf(px - 1, py, radius), _rrect_sdf(px, py + 1, radius) - _rrect_sdf(px, py - 1, radius))
-			n = n.normalized() if n.length() > 0.001 else Vector2.ZERO
-			var facing := n.dot(light)
-			var col := Models.soft(top.lerp(bottom, clampf(py / PLATE_SIZE, 0.0, 1.0)), 0.8)
-			if grain > 0.0:
-				col = col.lightened(noise.get_noise_2d(px, py) * grain)
-			if depth < 3.0:
-				col = Models.soft(edge, 0.8)
-			elif depth < 5.5:
-				col = Models.soft(trim, 0.85).lightened(0.15 * maxf(facing, 0.0)).darkened(0.25 * maxf(-facing, 0.0))
-			elif depth < 11.0:
-				var k := 1.0 - (depth - 5.5) / 5.5
-				col = col.lightened(0.28 * k * maxf(facing, 0.0)).darkened(0.34 * k * maxf(-facing, 0.0))
-			elif py < PLATE_SIZE * 0.5:
-				col = col.lightened(0.09 * (1.0 - py / (PLATE_SIZE * 0.5)))
+			var col := top if py < PLATE_SIZE * 0.62 else bottom
+			if -d < 4.0:
+				col = edge
 			col.a = alpha
 			img.set_pixel(x, y, col)
 	return ImageTexture.create_from_image(img)
@@ -111,7 +96,7 @@ static func plate(kind: String, radius := 24.0, tint := Color.WHITE) -> StyleBox
 ## A dark translucent strip, like the top bar in a strategy-game HUD.
 static func glass(radius := 12, alpha := 0.62) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.13, 0.12, alpha)
+	sb.bg_color = Color(0.055, 0.055, 0.07, alpha)
 	sb.set_corner_radius_all(radius)
 	sb.border_width_bottom = 2
 	sb.border_color = Color(1, 1, 1, 0.10)
@@ -122,15 +107,12 @@ static func glass(radius := 12, alpha := 0.62) -> StyleBoxFlat:
 	return sb
 
 
-## The bottom nav: a light parchment bar with a thin tan top edge.
+## The bottom nav: a black bar with a thin dark top edge.
 static func nav_bar() -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("ecdcb8")
+	sb.bg_color = Color("0e0e12")
 	sb.border_width_top = 4
-	sb.border_color = Color("c4a56c")
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 8
-	sb.shadow_offset = Vector2(0, -3)
+	sb.border_color = Color("000000")
 	return sb
 
 
@@ -150,14 +132,14 @@ static func sand_button(b: Button, font := 22, active := false) -> void:
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", INK)
 	b.add_theme_color_override("font_pressed_color", INK)
-	b.add_theme_color_override("font_disabled_color", Color("7c6a4c"))
+	b.add_theme_color_override("font_disabled_color", Color("77746a"))
 	b.add_theme_font_size_override("font_size", font)
 
 
 static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.02, 0.9))
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.07, 0.95))
 	l.add_theme_constant_override("outline_size", maxi(4, size / 5))
 
 
@@ -281,12 +263,12 @@ class Icon extends Control:
 				draw_colored_polygon(PackedVector2Array([top, ur, c, ul]), Color("ffffff"))
 				draw_colored_polygon(PackedVector2Array([ul, c, bot, ll]), Color("f1e4dc"))
 				draw_colored_polygon(PackedVector2Array([c, ur, lr, bot]), Color("e2cfc4"))
-				var edge := Color("9b6b3a")
+				var edge := Color("0e0e12")
 				for seg in [[top, ur], [ur, lr], [lr, bot], [bot, ll], [ll, ul], [ul, top], [ul, c], [ur, c], [c, bot]]:
 					draw_line(seg[0], seg[1], edge, 3.0, true)
 				for corner in [top, ur, lr, bot, ll, ul, c]:
 					draw_circle(corner, 1.5, edge)  # round off the joints
-				var pip := Color("b8412a")
+				var pip := Color("0e0e12")
 				var pr := k * 0.1
 				draw_circle(c + Vector2(0, -k * 0.5), pr, pip)                                   # top: 1
 				for q in [-1.0, 1.0]:                                                           # left: 2
