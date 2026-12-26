@@ -18,6 +18,9 @@ var dark := false
 
 func _init(h: Node3D) -> void:
 	host = h
+	for st in ["splatter", "puddle"]:
+		for v in 2:
+			_splat_texture(st, v)
 
 
 func spd() -> float:
@@ -138,7 +141,7 @@ const JUNK_COLORS := [Color("c9ccd4"), Color("e9e4d2"), Color("2c2f36"), Color("
 const MAX_STAINS := 40
 
 var _paint_mats := {}
-var _splat_tex: Array = []
+var _splat_tex_map := {}
 var _stains := 0
 
 
@@ -198,51 +201,90 @@ func paint_particles(color: Color, amount: int, life: float, size: float, stretc
 	return p
 
 
-## A procedural splat: a merged cluster of blobs, white fill with a black edge, tinted by the material colour.
-func _splat_texture(i: int) -> Texture2D:
-	while _splat_tex.size() <= i:
-		_splat_tex.append(null)
-	if _splat_tex[i] != null:
-		return _splat_tex[i]
-	const N := 96
+## Procedural splat images, white fill with a thin black edge, tinted by the material colour.
+##   "splatter": a solid centre, tapering streaks and droplets that shrink with distance
+##   "puddle":   a smooth wavy pool with a darker inner rim and a few tiny droplets
+func _splat_texture(style: String, variant: int) -> Texture2D:
+	var key := "%s%d" % [style, variant]
+	if _splat_tex_map.has(key):
+		return _splat_tex_map[key]
+	const N := 128
+	const EDGE := 0.016
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 7001 + i * 313
-	var circles: Array = [[0.0, 0.0, 0.3]]
-	for k in 9:
-		var a := rng.randf() * TAU
-		var d := rng.randf_range(0.22, 0.42)
-		circles.append([cos(a) * d, sin(a) * d, rng.randf_range(0.05, 0.12)])
+	rng.seed = 7001 + variant * 313 + (17 if style == "puddle" else 0)
+	var ph := rng.randf() * TAU
+	var spikes: Array = []
+	var sats: Array = []
+	if style == "puddle":
+		for i in 7:
+			var a := rng.randf() * TAU
+			sats.append([Vector2(cos(a), sin(a)) * rng.randf_range(0.33, 0.45), rng.randf_range(0.008, 0.028)])
+	else:
+		for i in 11:
+			var a := float(i) / 11.0 * TAU + rng.randf() * 0.35
+			var length := rng.randf_range(0.05, 0.17) * (1.3 if i % 3 == 0 else 1.0)
+			var r0 := 0.12
+			var dir := Vector2(cos(a), sin(a))
+			spikes.append([dir, r0, length, rng.randf_range(0.016, 0.03), dir * (r0 + length)])
+			if rng.randf() < 0.8:
+				sats.append([dir * (r0 + length + rng.randf_range(0.03, 0.07)), rng.randf_range(0.008, 0.016)])
+		for i in 34:
+			var a := rng.randf() * TAU
+			var d := rng.randf_range(0.27, 0.47)
+			sats.append([Vector2(cos(a), sin(a)) * d, maxf(0.004, 0.02 * (1.0 - d / 0.5)) + rng.randf() * 0.004])
 	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	var ink := Color("0e0e12")
 	for y in N:
 		for x in N:
-			var u := Vector2((float(x) + 0.5) / N - 0.5, (float(y) + 0.5) / N - 0.5) * 1.0
-			var f := 0.0
-			for c in circles:
-				var dd := u.distance_squared_to(Vector2(c[0], c[1]))
-				f += c[2] * c[2] / maxf(dd, 0.0001)
+			var p := Vector2((float(x) + 0.5) / N - 0.5, (float(y) + 0.5) / N - 0.5)
+			var ang := atan2(p.y, p.x)
+			var d := 1e9
+			if style == "puddle":
+				var r := 0.3 * (0.82 + 0.1 * sin(3.0 * ang + ph) + 0.07 * sin(5.0 * ang + 2.0) + 0.04 * sin(9.0 * ang))
+				d = p.length() - r
+			else:
+				var r := 0.15 * (1.0 + 0.16 * sin(3.0 * ang + ph) + 0.1 * sin(7.0 * ang + 1.0) + 0.06 * sin(11.0 * ang))
+				d = p.length() - r
+				for sp in spikes:
+					var dir: Vector2 = sp[0]
+					var u := p.dot(dir)
+					var ds := 1e9
+					if u > sp[1] - 0.03 and u <= sp[1] + sp[2]:
+						var t := clampf((u - sp[1]) / sp[2], 0.0, 1.0)
+						ds = absf(p.cross(dir)) - sp[3] * (1.0 - 0.93 * t)
+					elif u > sp[1] + sp[2]:
+						ds = p.distance_to(sp[4]) - 0.01
+					d = minf(d, ds)
+			for sa in sats:
+				d = minf(d, p.distance_to(sa[0]) - sa[1])
 			var col := Color(0, 0, 0, 0)
-			if f > 0.62:
-				col = Color("0e0e12")
-			if f > 1.0:
+			if d < 0.0:
 				col = Color.WHITE
+				if style == "puddle" and d < -0.03 and d > -0.05:
+					col = Color(0.72, 0.72, 0.72, 1.0)
+			elif d < EDGE:
+				col = ink
 			img.set_pixel(x, y, col)
 	img.generate_mipmaps()
-	_splat_tex[i] = ImageTexture.create_from_image(img)
-	return _splat_tex[i]
+	_splat_tex_map[key] = ImageTexture.create_from_image(img)
+	return _splat_tex_map[key]
 
 
-## A flat stain on the tile that pops in, stays a moment, then dries and fades.
-func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2) -> void:
+## A flat stain on the tile that pops in, stays a moment, dries a little darker, then fades.
+## style: "auto" (puddle for water, splatter otherwise), "splatter" or "puddle".
+func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "auto") -> void:
 	if _stains >= MAX_STAINS or not host.is_inside_tree():
 		return
 	_stains += 1
+	if style == "auto":
+		style = "puddle" if color.is_equal_approx(PAINT.water) else "splatter"
 	var m := MeshInstance3D.new()
 	var q := PlaneMesh.new()
 	q.size = Vector2.ONE
 	m.mesh = q
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = _splat_texture(randi() % 3)
+	mat.albedo_texture = _splat_texture(style, randi() % 2)
 	mat.albedo_color = color
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -253,9 +295,31 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2) -> void:
 	m.rotation.y = randf() * TAU
 	m.scale = Vector3.ONE * 0.1
 	host.add_child(m)
+	var shine: MeshInstance3D = null
+	var shine_mat: StandardMaterial3D = null
+	if style == "puddle":  # a wet highlight that fades as it dries
+		shine = MeshInstance3D.new()
+		var sq := PlaneMesh.new()
+		sq.size = Vector2.ONE * 0.2
+		shine.mesh = sq
+		shine_mat = StandardMaterial3D.new()
+		shine_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		shine_mat.albedo_texture = Models.soft_tex()
+		shine_mat.albedo_color = Color(1, 1, 1, 0.55)
+		shine_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		shine_mat.render_priority = 7
+		shine.material_override = shine_mat
+		shine.position = Vector3(-0.1, 0.003, -0.1)
+		shine.scale = Vector3(1.0, 1.0, 0.45)
+		shine.rotation.y = 0.6
+		shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.add_child(shine)
 	var tw := host.create_tween()
 	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_interval(seconds / spd())
+	tw.tween_interval(seconds * 0.55 / spd())
+	tw.tween_property(mat, "albedo_color", color.darkened(0.22), seconds * 0.4 / spd())
+	if shine_mat != null:
+		tw.parallel().tween_property(shine_mat, "albedo_color:a", 0.0, seconds * 0.4 / spd())
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5 / spd())
 	tw.tween_callback(func():
 		_stains -= 1

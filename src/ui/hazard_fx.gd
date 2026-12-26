@@ -109,8 +109,8 @@ func _fill(c: Dictionary, to: float, seconds: float) -> void:
 	await _fill_tween(c, to, seconds).finished
 
 
-func _stain(tile: int, col: Color, r: float) -> void:
-	vfx.splat(m.tile_pos(tile), col, r, 2.8)
+func _stain(tile: int, col: Color, r: float, style := "auto") -> void:
+	vfx.splat(m.tile_pos(tile), col, r, 2.8, style)
 
 
 # ------------------------------------------------------------------ damage: bucket drop
@@ -172,7 +172,7 @@ func _bucket(tile: int, col: Color, tier: int) -> void:
 	fly.tween_property(pivot, "rotation:z", 7.0, 0.5 / _spd())
 	fly.chain().tween_interval(0.25 / _spd())
 	fly.chain().tween_callback(pivot.queue_free)
-	_stain(tile, col, 1.0)
+	_stain(tile, col, 1.0, "puddle")
 	await _wait(0.2)
 	# the paint runs off, bottom to top uncovering
 	cov.mat.set_shader_parameter("from_top", false)
@@ -209,7 +209,7 @@ func _slip(tile: int) -> void:
 	var ry := hero.rotation.y
 	var fwd := Vector3(sin(ry), 0, cos(ry))
 	var cov := _cover(ice, false)
-	_stain(tile, ice, 1.0)
+	_stain(tile, ice, 1.0, "puddle")
 	_fill_tween(cov, 0.55, 0.3)
 	await _wait(0.2)
 	# feet fly out: tip onto the back and skid along the tile
