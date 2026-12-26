@@ -422,89 +422,81 @@ static func tower(element: String, level := 3, tier := 1) -> Node3D:
 	return root
 
 
-## Builds the tower into `root` and returns the Node3D the siege weapon sits on (already scaled for the tier).
+## Builds the tower into `root` and returns the Node3D the siege weapon sits on. A punk speaker stack: a flight case with
+## amp cabinets on top. Level 1 is the case and one cabinet, 2 adds a second cabinet, 3 neon strips, 4 corner spikes and a
+## sub-woofer, 5 gold trim and a halo (added by Models.weapon). Faces -Z.
 static func tower_body(root: Node3D, element: String, level := 3, tier := 1) -> Node3D:
 	var col: Color = Models.ELEMENT_COLORS[element]
 	level = clampi(level, 1, 5)
 	root.add_child(Models.shadow(0.85, 0.3))
-	var mud := Paint.mat("clay", Color("b89060"), 1.2, false, 0.95, 0.0, 0.0, 1.0, 0.01)
-	var brick := Paint.mat("brick", Color.WHITE, 1.3, false, 0.85, 0.0, 0.0, 1.0, 0.01)
-	var sand := Paint.mat("sandstone", Color("f0d8a8") if level < 5 else Color("f8f4ea"), 1.2, false, 0.8, 0.0, 0.0, 1.0, 0.01)
-	var wood := Paint.mat("wood", Color("a8703a"), 1.6, false, 0.8, 0.0, 0.0, 0.8, 0.01)
-	var gold := _metal(Color("ffd070"), 0.3)
-	var bronze := _metal(Color("d0905a"), 0.4)
-	var thatch := Paint.mat("fur", Color("c8a050"), 2.0, false, 0.95, 0.0, 0.0, 0.6, 0.01)
-	var wall: StandardMaterial3D = mud if level == 1 else (brick if level <= 3 else sand)
-	# stepped plinth
-	Paint.part(root, Lathe.limb(0.62, 0.6, 0.14), wall, Vector3(0, 0.0, 0))
-	Paint.part(root, Lathe.limb(0.56, 0.54, 0.12), wall, Vector3(0, 0.12, 0))
-	# tapering shaft; fluted on the stone towers
-	var flutes := 10 if level >= 4 else 0
-	var shaft := Lathe.mesh(Lathe.smooth([Vector2(0.0, 0.2), Vector2(0.5, 0.2), Vector2(0.46, 0.6), Vector2(0.42, 1.0), Vector2(0.43, 1.2), Vector2(0.0, 1.2)], 4), 36, 0.03, flutes)
-	Paint.part(root, shaft, wall, Vector3.ZERO)
-	var deck_y := 1.22
-	# painted bands: red and cream stripes round the shaft (level 3 and up), bronze rings on level 4+
-	if level >= 3:
-		Paint.part(root, _torus(0.46, 0.022), _plain(Color("c4301e")), Vector3(0, 0.45, 0), Vector3.ZERO, Vector3(1, 1, 1))
-		Paint.part(root, _torus(0.452, 0.012), _plain(Color("f0e4c0")), Vector3(0, 0.5, 0))
-		Paint.part(root, _torus(0.43, 0.022), _plain(Color("c4301e")), Vector3(0, 0.95, 0))
-		Paint.part(root, _torus(0.432, 0.012), _plain(Color("f0e4c0")), Vector3(0, 0.9, 0))
-	if level >= 4:
-		Paint.part(root, _torus(0.47, 0.03), bronze, Vector3(0, 0.3, 0))
-		Paint.part(root, _torus(0.44, 0.03), bronze, Vector3(0, 1.08, 0))
-	# arched doorway on the front (-Z) with a plank door, and narrow windows
-	var door := Node3D.new()
-	door.position = Vector3(0, 0.3, -0.45)
-	root.add_child(door)
-	Paint.part(door, Lathe.limb(0.12, 0.12, 0.05, 14), Models.mat(Color("1a0e08")), Vector3(0, 0.18, 0), Vector3(90, 0, 0), Vector3(1.0, 1.0, 1.0))
-	Paint.part(door, Lathe.limb(0.12, 0.12, 0.2, 6), Models.mat(Color("1a0e08")), Vector3(0, 0.0, 0.0), Vector3.ZERO, Vector3(1.0, 1.0, 0.3))
-	Paint.part(door, Lathe.limb(0.1, 0.1, 0.22, 6), wood, Vector3(0, 0.0, -0.01), Vector3.ZERO, Vector3(1.0, 1.0, 0.2))
-	Paint.part(door, Lathe.ball(0.012, 6, 4), gold, Vector3(0.05, 0.1, -0.03))
-	for s in [-1.0, 1.0]:
-		var wn := Paint.part(root, Lathe.limb(0.025, 0.025, 0.2, 6), Models.mat(Color("120a08")), Vector3(0.23 * s, 0.75, -0.4), Vector3(8, 0, 0), Vector3(1.0, 1.0, 0.5))
-	# gem medallion in the element colour above the door
-	Paint.part(root, Lathe.limb(0.09, 0.09, 0.03, 16), gold, Vector3(0, 0.72, -0.435), Vector3(-90, 0, 0))
-	Paint.part(root, Lathe.ball(0.065, 12, 8), _plain(col, 0.2, 1.4), Vector3(0, 0.72, -0.455), Vector3.ZERO, Vector3(1.0, 1.0, 0.5))
-	# deck: a slab with a parapet. Levels 1-2 have timber posts with a rope rail, 3+ have lotus-capital columns.
-	Paint.part(root, Lathe.limb(0.55, 0.5, 0.12), wall, Vector3(0, deck_y - 0.02, 0))
-	Paint.part(root, Lathe.limb(0.5, 0.5, 0.04), wood, Vector3(0, deck_y + 0.1, 0))
-	var posts := 8
-	for i in posts:
-		var a := TAU * float(i) / float(posts)
-		var pos := Vector3(cos(a) * 0.45, deck_y + 0.1, sin(a) * 0.45)
-		if level >= 3:
-			Paint.part(root, Lathe.column(0.035, 0.42, 14), sand if level >= 4 else wall, pos)
+	var case_m := _plain(Color("2a2f38"), 0.55)
+	var cab_m := _plain(Color("1f2127"), 0.6)
+	var cone_m := _plain(Color("0d0d10"), 0.9)
+	var cap_m := _plain(Color("4a4d59"), 0.5)
+	var steel := _plain(Color("a6abb8"), 0.4)
+	var neon := _plain(col, 0.4, 2.2)
+	var trim := _plain(Color("ffd23f") if level >= 5 else Color("c9ccd4"), 0.3, 0.4 if level >= 5 else 0.0)
+	# flight case
+	Models.add(root, Models.box(Vector3(1.0, 0.5, 0.88), 0.25, 0.06), case_m, Vector3(0, 0.25, 0))
+	for sx in [-1.0, 1.0]:
+		Models.add(root, Models.box(Vector3(0.06, 0.52, 0.9), 0.3, 0.03), steel, Vector3(0.5 * sx, 0.26, 0))
+	Models.add(root, Models.box(Vector3(0.5, 0.06, 0.02), 0.3, 0.02), steel, Vector3(0, 0.32, -0.45))
+	var y := 0.5
+	var heights := [0.72] if level == 1 else [0.42, 0.3]
+	var widths := [0.94, 0.94] if level == 1 else [0.94, 0.8]
+	for i in heights.size():
+		var h: float = heights[i]
+		var w: float = widths[i]
+		Models.add(root, Models.box(Vector3(w, h, 0.78), 0.25, 0.05), cab_m, Vector3(0, y + h * 0.5, 0))
+		if i == 0:
+			for sx in [-1.0, 1.0]:
+				var r := minf(0.17, h * 0.4)
+				if level == 1:
+					r = 0.2
+				var xs := [sx * 0.23]
+				for cx in xs:
+					Models.add(root, Models.cyl(r, r, 0.05, 18), cone_m, Vector3(cx, y + h * 0.5, -0.4), Vector3(90, 0, 0))
+					Models.add(root, Models.cyl(r * 0.4, r * 0.4, 0.07, 12), cap_m, Vector3(cx, y + h * 0.5, -0.41), Vector3(90, 0, 0))
 		else:
-			Paint.part(root, Lathe.limb(0.03, 0.028, 0.34, 8), wood, pos)
-	if level >= 3:
-		Paint.part(root, _torus(0.45, 0.03), sand if level >= 4 else wall, Vector3(0, deck_y + 0.46, 0))
-	else:
-		Paint.part(root, _torus(0.45, 0.01), _plain(Color("d8c088"), 0.9), Vector3(0, deck_y + 0.36, 0))
-		Paint.part(root, _torus(0.45, 0.01), _plain(Color("d8c088"), 0.9), Vector3(0, deck_y + 0.26, 0))
+			Models.add(root, Models.cyl(0.11, 0.11, 0.05, 14), cone_m, Vector3(0, y + h * 0.5, -0.4), Vector3(90, 0, 0))
+			Models.add(root, Models.cyl(0.045, 0.045, 0.07, 10), cap_m, Vector3(0, y + h * 0.5, -0.41), Vector3(90, 0, 0))
+		# studs on the corners
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				Models.add(root, Models.sphere(0.03), steel, Vector3((w * 0.5 - 0.04) * sx, y + h * 0.5 + (h * 0.5 - 0.05) * sy, -0.4))
+		if level >= 3:
+			Models.add(root, Models.box(Vector3(w - 0.14, 0.035, 0.02), 0.4, 0.01), neon, Vector3(0, y + 0.05, -0.405))
+		y += h
+	if level >= 4:
+		for sx in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				Models.add(root, Models.cyl(0.0, 0.05, 0.2, 6), steel, Vector3(0.42 * sx, y + 0.09, 0.34 * sz))
+		Models.add(root, Models.box(Vector3(0.24, 0.24, 0.24), 0.3, 0.04), cab_m, Vector3(-0.62, 0.2, -0.1))
+		Models.add(root, Models.cyl(0.08, 0.08, 0.04, 12), cone_m, Vector3(-0.62, 0.2, -0.23), Vector3(90, 0, 0))
+		Models.add(root, Models.box(Vector3(0.24, 0.24, 0.24), 0.3, 0.04), cab_m, Vector3(0.62, 0.2, -0.1))
+		Models.add(root, Models.cyl(0.08, 0.08, 0.04, 12), cone_m, Vector3(0.62, 0.2, -0.23), Vector3(90, 0, 0))
 	if level >= 5:
-		Paint.part(root, _torus(0.5, 0.025), gold, Vector3(0, deck_y + 0.12, 0))
-		Paint.part(root, _torus(0.52, 0.03), gold, Vector3(0, 0.2, 0))
-		for i in posts:
-			var a2 := TAU * float(i) / float(posts)
-			Paint.part(root, Lathe.cone(0.03, 0.08, 6), gold, Vector3(cos(a2) * 0.45, deck_y + 0.5, sin(a2) * 0.45))
-	# banner on a tall pole at the back: a pennant in the element colour with a gold border
-	Paint.part(root, Lathe.limb(0.014, 0.01, 1.0, 6), wood, Vector3(-0.38, deck_y + 0.1, 0.38))
-	Paint.part(root, Lathe.cone(0.03, 0.07, 6), gold, Vector3(-0.38, deck_y + 1.08, 0.38))
-	var flag := Paint.part(root, Lathe.limb(0.1, 0.0, 0.34, 4), _cloth(col, 4.0), Vector3(-0.38, deck_y + 0.95, 0.38), Vector3(0, 0, -90), Vector3(1.0, 1.0, 0.15))
-	Models.loop_prop(flag, "rotation_degrees:y", -14.0, 14.0, 1.1)
+		Models.add(root, Models.box(Vector3(1.06, 0.05, 0.94), 0.3, 0.02), trim, Vector3(0, 0.5, 0))
+		Models.add(root, Models.box(Vector3(0.86, 0.04, 0.82), 0.3, 0.02), trim, Vector3(0, y + 0.01, 0))
+	# neon base strip
+	Models.add(root, Models.box(Vector3(0.9, 0.04, 0.02), 0.4, 0.01), neon, Vector3(0, 0.07, -0.455))
+	# a pennant on a pole at the back: a punk flag in the element colour with a pink stripe
+	var pole_top := y + 0.55
+	Models.add(root, Models.cyl(0.015, 0.015, 0.9, 6), steel, Vector3(-0.38, y + 0.1, 0.32))
+	var flag := Models.add(root, Models.box(Vector3(0.3, 0.2, 0.015), 0.1, 0.01), _plain(col, 0.6, 0.5), Vector3(-0.23, pole_top - 0.02, 0.32))
+	Models.add(root, Models.box(Vector3(0.3, 0.04, 0.02), 0.2, 0.01), _plain(Color("ff2d95"), 0.6, 0.5), Vector3(-0.23, pole_top - 0.06, 0.32))
+	Models.loop_prop(flag, "rotation_degrees:y", -10.0, 10.0, 1.1)
 	if level >= 4:
 		var tl := OmniLight3D.new()
-		tl.light_color = Color("ff8a2a")
+		tl.light_color = col
 		tl.omni_range = 2.0
-		tl.light_energy = 0.8
-		tl.position = Vector3(0.42, 0.9, -0.3)
+		tl.light_energy = 0.7
+		tl.position = Vector3(0, 0.3, -0.7)
 		root.add_child(tl)
 		Models.flicker(tl, 0.5, 1.2)
-		Paint.part(root, Lathe.limb(0.015, 0.015, 0.2, 6), wood, Vector3(0.43, 0.7, -0.28))
-		Paint.part(root, Lathe.cone(0.05, 0.12, 8), Models.unshaded(Color("ff9a2a")), Vector3(0.43, 0.9, -0.28))
 	# the weapon
 	var top := Node3D.new()
-	top.position = Vector3(0, deck_y + 0.12, 0)
+	top.position = Vector3(0, y, 0)
 	top.scale = Vector3.ONE * (1.0 if tier == 1 else 1.2)
 	root.add_child(top)
 	root.set_meta("element", element)
@@ -513,8 +505,8 @@ static func tower_body(root: Node3D, element: String, level := 3, tier := 1) -> 
 
 ## The great bow with its own materials.
 static func dhanush(root: Node3D, top: Node3D, col: Color) -> void:
-	var wood := Paint.mat("wood", Color("a8703a"), 1.6, false, 0.8, 0.0, 0.0, 0.8, 0.01)
-	_dhanush(root, top, wood, _metal(Color("d0905a"), 0.4), _metal(Color("ffd070"), 0.3), col)
+	var steel := _plain(Color("7c8496"), 0.45)
+	_dhanush(root, top, steel, _plain(Color("c9ccd4"), 0.3), _plain(col, 0.4, 1.5), col)
 
 
 ## The great bow (dhanush) on a carved swivel post: recurved limbs, a bronze grip, a twisted string and a fletched arrow.

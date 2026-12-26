@@ -331,8 +331,8 @@ static func hero() -> Dictionary:
 	var root := Node3D.new()
 	var rig := Node3D.new()
 	root.add_child(rig)
-	var model := toon("res://assets/models/c_hero.glb")
-	model.scale = Vector3.ONE * 0.78
+	var model := toon("res://assets/models/p_hero.glb")
+	model.scale = Vector3.ONE * 0.8
 	rig.add_child(model)
 	# the shawl-cape sways from its top edge
 	var cape := _part(model, "cape")
@@ -353,9 +353,9 @@ static func hero() -> Dictionary:
 # ------------------------------------------------------------------ enemies
 
 ## Bosses have their own sculpt: id -> [file, scale]
-const BOSS_MODELS := {"d_north": ["c_ice_titan", 1.2], "d_east": ["c_naga", 1.2], "d_south": ["c_vetala", 1.15], "d_west": ["c_lohasura", 1.3], "e_ice_titan": ["c_ice_titan", 1.35], "e_sand_naga": ["c_naga", 1.3], "e_vetala": ["c_vetala", 1.25], "e_lohasura": ["c_lohasura", 1.45]}
-const MINION_MODELS := {"swarmer": ["c_imp", 0.7], "biter": ["c_makara", 0.7], "blocker": ["c_yaksha", 0.62], "bomber": ["c_bomber", 0.7],
-	"healer": ["c_healer", 0.7], "shielder": ["c_shielder", 0.75], "flyer": ["c_hawk", 0.7]}
+const BOSS_MODELS := {"d_north": ["p_warden_north", 1.2], "d_east": ["p_warden_east", 1.2], "d_south": ["p_warden_south", 1.15], "d_west": ["p_warden_west", 1.2], "e_ice_titan": ["p_warden_north", 1.35], "e_sand_naga": ["p_warden_east", 1.3], "e_vetala": ["p_warden_south", 1.25], "e_lohasura": ["p_warden_west", 1.45]}
+const MINION_MODELS := {"swarmer": ["p_cadet", 0.62], "biter": ["p_brute", 0.62], "blocker": ["p_barricade", 0.62], "bomber": ["p_bomber", 0.62],
+	"healer": ["p_medic", 0.62], "shielder": ["p_shield", 0.66], "flyer": ["p_drone", 0.62]}
 
 
 static func minion(kind: String) -> Dictionary:
@@ -377,22 +377,13 @@ static func enemy(element: String, id := "", stage_scale := 1.0) -> Dictionary:
 	root.add_child(rig)
 	var col: Color = ELEMENT_COLORS.get(element, ELEMENT_COLORS.water)
 	var boss: Array = BOSS_MODELS.get(id, [])
-	var model := toon("res://assets/models/%s.glb" % (boss[0] if not boss.is_empty() else "c_rakshasa_" + (element if element != "air" else "water")))
+	var model := toon("res://assets/models/%s.glb" % (boss[0] if not boss.is_empty() else "p_warden_" + (element if element != "air" else "water")))
 	model.scale = Vector3.ONE * (float(boss[1]) if not boss.is_empty() else 1.17) * stage_scale
 	rig.add_child(model)
 	if not boss.is_empty():
 		root.add_child(shadow(1.05, 0.3))
 		loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 		return {"node": root, "body": _first_mesh(model), "rig": rig}
-	# element accents on top of the sculpted body
-	if element == "shock":
-		var ring := add(rig, torus(1.5, 1.6), mat(col, 1.5), Vector3(0, 1.4, 0), Vector3(70, 0, 0))
-		spin(ring, 3.0, Vector3(0, 0, 1))
-	elif element == "fire":
-		for i in 3:
-			add(rig, cyl(0.0, 0.2, 0.55, 6), mat(Color("ffb347"), 1.2), Vector3((i - 1) * 0.35, 3.1 + (1 - abs(i - 1)) * 0.2, -0.1))
-	elif element == "water":
-		add(rig, torus(1.2, 1.3), mat(col.lightened(0.4), 0.5), Vector3(0, 0.12, 0), Vector3(90, 0, 0))
 	root.add_child(shadow(1.05, 0.3))
 	loop_prop(rig, "position:y", 0.0, 0.18, 1.1)
 	loop_prop(rig, "scale", Vector3.ONE, Vector3(1.04, 0.96, 1.04), 0.8)
@@ -582,10 +573,10 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 	var col: Color = ELEMENT_COLORS[element]
 	root.add_child(shadow(0.8, 0.3))
 	var top: Node3D = Ancient.tower_body(root, element, level, tier)
-	var wood := vivid(Color("8f4a1c"), 0.0, 0.85)
-	var wood_dark := vivid(Color("55290c"), 0.0, 0.9)
-	var iron := vivid(Color("3a4658"), 0.0, 0.4, 0.4)
-	var brass := vivid(Color("e0a830"), 0.0, 0.3, 0.5)
+	var wood := vivid(Color("7c8496"), 0.0, 0.55)
+	var wood_dark := vivid(Color("525a6a"), 0.0, 0.65)
+	var iron := vivid(Color("2c3039"), 0.0, 0.5, 0.3)
+	var brass := vivid(col.lightened(0.1), 0.7, 0.35, 0.2)
 	match element:
 		"fire":  # a catapult: the arm swings the loaded bucket up and over
 			root.set_meta("kind", "catapult")
