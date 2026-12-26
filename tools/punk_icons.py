@@ -69,10 +69,15 @@ def stud(c, x, y, r=2.6, col=(216, 218, 224)):
 
 # ---------------------------------------------------------------- currencies
 def pick():
+    # a guitar pick: a fat rounded triangle, tip down, tilted, with a dark rim
     c = C()
-    pts = bez((18, 22), (50, 10), (82, 22)) + bez((82, 22), (88, 62), (50, 90))[1:] + bez((50, 90), (12, 62), (18, 22))[1:]
-    c.poly(pts, YEL, 6)
-    c.line(bez((34, 30), (50, 25), (66, 30)), (255, 255, 255, 190), 4)
+    tri = rot([(26, 30), (74, 30), (50, 78)], -18)
+    closed = tri + [tri[0], tri[1]]
+    c.line(closed, BLK, 40)
+    c.line(closed, YEL, 26)
+    c.poly(tri, YEL, 0)
+    h = rot([(36, 40), (46, 34)], -18)
+    c.line(h, (255, 255, 255, 200), 4)
     return c
 
 

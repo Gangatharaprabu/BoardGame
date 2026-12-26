@@ -1687,7 +1687,11 @@ func _play_chest(e: Dictionary) -> void:
 		"scroll": label = "+1 GIG TICKET"
 		"card": label = "NEW TOWER!" if e.found else "+1 CARD"
 		"fire": label = "FREE ATTACK!"
-	vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
+	match e.reward:
+		"coins": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ffd400"))
+		"gem": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.gold), Color("ff2d95"))
+		"scroll": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_scroll.png", "+1", Color("ff2d95"))
+		_: vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
 	vfx.burst(rw.position, "shock", 1.8)
 	vfx.ring(Vector3(base.x, 0.15, base.z), tint, 2.4, 0.5, 0.2)
 	rw.queue_free()
@@ -1696,6 +1700,42 @@ func _play_chest(e: Dictionary) -> void:
 	_say("Mystery chest: %s" % label)
 	refresh()
 	await _wait(0.3)
+
+
+## "icon +N" popping up over a chest: it scales in, hangs for a moment, drifts up and fades out.
+func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color) -> void:
+	var n := Node3D.new()
+	n.position = pos
+	add_child(n)
+	var spr := Sprite3D.new()
+	spr.texture = load(icon_path)
+	spr.pixel_size = 0.0042
+	spr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	spr.no_depth_test = true
+	spr.shaded = false
+	spr.position = Vector3(-0.85, 0, 0)
+	n.add_child(spr)
+	var l := Label3D.new()
+	l.text = amount
+	l.font_size = 96
+	l.pixel_size = 0.011
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.outline_size = 24
+	l.outline_modulate = Color("0e0e12")
+	l.modulate = color
+	l.position = Vector3(0.25, 0, 0)
+	n.add_child(l)
+	n.scale = Vector3.ONE * 0.2
+	var tw := create_tween()
+	tw.tween_property(n, "scale", Vector3.ONE * 1.15, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "scale", Vector3.ONE, 0.1 / anim_speed)
+	tw.tween_interval(0.5 / anim_speed)
+	tw.set_parallel(true)
+	tw.tween_property(n, "position:y", pos.y + 1.2, 0.7 / anim_speed).set_ease(Tween.EASE_OUT)
+	tw.tween_property(spr, "modulate:a", 0.0, 0.7 / anim_speed)
+	tw.tween_property(l, "modulate:a", 0.0, 0.7 / anim_speed)
+	tw.chain().tween_callback(n.queue_free)
 
 
 func _region_name() -> String:
