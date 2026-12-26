@@ -138,7 +138,7 @@ const PAINT := {
 	"ice": Color("6fd0ff"), "plasma": Color("ff2d95"), "steam": Color("cfe3f5"),
 }
 const JUNK_COLORS := [Color("c9ccd4"), Color("e9e4d2"), Color("2c2f36"), Color("ff2d95"), Color("19e3ff"), Color("ffd400")]
-const MAX_STAINS := 40
+const MAX_STAINS := 70
 const STAIN_SCALE := 1.4  # floor splashes are drawn a bit bigger than the radius asked for
 
 var _paint_mats := {}

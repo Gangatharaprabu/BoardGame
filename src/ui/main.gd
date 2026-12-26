@@ -4154,24 +4154,15 @@ func _finale_kill() -> void:
 	var drop := create_tween()
 	drop.tween_property(blob, "position:y", spot.y + 0.7, 0.65 / anim_speed).set_ease(Tween.EASE_IN)
 	await drop.finished
-	# it hits the ground: a huge splash over the board and paint thrown across the whole screen
+	# it hits the ground: the blob bursts into a big puddle, then paint is thrown out in a spreading wave
 	blob.queue_free()
-	var white := Color("ffffff")
-	vfx.flash(spot + Vector3(0, 1.0, 0), finale_paint, 10.0, 0.6)
-	vfx.ring(spot + Vector3(0, 0.2, 0), finale_paint, 7.0, 0.8, 0.3)
-	vfx.paint_burst(spot + Vector3(0, 0.6, 0), finale_paint, 2.2, 80.0, true)
-	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.2, 3.5)
-	for i in 14:
-		var a := randf() * TAU
-		var r := randf_range(1.5, 6.5)
-		vfx.splat(Vector3(spot.x + cos(a) * r, 0, spot.z + sin(a) * r), finale_paint, randf_range(0.6, 1.8), 3.5)
-	vfx.dust(spot + Vector3(0, 0.3, 0), 4.0, Color("cdbd9a"), 24)
-	vfx.camera_shake(cam, 1.0, 0.6)
-	_screen_splatter()
-	flash_rect.color = finale_paint.lightened(0.55)
-	flash_rect.modulate.a = 0.8
-	flash_rect.visible = true
-	create_tween().tween_property(flash_rect, "modulate:a", 0.0, 0.5 / anim_speed)
+	vfx.flash(spot + Vector3(0, 1.0, 0), finale_paint, 8.0, 0.5)
+	vfx.ring(spot + Vector3(0, 0.2, 0), finale_paint, 3.5, 0.7, 0.3)
+	vfx.paint_burst(spot + Vector3(0, 0.6, 0), finale_paint, 2.2, 80.0, false)
+	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.4, 4.5)
+	vfx.dust(spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 16)
+	vfx.camera_shake(cam, 0.9, 0.5)
+	_paint_wave(spot)
 	for p in finale_parts:
 		if is_instance_valid(p):
 			p.queue_free()
@@ -4427,33 +4418,35 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 		tw.tween_property(pivot, "position:y", land.y, 0.1 / anim_speed)
 
 
-## Big paint splats thrown across the whole screen: they pop in, hang for a moment and then run off.
-func _screen_splatter() -> void:
-	var tex: Texture2D = load("res://assets/ui/splat.png")
-	var vs := get_viewport().get_visible_rect().size
-	var centre := vs * Vector2(0.5, 0.42)
-	for i in 16:
-		var t := TextureRect.new()
-		t.texture = tex
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		var sz := randf_range(110.0, 300.0)
-		t.size = Vector2(sz, sz)
-		t.pivot_offset = t.size * 0.5
-		var at := Vector2(randf_range(-0.05, 1.05) * vs.x, randf_range(0.0, 0.95) * vs.y)
-		if at.distance_to(centre) < 190.0:
-			at = centre + (at - centre).normalized() * randf_range(200.0, 320.0)  # keep the middle clear for the skulls
-		t.position = at - t.size * 0.5
-		t.rotation = randf() * TAU
-		t.modulate = finale_paint.lightened(randf_range(-0.1, 0.2))
-		t.modulate.a = 0.9
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t.scale = Vector2.ONE * 0.2
-		screen_splats.add_child(t)
+## Paint thrown out of the impact: drops fly out in an arc and splat where they land, the near ones first and the far ones
+## a moment later, so the splash spreads across the board and the ground around it.
+func _paint_wave(spot: Vector3) -> void:
+	var mat := Models.mat(finale_paint, 0.3, 0.2)
+	var count := 30
+	for i in count:
+		var a := randf() * TAU
+		var r := 1.2 + 5.4 * sqrt(randf())
+		var land := Vector3(clampf(spot.x + cos(a) * r, -5.8, 5.8), 0.15, clampf(spot.z + sin(a) * r, -5.8, 5.8))
+		var d := Vector2(land.x - spot.x, land.z - spot.z).length()
+		var size := randf_range(0.18, 0.34) * (1.2 if d < 3.0 else 0.9)
+		var drop := MeshInstance3D.new()
+		drop.mesh = Models.sphere(size)
+		drop.material_override = mat
+		drop.scale = Vector3(1, 1.3, 1)
+		drop.position = spot + Vector3(0, 0.6, 0)
+		drop.visible = false
+		add_child(drop)
+		var start := spot + Vector3(0, 0.6, 0)
+		var delay := (0.04 + d * 0.06) / anim_speed
+		var secs := (0.4 + d * 0.05) / anim_speed
 		var tw := create_tween()
-		tw.tween_interval(randf_range(0.0, 0.2) / anim_speed)
-		tw.tween_property(t, "scale", Vector2.ONE, 0.18 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_interval(randf_range(0.25, 0.6) / anim_speed)
-		tw.tween_property(t, "modulate:a", 0.0, 0.7 / anim_speed)
-		tw.parallel().tween_property(t, "position:y", t.position.y + 90.0, 0.8 / anim_speed)
-		tw.tween_callback(t.queue_free)
+		tw.tween_interval(delay)
+		tw.tween_callback(func(): drop.visible = true)
+		tw.tween_method(func(t: float):
+			if is_instance_valid(drop):
+				drop.position = start.lerp(land, t) + Vector3(0, sin(PI * t) * (1.4 + d * 0.35), 0), 0.0, 1.0, secs)
+		tw.tween_callback(func():
+			if is_instance_valid(drop):
+				drop.queue_free()
+			vfx.splat(land, finale_paint, randf_range(0.7, 1.7) if d < 3.5 else randf_range(0.5, 1.2), 4.5)
+			vfx.paint_burst(land + Vector3(0, 0.1, 0), finale_paint, 0.5, 70.0, false))
