@@ -120,6 +120,7 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var end_scroll: ScrollContainer
 var end_dim: ColorRect
 var screen_splats: Control
 var finale_paint := Color("ffd23f")
@@ -1506,9 +1507,15 @@ func _build_ui() -> void:
 	end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	end_sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(end_sub)
+	# the reward rows scroll when there are too many to fit, so the header and the buttons never leave the screen
+	end_scroll = ScrollContainer.new()
+	end_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	end_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(end_scroll)
 	end_rows = VBoxContainer.new()
 	end_rows.add_theme_constant_override("separation", 8)
-	box.add_child(end_rows)
+	end_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	end_scroll.add_child(end_rows)
 	end_progress = Label.new()
 	end_progress.add_theme_font_size_override("font_size", 16)
 	end_progress.add_theme_color_override("font_color", UiKit.INK)
@@ -3288,10 +3295,10 @@ func _finisher() -> void:
 	if anim_speed > 3.0 or not is_inside_tree():
 		return
 	var base := cam.size
-	Engine.time_scale = 0.3
+	Engine.time_scale = 0.25
 	var tw: Tween = create_tween()
-	tw.tween_property(cam, "size", base * 0.86, 0.06)  # tweens run in game time, which is slowed to 30%
-	await get_tree().create_timer(0.6, true, false, true).timeout
+	tw.tween_property(cam, "size", base * 0.86, 0.05)  # tweens run in game time, which is slowed to 25%
+	await get_tree().create_timer(0.95, true, false, true).timeout
 	Engine.time_scale = 1.0
 	var tb := create_tween()
 	tb.tween_property(cam, "size", base, 0.3)
@@ -3884,6 +3891,9 @@ func _check_end() -> void:
 	if finale_pending:
 		await _finale_kill()
 	end_panel.visible = true
+	end_panel.modulate.a = 0.0
+	end_scroll.custom_minimum_size.y = 0
+	end_scroll.scroll_vertical = 0
 	end_busy = false
 	_end_intro()
 	for c in end_rows.get_children():
@@ -3897,6 +3907,7 @@ func _check_end() -> void:
 		var rid: String = level_info(level_id).region
 		var done := region_cleared(rid)
 		end_label.text = "REGION CLEARED!" if done else "BOSS DOWN!"
+		end_label.add_theme_font_size_override("font_size", 32 if done else 40)
 		end_sub.text = ("%s is yours · won in %d rolls" % [_region_name(), s.rolls_used]) if done else "Won in %d rolls" % s.rolls_used
 		end_button.text = "BACK TO MAP" if done else "COLLECT"
 		end_map_button.visible = not done
@@ -3920,6 +3931,7 @@ func _check_end() -> void:
 		end_segments.visible = true
 	else:
 		end_label.text = "DEFEATED"
+		end_label.add_theme_font_size_override("font_size", 40)
 		end_sub.text = "Try again."
 		end_button.text = "Retry node"
 		end_map_button.visible = false
@@ -4079,7 +4091,7 @@ func _finale_burst(idx: int) -> void:
 		node.queue_free()
 	minion_nodes.clear()
 	finale_pending = true
-	await _wait(0.9)
+	await _wait(1.3)
 
 
 func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
@@ -4140,7 +4152,7 @@ func _finale_kill() -> void:
 	blob.position = spot + Vector3(0, 24.0, 0)
 	add_child(blob)
 	var drop := create_tween()
-	drop.tween_property(blob, "position:y", spot.y + 0.7, 0.4 / anim_speed).set_ease(Tween.EASE_IN)
+	drop.tween_property(blob, "position:y", spot.y + 0.7, 0.65 / anim_speed).set_ease(Tween.EASE_IN)
 	await drop.finished
 	# it hits the ground: a huge splash over the board and paint thrown across the whole screen
 	blob.queue_free()
@@ -4164,14 +4176,14 @@ func _finale_kill() -> void:
 		if is_instance_valid(p):
 			p.queue_free()
 	finale_parts.clear()
-	await _wait(0.25)
+	await _wait(0.45)
 	# smoke and two skulls
 	_skull_rise(spot, 2.2, 0.0)
-	_skull_rise(spot + Vector3(0.3, 0, 0.1), 1.2, 0.55)
+	_skull_rise(spot + Vector3(0.3, 0, 0.1), 1.2, 0.8)
 	for i in 14:
 		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 10)
-		await _wait(0.09)
-	await _wait(1.0)
+		await _wait(0.13)
+	await _wait(1.5)
 	# a short pause, then the win panel
 	await _wait(1.2)
 	busy = false
@@ -4197,7 +4209,7 @@ func _skull_rise(spot: Vector3, size: float, delay: float) -> void:
 	sk.scale = Vector3.ONE * size
 	sk.position = spot + Vector3(0, 1.4 * size, 0)
 	var rise := create_tween().set_parallel(true)
-	var secs := 1.5 / anim_speed
+	var secs := 2.1 / anim_speed
 	rise.tween_property(sk, "position:y", sk.position.y + 2.2, secs).set_ease(Tween.EASE_OUT)
 	rise.tween_property(sk, "scale", Vector3.ONE * size * 1.25, secs)
 	rise.tween_method(func(a: float):
@@ -4248,6 +4260,13 @@ func _flat_button(b: Button, col: Color, font: int) -> void:
 func _end_intro() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	end_scroll.custom_minimum_size.y = minf(end_rows.get_combined_minimum_size().y, 500.0)
+	end_panel.reset_size()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# centre it on the screen, a little above the middle so the headline has room
+	var vs := get_viewport().get_visible_rect().size
+	end_panel.position = Vector2((vs.x - end_panel.size.x) * 0.5, (vs.y - end_panel.size.y) * 0.5 - 20.0)
 	end_panel.scale = Vector2.ONE
 	end_panel.pivot_offset = end_panel.size * 0.5
 	var pr := end_panel.get_global_rect()
@@ -4398,7 +4417,7 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 		var target := Vector3(randf_range(-0.12, 0.12), randf() * TAU, (PI * 0.5 * (1.0 if randf() < 0.5 else -1.0)) if lie else randf_range(-0.2, 0.2))
 		var spin := Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
 		var start := centre
-		var secs := randf_range(0.55, 0.85) / anim_speed
+		var secs := randf_range(0.8, 1.2) / anim_speed
 		var tw := create_tween()
 		tw.tween_method(func(t: float):
 			if is_instance_valid(pivot):
