@@ -825,6 +825,7 @@ func _fit_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	_process_twox()
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -2688,47 +2689,84 @@ func _play_enemy_attack(e: Dictionary) -> void:
 		await get_tree().process_frame
 
 
-## The 2X bonus is on: a gold glow wraps the hero and a pink "2X" chip sits by their portrait.
+static var _stamp_tex: ImageTexture
+
+
+## The painted ring for the floor stamp: black edge, pink band, dark centre.
+static func _stamp_texture() -> ImageTexture:
+	if _stamp_tex == null:
+		var n := 128
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var d := Vector2(x + 0.5 - n * 0.5, y + 0.5 - n * 0.5).length() / (n * 0.5)
+				var wob := 1.0 + 0.015 * sin(atan2(y - n * 0.5, x - n * 0.5) * 7.0)
+				d *= wob
+				var c := Color(0, 0, 0, 0)
+				if d < 0.98:
+					c = Color("0e0e12")
+				if d < 0.93:
+					c = Color("ff2d95")
+				if d < 0.76:
+					c = Color("0e0e12")
+				if d < 0.71:
+					c = Color("1d1f26")
+				c.a *= clampf((0.99 - d) * 40.0, 0.0, 1.0)
+				img.set_pixel(x, y, c)
+		_stamp_tex = ImageTexture.create_from_image(img)
+	return _stamp_tex
+
+
+func _process_twox() -> void:
+	if twox_glow != null and is_instance_valid(twox_glow) and hero != null:
+		twox_glow.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
+
+
+## The 2X bonus is on: a "2X" mark is spray-painted on the floor under the hero (it follows them) and a pink chip
+## sits by their portrait.
 func _twox_on() -> void:
 	_twox_off("quiet")
 	var g := Node3D.new()
-	hero.add_child(g)
-	var orb := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	orb.mesh = sm
-	var om := vfx.glow(Color("ffd400"), 0.2)
-	orb.material_override = om
-	orb.position = Vector3(0, 1.1, 0)
-	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	g.add_child(orb)
-	var rg := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.88
-	tm.outer_radius = 1.0
-	rg.mesh = tm
-	var rm := vfx.glow(Color("ffd400"), 0.85)
-	rg.material_override = rm
-	rg.scale = Vector3(1.15, 0.5, 1.15)
-	rg.position = Vector3(0, 0.12, 0)
-	rg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	g.add_child(rg)
-	var sp := vfx.dust(Vector3.ZERO, 0.35, Color("ffd400"), 6, true)
-	sp.get_parent().remove_child(sp)
-	sp.position = Vector3(0, 0.3, 0)
-	g.add_child(sp)
-	g.set_meta("mats", [om, rm])
-	g.set_meta("sparks", sp)
+	add_child(g)
+	g.global_position = Vector3(hero.global_position.x, 0.0, hero.global_position.z)
+	var disc := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2.9, 2.9)
+	disc.mesh = pm
+	var dm := StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.albedo_texture = _stamp_texture()
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dm.render_priority = 6
+	disc.material_override = dm
+	disc.position = Vector3(0, 0.14, 0)
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	g.add_child(disc)
+	var tag := Label3D.new()
+	tag.text = "2X"
+	tag.font_size = 130
+	tag.pixel_size = 0.0085
+	tag.modulate = Color("ffd400")
+	tag.outline_size = 24
+	tag.outline_modulate = Color("0e0e12")
+	tag.rotation_degrees = Vector3(-90, 45, 0)
+	tag.position = Vector3(0.62, 0.16, 0.62)
+	tag.render_priority = 7
+	tag.outline_render_priority = 6
+	tag.shaded = false
+	g.add_child(tag)
+	g.set_meta("mats", [dm])
+	g.set_meta("label", tag)
 	twox_glow = g
-	g.scale = Vector3.ONE * 0.1
+	# it is sprayed on: pops in big, settles, with paint mist and a few drops
+	g.scale = Vector3.ONE * 0.15
 	var tw := g.create_tween()
-	tw.tween_property(g, "scale", Vector3.ONE * 1.25, 0.25 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(g, "scale", Vector3.ONE * 1.3, 0.2 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(g, "scale", Vector3.ONE, 0.15 / anim_speed)
-	var pl := orb.create_tween().set_loops()
-	pl.tween_property(orb, "scale", Vector3.ONE * 1.12, 0.45)
-	pl.tween_property(orb, "scale", Vector3.ONE * 0.95, 0.45)
-	vfx.sparkles(hero.position + Vector3(0, 1.2, 0), Color("ffd400"), 12, 1.4)
+	vfx.dust(g.global_position + Vector3(0, 0.3, 0), 1.2, Color("ff2d95"), 8)
+	vfx.paint_burst(g.global_position + Vector3(0, 0.3, 0), Color("ff2d95"), 0.7, 80.0, false)
+	vfx.sparkles(g.global_position + Vector3(0, 0.8, 0), Color("ffd400"), 8, 1.3)
 	# the chip by the portrait
 	var chip := PanelContainer.new()
 	chip.add_theme_stylebox_override("panel", UiKit.style(Color("ff2d95"), Color("000000"), 9, 3))
@@ -2752,7 +2790,7 @@ func _twox_on() -> void:
 		cp.tween_property(chip, "scale", Vector2.ONE, 0.45))
 
 
-## The 2X bonus goes away. "used": the glow bursts into sparkles as the tower fires. "expired": it dims, shrinks and
+## The 2X bonus goes away. "used": the floor mark bursts outward as the tower fires. "expired": it goes grey and shrinks and
 ## the chip greys out and falls. "quiet": cleared without any show (new level, tidy up).
 func _twox_off(how: String) -> void:
 	var g := twox_glow
@@ -2763,20 +2801,25 @@ func _twox_off(how: String) -> void:
 		if how == "quiet":
 			g.queue_free()
 		else:
-			var sp: CPUParticles3D = g.get_meta("sparks")
-			if is_instance_valid(sp):
-				sp.emitting = false
 			var mats: Array = g.get_meta("mats")
-			var tw := g.create_tween().set_parallel(true)
+			var lab: Label3D = g.get_meta("label")
+			var tw := g.create_tween()
 			if how == "used":
-				vfx.sparkles(hero.position + Vector3(0, 1.2, 0), Color("ffd400"), 14, 1.8, 0.4)
-				tw.tween_property(g, "scale", Vector3.ONE * 1.7, 0.3 / anim_speed).set_ease(Tween.EASE_OUT)
+				# the mark flares white and bursts outward with pink drops: it was spent on the attack
+				vfx.paint_burst(g.global_position + Vector3(0, 0.3, 0), Color("ff2d95"), 0.9, 80.0, false)
+				vfx.sparkles(g.global_position + Vector3(0, 0.8, 0), Color("ffd400"), 12, 1.6, 0.36)
+				tw.tween_property(g, "scale", Vector3.ONE * 1.8, 0.25 / anim_speed).set_ease(Tween.EASE_OUT)
+				tw.parallel().tween_property(mats[0], "albedo_color:a", 0.0, 0.25 / anim_speed)
+				tw.parallel().tween_property(lab, "modulate:a", 0.0, 0.25 / anim_speed)
 			else:
-				vfx.dust(hero.position + Vector3(0, 1.0, 0), 1.1, Color("8a8f9c"), 7)
-				tw.tween_property(g, "scale", Vector3.ONE * 0.2, 0.6 / anim_speed).set_ease(Tween.EASE_IN)
-			for m in mats:
-				tw.tween_property(m, "albedo_color:a", 0.0, (0.3 if how == "used" else 0.6) / anim_speed)
-			tw.chain().tween_callback(g.queue_free)
+				# it fizzles: the paint goes grey and dull, then shrinks away with a puff of smoke
+				tw.tween_property(mats[0], "albedo_color", Color(0.45, 0.45, 0.5, 1.0), 0.3 / anim_speed)
+				tw.parallel().tween_property(lab, "modulate", Color(0.55, 0.55, 0.6, 1.0), 0.3 / anim_speed)
+				tw.tween_callback(func(): vfx.dust(g.global_position + Vector3(0, 0.3, 0), 1.1, Color("8a8f9c"), 7))
+				tw.tween_property(g, "scale", Vector3.ONE * 0.1, 0.35 / anim_speed).set_ease(Tween.EASE_IN)
+				tw.parallel().tween_property(mats[0], "albedo_color:a", 0.0, 0.35 / anim_speed)
+				tw.parallel().tween_property(lab, "modulate:a", 0.0, 0.35 / anim_speed)
+			tw.tween_callback(g.queue_free)
 	if chip != null and is_instance_valid(chip):
 		if how == "quiet":
 			chip.queue_free()
