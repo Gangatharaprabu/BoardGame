@@ -3,6 +3,9 @@ extends Node3D
 ## All rules live in GameEngine; this file only draws state and plays back its events.
 
 const TILE := 1.7
+## The scene is dark greyish green: the board is the same hue, one shade lighter than the background.
+const BG_COLOR := Color("2e3331")
+const BOARD_COLOR := Color("454e49")
 const ELEMENT_COLORS := {
 	"water": Color("1f6bff"), "air": Color("14c4bb"),
 	"shock": Color("ffb800"), "fire": Color("ff4a12"),
@@ -332,7 +335,7 @@ func _build_world() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("4f7c96")
+	e.background_color = BG_COLOR
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("fff1d6")
 	e.ambient_light_energy = 0.3
@@ -359,13 +362,13 @@ func _make_hero() -> Node3D:
 func _build_island() -> void:
 	var half := 7.3
 	# earth and stone under the grass, like a floating island
-	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(Color("85705a")), Vector3(0, -1.2, 0))
+	var earth := Models.add(self, Models.box(Vector3(half * 2 - 0.6, 1.1, half * 2 - 0.6)), Models.mat(BOARD_COLOR.darkened(0.35)), Vector3(0, -1.2, 0))
 	earth.name = "earth"
-	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(Color("5d5448")), Vector3(0, -2.0, 0))
-	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(Color("1f7a4a")), Vector3(0, -0.45, 0))
+	Models.add(self, Models.box(Vector3(half * 2 - 2.0, 0.9, half * 2 - 2.0)), Models.mat(BOARD_COLOR.darkened(0.5)), Vector3(0, -2.0, 0))
+	Models.add(self, Models.box(Vector3(half * 2, 0.6, half * 2)), Models.mat(BOARD_COLOR), Vector3(0, -0.45, 0))
 	# the sand road under the ring, and a lawn inside it
-	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(Color("dcc08a")), Vector3(0, -0.13, 0))
-	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(Color("1f7a4a")), Vector3(0, -0.12, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE + TILE * 1.25, 0.06, 5 * TILE + TILE * 1.25)), Models.mat(BOARD_COLOR.lightened(0.1)), Vector3(0, -0.13, 0))
+	Models.add(self, Models.box(Vector3(5 * TILE - TILE * 0.8, 0.07, 5 * TILE - TILE * 0.8)), Models.mat(BOARD_COLOR), Vector3(0, -0.12, 0))
 	# the central sand is a patchy, irregular area made of overlapping blobs, not a perfect circle
 	var arena := Node3D.new()
 	arena.name = "arena"
@@ -468,8 +471,63 @@ func _emblem_material() -> StandardMaterial3D:
 
 func _build_sky() -> void:
 	# open water around the island
-	var water := Models.add(self, Models.cyl(30.0, 30.0, 0.05, 48), Models.mat(Color("3d7592"), 0.0, 0.5), Vector3(0, -3.2, 0))
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# no sea: the board sits on a dark ground with faint mottling, a few pebbles and hairline cracks
+	var ground := MeshInstance3D.new()
+	var gq := PlaneMesh.new()
+	gq.size = Vector2.ONE * 160.0
+	ground.mesh = gq
+	var gm := StandardMaterial3D.new()
+	gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm.albedo_texture = _ground_texture()
+	gm.albedo_color = BG_COLOR.lightened(0.08)
+	gm.uv1_scale = Vector3(9, 9, 1)
+	ground.material_override = gm
+	ground.position = Vector3(0, -2.47, 0)
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ground)
+	var contact := Models.shadow(10.8, 0.55)  # a soft dark halo where the board meets the ground
+	contact.position = Vector3(0, -2.455, 0)
+	add_child(contact)
+
+
+## A seamless tile for the ground: very low-contrast mottling plus sparse pebbles and hairline cracks.
+func _ground_texture() -> ImageTexture:
+	const N := 512
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.012
+	noise.fractal_octaves = 3
+	var fine := FastNoiseLite.new()
+	fine.noise_type = FastNoiseLite.TYPE_CELLULAR
+	fine.frequency = 0.05
+	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
+	for y in N:
+		for x in N:
+			var v := 0.5 + 0.5 * noise.get_noise_2d(x, y)
+			var f := 0.5 + 0.5 * fine.get_noise_2d(x, y)
+			var k := 0.88 + 0.07 * v + 0.03 * f
+			img.set_pixel(x, y, Color(k, k, k, 1.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 38:  # pebbles: a pale top and a dark underside
+		var c := Vector2i(rng.randi_range(8, N - 9), rng.randi_range(8, N - 9))
+		var r := rng.randi_range(2, 4)
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if dx * dx + dy * dy <= r * r:
+					var shade := 0.74 if (dx + dy) > 0 else 1.0
+					img.set_pixel(c.x + dx, c.y + dy, Color(shade, shade, shade, 1.0))
+	for i in 7:  # hairline cracks: short random walks
+		var p := Vector2(rng.randf_range(20, N - 20), rng.randf_range(20, N - 20))
+		var d := Vector2.from_angle(rng.randf() * TAU)
+		for step in rng.randi_range(25, 60):
+			d = d.rotated(rng.randf_range(-0.45, 0.45))
+			p += d * 1.5
+			var xi := clampi(int(p.x), 0, N - 1)
+			var yi := clampi(int(p.y), 0, N - 1)
+			img.set_pixel(xi, yi, Color(0.78, 0.78, 0.78, 1.0))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 ## The central ground: a soft, painterly pink-beige patch with irregular angular edges, a few pale
@@ -534,7 +592,7 @@ func _build_sand_patch(arena: Node3D) -> void:
 				soft[y * N + x] = t / 9.0
 		mask = soft
 	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
-	var base := Color("ad927a")
+	var base := Color("5f6a64")
 	for y in N:
 		for x in N:
 			var m: float = mask[y * N + x]
@@ -545,19 +603,19 @@ func _build_sand_patch(arena: Node3D) -> void:
 			var n1 := noise.get_noise_2d(w.x * 2.0, w.y * 2.0)
 			var n2 := fine.get_noise_2d(w.x, w.y)
 			var col := base.lightened(0.10 * n1 + 0.05 * n2)
-			col = col.lerp(Color("9c8470"), clampf(n1 * 0.6, 0.0, 0.5))  # darker pinkish patches
+			col = col.lerp(Color("525d57"), clampf(n1 * 0.6, 0.0, 0.5))  # darker pinkish patches
 			# flagstones: a paler grey, with a darker joint near each edge
 			for si in slabs.size():
 				var sl: PackedVector2Array = slabs[si]
 				if Geometry2D.is_point_in_polygon(w, sl):
-					col = Color("b5ad9e").lightened(0.06 * n2)
+					col = Color("727d76").lightened(0.06 * n2)
 					var joint := true
 					for sp in slab_cores[si]:
 						if Geometry2D.is_point_in_polygon(w, sp):
 							joint = false
 							break
 					if joint:
-						col = Color("857b6c")
+						col = Color("4b5550")
 					break
 			col.a = clampf(m * 1.4 - 0.15, 0.0, 1.0)
 			img.set_pixel(x, y, col)
@@ -577,7 +635,7 @@ func _build_sand_patch(arena: Node3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	arena.add_child(mi)
 	# a handful of small stones near the edge of the patch
-	var stone := Models.mat(Color("8c8070"), 0.0, 0.9)
+	var stone := Models.mat(Color("5a655e"), 0.0, 0.9)
 	var placed := 0
 	while placed < 0:  # small stones removed
 		var w2 := Vector2(rng.randf_range(-3.6, 3.6), rng.randf_range(-3.6, 3.6))
