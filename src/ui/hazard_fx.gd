@@ -140,7 +140,7 @@ func _bucket(tile: int, col: Color, tier: int) -> void:
 	rim.material_override = vfx.paint_mat(col)
 	rim.position = Vector3(0, 0.38, 0)
 	pivot.add_child(rim)
-	pivot.scale = Vector3.ONE * 1.5
+	pivot.scale = Vector3.ONE * 1.0
 	# the drop
 	var tw := m.create_tween()
 	tw.tween_property(pivot, "position:y", hp.y + HERO_H + 0.25, 0.26 / _spd()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -156,12 +156,12 @@ func _bucket(tile: int, col: Color, tier: int) -> void:
 	await tip.finished
 	var stream := MeshInstance3D.new()
 	var sm := CylinderMesh.new()
-	sm.top_radius = 0.16
-	sm.bottom_radius = 0.16
+	sm.top_radius = 0.11
+	sm.bottom_radius = 0.11
 	sm.height = HERO_H
 	stream.mesh = sm
 	stream.material_override = vfx.paint_mat(col)
-	stream.position = hp + Vector3(0.45, HERO_H * 0.5 + 0.1, 0)
+	stream.position = hp + Vector3(0.35, HERO_H * 0.5 + 0.1, 0)
 	m.add_child(stream)
 	vfx.paint_burst(hp + Vector3(0, 1.4, 0), col, 1.5, 100.0, true)
 	await _fill(cov, 1.0, 0.4)

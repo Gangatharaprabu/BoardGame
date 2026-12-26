@@ -139,6 +139,7 @@ const PAINT := {
 }
 const JUNK_COLORS := [Color("c9ccd4"), Color("e9e4d2"), Color("2c2f36"), Color("ff2d95"), Color("19e3ff"), Color("ffd400")]
 const MAX_STAINS := 40
+const STAIN_SCALE := 1.4  # floor splashes are drawn a bit bigger than the radius asked for
 
 var _paint_mats := {}
 var _splat_tex_map := {}
@@ -182,15 +183,53 @@ func _blob_mesh(stretch: float) -> SphereMesh:
 	return s
 
 
+static var _drop: ArrayMesh
+
+
+## A teardrop lying along Y: a round head at +Y (radius 0.5) and a pointed tail trailing toward -Y.
+func drop_mesh() -> ArrayMesh:
+	if _drop != null:
+		return _drop
+	var prof: Array = []
+	for i in range(0, 8):  # the head, from the top to just past the equator
+		var a := deg_to_rad(i * 15.0)
+		prof.append(Vector2(0.5 * sin(a), 0.15 + 0.5 * cos(a)))
+	prof.append(Vector2(0.34, -0.2))
+	prof.append(Vector2(0.2, -0.55))
+	prof.append(Vector2(0.09, -0.92))
+	prof.append(Vector2(0.0, -1.3))
+	const SEG := 10
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(0)
+	for i in prof.size() - 1:
+		for j in SEG:
+			var a0 := TAU * float(j) / SEG
+			var a1 := TAU * float(j + 1) / SEG
+			var p00 := Vector3(prof[i].x * cos(a0), prof[i].y, prof[i].x * sin(a0))
+			var p01 := Vector3(prof[i].x * cos(a1), prof[i].y, prof[i].x * sin(a1))
+			var p10 := Vector3(prof[i + 1].x * cos(a0), prof[i + 1].y, prof[i + 1].x * sin(a0))
+			var p11 := Vector3(prof[i + 1].x * cos(a1), prof[i + 1].y, prof[i + 1].x * sin(a1))
+			st.add_vertex(p00)
+			st.add_vertex(p10)
+			st.add_vertex(p01)
+			st.add_vertex(p01)
+			st.add_vertex(p10)
+			st.add_vertex(p11)
+	st.generate_normals()
+	_drop = st.commit()
+	return _drop
+
+
 func paint_particles(color: Color, amount: int, life: float, size: float, stretch: bool) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
-	p.mesh = _blob_mesh(1.7 if stretch else 1.0)
+	p.mesh = drop_mesh()
 	p.material_override = paint_mat(color)
 	p.amount = amount
 	p.lifetime = life / spd()
 	p.one_shot = true
 	p.explosiveness = 1.0
-	p.particle_flag_align_y = stretch
+	p.particle_flag_align_y = true
 	p.scale_amount_min = size * 1.4
 	p.scale_amount_max = size * 2.6
 	var c := Curve.new()
@@ -315,7 +354,7 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "
 		shine.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		m.add_child(shine)
 	var tw := host.create_tween()
-	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0 * STAIN_SCALE, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(seconds * 0.55 / spd())
 	tw.tween_property(mat, "albedo_color", color.darkened(0.22), seconds * 0.4 / spd())
 	if shine_mat != null:
@@ -329,16 +368,21 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "
 ## Paint flung out of a spot: stretched outlined blobs, then stains where it comes down.
 func paint_burst(pos: Vector3, color: Color, scale := 1.0, spread := 62.0, stains := true) -> void:
 	var n := clampi(int(14.0 * scale), 6, 28)
-	var p := paint_particles(color, n, 0.8, 0.15 * clampf(scale, 0.7, 1.8), true)
-	p.direction = Vector3.UP
-	p.spread = spread
-	p.initial_velocity_min = 3.0 * scale
-	p.initial_velocity_max = 6.5 * scale
-	p.gravity = Vector3(0, -14.0, 0)
-	p.position = pos
-	host.add_child(p)
-	p.emitting = true
-	_free_later(p, p.lifetime * spd() + 0.2)
+	# a few big drops and lots of tiny ones: real paint is never one size
+	for group in 2:
+		var big := group == 0
+		var p := paint_particles(color, maxi(3, int(n * (0.45 if big else 1.0))), 0.8, 0.15 * clampf(scale, 0.7, 1.8), true)
+		p.scale_amount_min = 0.14 * clampf(scale, 0.7, 1.8) * (1.5 if big else 0.4)
+		p.scale_amount_max = 0.14 * clampf(scale, 0.7, 1.8) * (3.0 if big else 1.1)
+		p.direction = Vector3.UP
+		p.spread = spread
+		p.initial_velocity_min = (2.5 if big else 3.5) * scale
+		p.initial_velocity_max = (5.0 if big else 7.5) * scale
+		p.gravity = Vector3(0, -14.0, 0)
+		p.position = pos
+		host.add_child(p)
+		p.emitting = true
+		_free_later(p, p.lifetime * spd() + 0.2)
 	if stains:
 		var k := clampi(int(2.0 + scale * 1.5), 2, 5)
 		for i in k:
@@ -572,9 +616,11 @@ func launch(from: Vector3, to: Vector3, element: String, size: float, seconds: f
 	root.position = from
 	host.add_child(root)
 	var blob := MeshInstance3D.new()
-	blob.mesh = _blob_mesh(1.0)
+	blob.mesh = drop_mesh()
 	blob.material_override = paint_mat(c)
-	blob.scale = Vector3(size * 2.0, size * 2.0, size * 2.8)  # long along the flight direction
+	blob.rotation_degrees = Vector3(-90, 0, 0)  # head forward, tail trailing behind
+	blob.scale = Vector3.ONE * size * 2.0
+	blob.position = Vector3(0, 0, size * 0.5)
 	root.add_child(blob)
 	# drips shaken off along the way
 	var trail := paint_particles(c, 16, 0.55, size * 0.7, false)
