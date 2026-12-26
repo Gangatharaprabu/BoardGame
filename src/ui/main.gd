@@ -409,54 +409,31 @@ func _build_island() -> void:
 var _emblem_mat: StandardMaterial3D
 
 
-## The sun emblem printed on every step tile: cream fill with a tan outline, an inner ring, a centre
-## disc and eight curved rays. Drawn once into a texture and shared by all tiles.
+## The speaker-cone emblem printed on every step tile: a dark rim, a light surround ring, a dust cap and four studs. Drawn once into a texture and shared by all tiles.
 func _emblem_material() -> StandardMaterial3D:
 	if _emblem_mat:
 		return _emblem_mat
 	const N := 128
-	var cream := Color("9ea3ad")
-	var tan := Color("23252a")
+	var cream := Color("8e94a0")
+	var tan := Color("1b1d22")
 	var img := Image.create(N, N, false, Image.FORMAT_RGBA8)
-	# polygons in unit space, centred on 0, outer radius 1
-	var rays: Array = []
-	for k in 8:
-		var pts := PackedVector2Array()
-		var top: Array = []
-		var bottom: Array = []
-		for j in 9:
-			var t := float(j) / 8.0
-			var x := lerpf(0.34, 0.74, t)
-			var half := 0.13 * pow(sin(PI * clampf(t * 0.95 + 0.02, 0.0, 1.0)), 0.8)
-			var bend := 0.10 * t * t
-			top.append(Vector2(x, bend - half))
-			bottom.append(Vector2(x, bend + half))
-		bottom.reverse()
-		for q in top + bottom:
-			pts.append(q.rotated(TAU * float(k) / 8.0))
-		rays.append(pts)
-	var ray_outlines: Array = []
-	for pg in rays:
-		ray_outlines.append(Geometry2D.offset_polygon(pg, 0.05)[0])
 	for y in N:
 		for x in N:
 			var u := Vector2((float(x) + 0.5) / N - 0.5, (float(y) + 0.5) / N - 0.5) * 2.2
 			var r := u.length()
 			var col := Color(0, 0, 0, 0)
 			if r < 1.0:
-				col = tan if r > 0.88 else cream            # outer rim
-				if r > 0.74 and r < 0.80:
-					col = tan                                  # inner ring
-				if r > 0.23 and r < 0.30:
-					col = tan                                  # centre disc outline
-				if r < 0.76:
-					for ri in rays.size():
-						if Geometry2D.is_point_in_polygon(u, rays[ri]):
-							col = cream
-							break
-						if Geometry2D.is_point_in_polygon(u, ray_outlines[ri]):
-							col = tan
-							break
+				col = tan if r > 0.86 else Color(0, 0, 0, 0)     # outer rim of a speaker cone
+				if r > 0.55 and r < 0.64:
+					col = cream                                    # surround ring
+				if r < 0.34:
+					col = cream                                    # dust cap
+				if r < 0.2:
+					col = tan
+				for k in 4:                                        # four studs on the diagonals
+					var sp := Vector2.from_angle(PI * 0.25 + k * PI * 0.5) * 0.76
+					if u.distance_to(sp) < 0.075:
+						col = cream
 			img.set_pixel(x, y, col)
 	img.generate_mipmaps()
 	_emblem_mat = StandardMaterial3D.new()
@@ -663,11 +640,11 @@ func _build_pads() -> void:
 		shape.position = Vector3(0, 1.0, 0)
 		area.add_child(shape)
 		var base := Models.add(area, Models.box(wide), _material(Color("9a8a6a")), Vector3(0, 0.0, 0))
-		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("5a3418")), Vector3(0, -0.04, 0))
+		var rim := Models.add(area, Models.box(wide + Vector3(0.14, -0.08, 0.14)), Models.mat(Color("0e0e12")), Vector3(0, -0.04, 0))
 		rim.name = "rim"
 		var price := _flat_label("", 46, Color("ffffff"))
 		price.outline_size = 12
-		price.outline_modulate = Color(0.05, 0.25, 0.14)
+		price.outline_modulate = Color(0.05, 0.05, 0.07)
 		# pads on the left and right sides read along -Z, pads on the top and bottom sides along +X
 		var along_z: bool = absf(out.x) > 0.5
 		price.rotation_degrees = Vector3(-90, 90 if along_z else 0, 0)
@@ -748,13 +725,13 @@ func _build_badge() -> Dictionary:
 	var q2 := QuadMesh.new()
 	q2.size = Vector2(1.6, 0.54)
 	plate.mesh = q2
-	plate.material_override = Models.unshaded(Color("3aa845"))
+	plate.material_override = Models.unshaded(Color("b6ff2e"))
 	face.add_child(plate)
 	var arrow := MeshInstance3D.new()
 	var pr := PrismMesh.new()
 	pr.size = Vector3(0.3, 0.3, 0.02)
 	arrow.mesh = pr
-	arrow.material_override = Models.unshaded(Color("ffffff"))
+	arrow.material_override = Models.unshaded(Color("0e0e12"))
 	arrow.position = Vector3(-0.62, 0.02, 0.02)
 	face.add_child(arrow)
 	var coin := MeshInstance3D.new()
@@ -767,7 +744,8 @@ func _build_badge() -> Dictionary:
 	txt.font_size = 56
 	txt.pixel_size = 0.0075
 	txt.outline_size = 8
-	txt.outline_modulate = Color(0.05, 0.3, 0.1)
+	txt.outline_modulate = Color("b6ff2e")
+	txt.modulate = Color("0e0e12")
 	txt.position = Vector3(0.28, 0.0, 0.03)
 	face.add_child(txt)
 	Models.loop_prop(n, "position:y", 2.6, 2.85, 0.7)
@@ -1758,7 +1736,8 @@ func refresh() -> void:
 			p.weapon = null
 		p.weapon_id = pad.weapon
 		if pad.unlocked:
-			base.material_override = Models.mat(col.lightened(0.15), 0.35, 0.5)
+			base.material_override = Models.mat(Color("23252c"), 0.0, 0.6)
+			p.rim.material_override = Models.mat(col, 0.9, 0.4)
 			p.price.visible = false
 			p.lock.visible = false
 			p.brackets.visible = false
@@ -1780,7 +1759,7 @@ func refresh() -> void:
 			p.badge_arrow.visible = not maxed
 			_pad_state_look(t, p, pad)
 		else:
-			base.material_override = Models.mat(Color("1f7a4a"), 0.0, 0.9)
+			base.material_override = Models.mat(Color("2a2d36"), 0.0, 0.8)
 			p.brackets.visible = true
 			p.rim.visible = false
 			p.price.visible = true

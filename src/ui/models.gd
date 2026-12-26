@@ -181,12 +181,11 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 
 ## A gold coin embossed flat on a tile.
 static func coin(radius := 0.34) -> Node3D:
+	# a guitar pick: a yellow rounded triangle with a dark rim, lying flat
 	var root := Node3D.new()
-	# dark rim first, so the coin reads as a distinct embossed disc even on a light tile
-	add(root, cyl(radius * 1.12, radius * 1.12, 0.03, 28), mat(Color("5a3510"), 0.0, 0.8), Vector3(0, 0.015, 0))
-	add(root, cyl(radius, radius * 1.02, 0.06, 28), mat(Color("e0a21c"), 0.0, 0.4), Vector3(0, 0.05, 0))
-	add(root, torus(radius * 0.7, radius * 0.84), mat(Color("a8690c"), 0.0, 0.5), Vector3(0, 0.085, 0))
-	add(root, cyl(radius * 0.5, radius * 0.5, 0.03, 20), mat(Color("f2c23a"), 0.0, 0.35), Vector3(0, 0.095, 0))
+	add(root, cyl(radius * 1.25, radius * 1.25, 0.03, 3), mat(Color("0e0e12"), 0.0, 0.8), Vector3(0, 0.015, 0), Vector3(0, 60, 0))
+	add(root, cyl(radius * 1.05, radius * 1.05, 0.06, 3), mat(Color("ffd400"), 0.3, 0.4), Vector3(0, 0.05, 0), Vector3(0, 60, 0))
+	add(root, cyl(radius * 0.55, radius * 0.55, 0.03, 3), mat(Color("ffe866"), 0.3, 0.35), Vector3(0, 0.085, 0), Vector3(0, 60, 0))
 	return root
 
 
@@ -666,31 +665,30 @@ static func weapon(element: String, level := 1, tier := 1) -> Node3D:
 
 # ------------------------------------------------------------------ scroll pickup
 
-## A folded scroll lying flat on the board, aligned with the tile grid.
+## A gig ticket floating over a dark pad with a pink rim: a pink slab with ticket notches, a tear line and white stripes.
 static func scroll() -> Node3D:
 	var root := Node3D.new()
-	# a deep blue pad with a gold rim, so the pale scroll stands out against the light tiles
-	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("2b4fb0"), 0.5, 0.5), Vector3(0, 0.06, 0))
-	add(root, torus(0.58, 0.68), mat(Color("ffd25a"), 0.9, 0.4), Vector3(0, 0.08, 0))
+	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("1d1f26"), 0.2, 0.5), Vector3(0, 0.06, 0))
+	add(root, torus(0.58, 0.68), mat(Color("ff2d95"), 1.4, 0.4), Vector3(0, 0.08, 0))
 	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
 	var body := Node3D.new()
-	body.position = Vector3(0, 0.35, 0)
+	body.position = Vector3(0, 0.45, 0)
 	root.add_child(body)
-	var paper := mat(Color("fff6dc"))
-	var edge := mat(Color("c98a2a"))
-	# the folded sheet: three panels with creases
-	add(body, box(Vector3(0.62, 0.05, 0.46)), paper, Vector3(0, 0, 0))
-	for x in [-0.1, 0.12]:
-		add(body, box(Vector3(0.02, 0.055, 0.46)), mat(Color("b88a52")), Vector3(x, 0.002, 0))
-	# the rolled ends
-	for s in [-1.0, 1.0]:
-		add(body, cyl(0.1, 0.1, 0.52, 12), edge, Vector3(0.36 * s, 0.02, 0), Vector3(90, 0, 0))
-		add(body, cyl(0.105, 0.105, 0.04, 12), mat(Color("8a5a2b")), Vector3(0.36 * s, 0.02, 0.27), Vector3(90, 0, 0))
-		add(body, cyl(0.105, 0.105, 0.04, 12), mat(Color("8a5a2b")), Vector3(0.36 * s, 0.02, -0.27), Vector3(90, 0, 0))
-	# the red tie
-	add(body, box(Vector3(0.1, 0.09, 0.5)), mat(Color("b23a2e")), Vector3(0, 0.02, 0))
-	loop_prop(body, "position:y", 0.3, 0.55, 0.9)
-	loop_prop(body, "rotation_degrees:y", -6.0, 6.0, 1.3)
+	var tilt := Node3D.new()
+	tilt.rotation_degrees = Vector3(-50, 0, -8)
+	body.add_child(tilt)
+	var ink := mat(Color("0e0e12"), 0.0, 0.6)
+	add(tilt, box(Vector3(0.96, 0.58, 0.07), 0.1, 0.03), ink, Vector3(0, 0, 0))
+	add(tilt, box(Vector3(0.88, 0.5, 0.08), 0.1, 0.03), mat(Color("ff2d95"), 0.5, 0.45), Vector3(0, 0, 0))
+	for sx in [-1.0, 1.0]:
+		add(tilt, cyl(0.07, 0.07, 0.1, 12), ink, Vector3(0.44 * sx, 0, 0), Vector3(90, 0, 0))
+	for i in 5:
+		add(tilt, box(Vector3(0.025, 0.05, 0.09), 0.1, 0.01), ink, Vector3(0.22, -0.2 + i * 0.1, 0))
+	add(tilt, box(Vector3(0.36, 0.07, 0.09), 0.2, 0.02), mat(Color("fff6dc")), Vector3(-0.14, 0.1, 0))
+	add(tilt, box(Vector3(0.26, 0.07, 0.09), 0.2, 0.02), mat(Color("fff6dc")), Vector3(-0.19, -0.04, 0))
+	add(tilt, box(Vector3(0.14, 0.14, 0.09), 0.2, 0.02), mat(Color("ffd400")), Vector3(-0.26, -0.18, 0))
+	loop_prop(body, "position:y", 0.4, 0.65, 0.9)
+	loop_prop(body, "rotation_degrees:y", -10.0, 10.0, 1.3)
 	return root
 
 
@@ -698,14 +696,14 @@ static func scroll() -> Node3D:
 static func tower_card(element: String) -> Node3D:
 	var root := Node3D.new()
 	var col: Color = ELEMENT_COLORS[element]
-	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("5a3a9a"), 0.5, 0.5), Vector3(0, 0.06, 0))
-	add(root, torus(0.58, 0.68), mat(Color("ffd25a"), 0.9, 0.4), Vector3(0, 0.08, 0))
+	var glow := add(root, cyl(0.64, 0.64, 0.03, 28), mat(Color("1d1f26"), 0.2, 0.5), Vector3(0, 0.06, 0))
+	add(root, torus(0.58, 0.68), mat(Color("19e3ff"), 1.4, 0.4), Vector3(0, 0.08, 0))
 	loop_prop(glow, "scale", Vector3.ONE * 0.92, Vector3.ONE * 1.04, 0.8)
 	var body := Node3D.new()
 	body.position = Vector3(0, 0.55, 0)
 	body.rotation_degrees = Vector3(0, 0, 0)
 	root.add_child(body)
-	add(body, box(Vector3(0.62, 0.86, 0.06)), mat(Color("fff6dc")), Vector3(0, 0, 0))
+	add(body, box(Vector3(0.62, 0.86, 0.06)), mat(Color("0e0e12")), Vector3(0, 0, 0))
 	add(body, box(Vector3(0.5, 0.74, 0.07)), mat(col.darkened(0.15), 0.3, 0.5), Vector3(0, 0, 0))
 	add(body, cyl(0.15, 0.15, 0.09, 16), mat(Color("fff6dc")), Vector3(0, 0.08, 0), Vector3(90, 0, 0))
 	add(body, box(Vector3(0.34, 0.08, 0.09)), mat(Color("fff6dc")), Vector3(0, -0.26, 0))
@@ -728,11 +726,10 @@ const PIPS := {
 static func die() -> Node3D:
 	var root := Node3D.new()
 	var s := 0.9
-	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("d8372b"), 0.0, 0.35))
+	var body := add(root, box(Vector3(s, s, s), 0.5, 0.2), mat(Color("14151a"), 0.0, 0.35))
 	body.name = "cube"
 	# gold accents: a gold ring around every pip
-	var gold := mat(Color("f2b84a"), 0.25, 0.3)
-	gold.metallic = 0.7
+	var gold := mat(Color("ff2d95"), 1.0, 0.3)
 	var faces := {
 		1: [Vector3.UP, Vector3.RIGHT, Vector3.BACK], 6: [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
 		2: [Vector3.BACK, Vector3.RIGHT, Vector3.UP], 5: [Vector3.FORWARD, Vector3.RIGHT, Vector3.UP],
@@ -1011,43 +1008,53 @@ static func projectile(kind: String) -> Node3D:
 # ------------------------------------------------------------------ mystery chests and the rewards inside
 
 const CHESTS := {
-	"wood": {"body": Color("8f4a1c"), "band": Color("3a4658"), "trim": Color("e0a830"), "glow": Color("ffd23f")},
-	"rare": {"body": Color("4f6fa0"), "band": Color("c8d6f0"), "trim": Color("7fd0ff"), "glow": Color("7fd0ff")},
-	"gold": {"body": Color("e8b730"), "band": Color("a8780a"), "trim": Color("ff4ad8"), "glow": Color("ff4ad8")},
+	"wood": {"body": Color("23252c"), "band": Color("a6abb8"), "trim": Color("ff2d95"), "glow": Color("ff2d95")},
+	"rare": {"body": Color("23252c"), "band": Color("a6abb8"), "trim": Color("19e3ff"), "glow": Color("19e3ff")},
+	"gold": {"body": Color("23252c"), "band": Color("c9ccd4"), "trim": Color("ffd400"), "glow": Color("ffd400")},
 }
 
 
-## A treasure chest on a tile. Metadata: "lid" (pivot at the back edge, rotate X to open), "inner" (the glow inside).
+## A mystery road case on a tile: a black flight case with steel corners and latches, a neon strip and a "?" sticker.
+## Metadata: "lid" (pivot at the back edge, rotate X to open), "inner" (the glow inside).
 static func chest(kind: String) -> Node3D:
 	var c: Dictionary = CHESTS[kind]
 	var r := Node3D.new()
 	r.add_child(shadow(0.7, 0.3))
 	r.scale = Vector3.ONE * 1.45
-	var body := vivid(c.body, 0.0, 0.8, 0.1 if kind != "wood" else 0.0)
-	var band := vivid(c.band, 0.0, 0.35, 0.5)
-	var trim := vivid(c.trim, 0.3, 0.3, 0.5)
-	add(r, box(Vector3(0.95, 0.46, 0.62), 0.25), body, Vector3(0, 0.23, 0))
-	for x in [-0.34, 0.34]:
-		add(r, box(Vector3(0.1, 0.48, 0.66), 0.2), band, Vector3(x, 0.23, 0))
-	add(r, box(Vector3(1.0, 0.07, 0.66), 0.2), band, Vector3(0, 0.05, 0))
+	var body := vivid(c.body, 0.0, 0.7, 0.1)
+	var steel := vivid(c.band, 0.0, 0.35, 0.5)
+	var neon := vivid(c.trim, 1.6, 0.3)
+	var ink := vivid(Color("0e0e12"), 0.0, 0.6)
+	add(r, box(Vector3(0.95, 0.4, 0.66), 0.2, 0.05), body, Vector3(0, 0.2, 0))
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
-			add(r, box(Vector3(0.1, 0.1, 0.1), 0.3), trim, Vector3(sx * 0.46, 0.44, sz * 0.3))
-	var inner := add(r, box(Vector3(0.82, 0.03, 0.5), 0.1), vivid(c.glow, 2.2, 0.3), Vector3(0, 0.46, 0))
+			add(r, box(Vector3(0.12, 0.44, 0.12), 0.3, 0.03), steel, Vector3(sx * 0.46, 0.21, sz * 0.3))
+	add(r, box(Vector3(0.9, 0.04, 0.03), 0.4, 0.01), neon, Vector3(0, 0.07, -0.335))
+	var inner := add(r, box(Vector3(0.82, 0.03, 0.54), 0.1), vivid(c.glow, 2.2, 0.3), Vector3(0, 0.4, 0))
 	inner.visible = false
 	var lid := Node3D.new()
-	lid.position = Vector3(0, 0.46, 0.3)
+	lid.position = Vector3(0, 0.4, 0.33)
 	r.add_child(lid)
-	# a lid made of stepped slabs gives a domed, chest-like top (no cylinders: they read as a barrel)
-	add(lid, box(Vector3(0.95, 0.12, 0.62), 0.25), body, Vector3(0, 0.06, -0.3))
-	add(lid, box(Vector3(0.9, 0.1, 0.5), 0.3), body, Vector3(0, 0.16, -0.3))
-	add(lid, box(Vector3(0.84, 0.07, 0.34), 0.4), body, Vector3(0, 0.235, -0.3))
-	for x in [-0.34, 0.34]:
-		add(lid, box(Vector3(0.1, 0.12, 0.66), 0.2), band, Vector3(x, 0.06, -0.3))
-		add(lid, box(Vector3(0.1, 0.1, 0.54), 0.2), band, Vector3(x, 0.16, -0.3))
-		add(lid, box(Vector3(0.1, 0.07, 0.38), 0.3), band, Vector3(x, 0.235, -0.3))
-	add(lid, box(Vector3(0.18, 0.2, 0.08), 0.3), trim, Vector3(0, 0.02, -0.63))
-	add(lid, sphere(0.045), vivid(Color("1a1208")), Vector3(0, 0.0, -0.68))
+	add(lid, box(Vector3(0.95, 0.2, 0.66), 0.2, 0.05), body, Vector3(0, 0.1, -0.33))
+	for sx in [-1, 1]:
+		for sz in [-1, 1]:
+			add(lid, box(Vector3(0.12, 0.22, 0.12), 0.3, 0.03), steel, Vector3(sx * 0.46, 0.11, -0.33 + sz * 0.3))
+	add(lid, box(Vector3(0.9, 0.035, 0.03), 0.4, 0.01), neon, Vector3(0, 0.03, -0.665))
+	for x in [-0.25, 0.25]:
+		add(lid, box(Vector3(0.1, 0.1, 0.05), 0.3, 0.02), steel, Vector3(x, 0.0, -0.69))
+	# the "?" sticker on the front of the lid
+	add(lid, box(Vector3(0.34, 0.2, 0.025), 0.2, 0.02), ink, Vector3(0, 0.12, -0.675))
+	var q := Label3D.new()
+	q.text = "?"
+	q.font_size = 96
+	q.pixel_size = 0.0035
+	q.outline_size = 0
+	q.modulate = c.trim
+	q.shaded = false
+	q.double_sided = false
+	q.position = Vector3(0, 0.12, -0.692)
+	q.rotation_degrees = Vector3(0, 180, 0)
+	lid.add_child(q)
 	r.set_meta("lid", lid)
 	r.set_meta("inner", inner)
 	return r
