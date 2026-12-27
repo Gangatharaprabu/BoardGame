@@ -801,7 +801,7 @@ func _build_detail() -> void:
 	info.add_child(pills)
 	PopupKit.pill(pills, rar.name, rar.a)
 	PopupKit.pill(pills, SLOT_NAME[d.slot], Color.WHITE)
-	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element])
+	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element], PopupKit.INK, tex("el_" + String(d.element)))
 	count_pill = null
 	have_label = null
 	var need := int(data.board.gearScrollCost)
@@ -823,51 +823,46 @@ func _build_detail() -> void:
 		worn_id = engine.state.hero.gear[d.slot].id
 	if not equipped and worn_id != "":
 		box.add_child(PopupKit.label("CHANGE VS WHAT YOU WEAR NOW", 14, PopupKit.MUTED))
-	var tiles := HBoxContainer.new()
-	tiles.add_theme_constant_override("separation", 8)
-	box.add_child(tiles)
-	for pair in [["life", "Life"], ["attack", "Attack"]]:
+	var vis := PanelContainer.new()
+	vis.add_theme_stylebox_override("panel", PopupKit.box(Color.WHITE, 12, 3, 0))
+	box.add_child(vis)
+	var vv := VBoxContainer.new()
+	vv.add_theme_constant_override("separation", 8)
+	vis.add_child(vv)
+	for pair in [["attack", "i_attack", Color("ff7a2b")], ["life", "i_life", Color("ff3d6e")]]:
 		var now := engine.item_stat(id, pair[0])
 		if now <= 0.0 and float(d[pair[0]].perLevel) <= 0.0:
 			continue
+		var top := engine.item_stat(id, pair[0], engine.item_max_level(id))
+		var gain := 0.0
 		var note := ""
 		var ncol := PopupKit.GOOD
 		if equipped:
 			if not maxed:
-				note = "next +%d" % int(round(engine.item_stat(id, pair[0], lvl + 1) - now))
+				gain = engine.item_stat(id, pair[0], lvl + 1) - now
+				note = "+%d" % int(round(gain))
 		elif worn_id != "":
 			var dv := int(round(now - engine.item_stat(worn_id, pair[0])))
-			note = ("+%d" % dv) if dv > 0 else ("%d" % dv if dv < 0 else "same")
+			note = ("+%d" % dv) if dv > 0 else ("%d" % dv if dv < 0 else "=")
 			ncol = PopupKit.GOOD if dv >= 0 else PopupKit.BAD
-		PopupKit.stat_tile(tiles, String(pair[1]), "+%d" % int(round(now)), note, ncol)
+		PopupKit.meter_row(vv, tex(pair[1]), "+%d" % int(round(now)), now / maxf(top, 1.0), gain / maxf(top, 1.0), pair[2], note, ncol)
 
-	# special traits
+	# special traits as chips: crossed swords (hunter) or shield (ward) in the element's colour, and the percent
+	var tchips := HBoxContainer.new()
+	tchips.add_theme_constant_override("separation", 6)
+	vv.add_child(tchips)
 	for t in d.traits:
 		var unlock := int(t.get("unlockLevel", 1))
-		var locked := lvl < unlock
-		var r := PopupKit.row(box, Color("bdb7a2") if locked else Color.WHITE)
-		var ic := TextureRect.new()
-		ic.texture = tex(("shield_" if t.kind == "ward" else "swords_") + t.element)
-		ic.custom_minimum_size = Vector2(34, 34)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.modulate = Color(1, 1, 1, 0.45) if locked else Color.WHITE
-		r.add_child(ic)
-		var tv := VBoxContainer.new()
-		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tv.add_theme_constant_override("separation", 0)
-		r.add_child(tv)
-		var el := String(t.element).capitalize()
-		if locked:
-			tv.add_child(PopupKit.label("A trait unlocks at Lv %d" % unlock, 16, Color("222222")))
-		elif t.kind == "ward":
-			tv.add_child(PopupKit.label("%s Ward  -%d%%" % [el, int(t.pct)], 18))
-			tv.add_child(PopupKit.wrap(PopupKit.label("Take %d%% less damage from %s splashes." % [int(t.pct), t.element], 14, PopupKit.MUTED)))
+		if lvl < unlock:
+			var lc := PopupKit.chip(tchips, null, "Lv %d" % unlock, Color("bdb7a2"))
+			var lk := Lock.new()
+			lk.custom_minimum_size = Vector2(26, 26)
+			lc.get_child(0).add_child(lk)
+			lc.get_child(0).move_child(lk, 0)
 		else:
-			tv.add_child(PopupKit.label("%s Hunter  +%d%%" % [el, int(t.pct)], 18))
-			tv.add_child(PopupKit.wrap(PopupKit.label("Your weapons deal %d%% more damage to %s enemies." % [int(t.pct), t.element], 14, PopupKit.MUTED)))
+			PopupKit.chip(tchips, tex(("shield_" if t.kind == "ward" else "swords_") + t.element), "%s%d%%" % ["-" if t.kind == "ward" else "+", int(t.pct)], Color("d9ffe5"))
 	if d.traits.is_empty():
-		box.add_child(PopupKit.label("No special traits", 16, PopupKit.MUTED))
+		tchips.queue_free()
 
 	# buttons: gold only on Upgrade, off until the scrolls (and gold) are enough
 	var btns := HBoxContainer.new()

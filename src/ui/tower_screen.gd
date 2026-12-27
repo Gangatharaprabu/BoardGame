@@ -597,7 +597,7 @@ func _build_detail() -> void:
 	pills.add_theme_constant_override("separation", 6)
 	info.add_child(pills)
 	PopupKit.pill(pills, tier.name, Color.WHITE)
-	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element])
+	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element], PopupKit.INK, HeroScreen.tex("el_" + String(d.element)))
 	count_pill = null
 	if not owned:
 		info.add_child(PopupKit.wrap(PopupKit.label("Not found yet. Find its card on the board.", 17, PopupKit.MUTED)))
@@ -609,33 +609,30 @@ func _build_detail() -> void:
 		count_pill = PopupKit.CountPill.new(engine.tower_cards(id), engine.tower_card_cost(id), "arrow")
 		info.add_child(count_pill)
 
-	# damage and unlock cost
+	# damage as a bar (the next level's gain striped in green), then the matchups and the unlock price as chips
 	var spec: Dictionary = d.damage
-	var tiles := HBoxContainer.new()
-	tiles.add_theme_constant_override("separation", 8)
-	box.add_child(tiles)
+	var max_lvl := engine.tower_max_level(id)
 	var dmg := int(round(float(spec.base) + float(spec.perLevel) * float(shown_lvl - 1)))
-	PopupKit.stat_tile(tiles, "Damage per hit", str(dmg), ("+%d" % int(spec.perLevel)) if owned and not maxed else "")
-	PopupKit.stat_tile(tiles, "Unlock on board", str(engine.tower_unlock_gold(id)), "", PopupKit.GOOD, true)
-
-	# what it is strong against
-	var strong := PopupKit.row(box)
-	var sic := TextureRect.new()
-	sic.texture = HeroScreen.tex("swords_" + String(d.element))
-	sic.custom_minimum_size = Vector2(38, 38)
-	sic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	sic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	strong.add_child(sic)
-	var stv := VBoxContainer.new()
-	stv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	stv.add_theme_constant_override("separation", 0)
-	strong.add_child(stv)
+	var dmg_max := float(spec.base) + float(spec.perLevel) * float(max_lvl - 1)
+	var gain := float(spec.perLevel) if owned and not maxed else 0.0
+	var vis := PanelContainer.new()
+	vis.add_theme_stylebox_override("panel", PopupKit.box(Color.WHITE, 12, 3, 0))
+	box.add_child(vis)
+	var vv := VBoxContainer.new()
+	vv.add_theme_constant_override("separation", 8)
+	vis.add_child(vv)
+	PopupKit.meter_row(vv, HeroScreen.tex("i_attack"), str(dmg), float(dmg) / dmg_max, gain / dmg_max, Color("ff7a2b"), ("+%d" % int(gain)) if gain > 0.0 else "")
+	var chips := HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 6)
+	vv.add_child(chips)
 	var prey := _prey_of(String(d.element))
 	var pred := _predator_of(String(d.element))
 	var mult: Dictionary = data.elements.multipliers
-	stv.add_child(PopupKit.label("Strong vs %s enemies" % prey.capitalize(), 18))
-	stv.add_child(PopupKit.wrap(PopupKit.label("+%d%% damage to %s, -%d%% from %s." % [
-		int(round((float(mult.strong) - 1.0) * 100.0)), prey, int(round((1.0 - float(mult.weak)) * 100.0)), pred], 14, PopupKit.MUTED)))
+	if prey != "":
+		PopupKit.chip(chips, HeroScreen.tex("el_" + prey), "+%d%%" % int(round((float(mult.strong) - 1.0) * 100.0)), Color("d9ffe5"), 1)
+	if pred != "":
+		PopupKit.chip(chips, HeroScreen.tex("el_" + pred), "-%d%%" % int(round((1.0 - float(mult.weak)) * 100.0)), Color("ffe1de"), -1)
+	PopupKit.chip(chips, load("res://assets/ui/icon_coin.png"), str(engine.tower_unlock_gold(id)))
 
 	# buttons: gold only on Upgrade, and it is off until the cards are enough
 	var btns := HBoxContainer.new()

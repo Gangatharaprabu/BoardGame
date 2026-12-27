@@ -66,7 +66,7 @@ static func row(parent: Control, fill := Color.WHITE) -> HBoxContainer:
 	return h
 
 
-static func pill(parent: Control, text: String, bg: Color, fg := INK) -> void:
+static func pill(parent: Control, text: String, bg: Color, fg := INK, icon: Texture2D = null) -> void:
 	var p := PanelContainer.new()
 	var sb := box(bg, 8, 2, 0)
 	sb.content_margin_top = 1
@@ -74,8 +74,117 @@ static func pill(parent: Control, text: String, bg: Color, fg := INK) -> void:
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	p.add_theme_stylebox_override("panel", sb)
-	p.add_child(label(text, 15, fg))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	p.add_child(h)
+	if icon != null:
+		h.add_child(icon_rect(icon, 18))
+	h.add_child(label(text, 15, fg))
 	parent.add_child(p)
+
+
+static func icon_rect(tex: Texture2D, size: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.custom_minimum_size = Vector2(size, size)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+## A small up or down triangle (up = good, down = bad), drawn so it does not depend on a font.
+class Tri extends Control:
+	var up := true
+	var col := Color.WHITE
+
+	func _init(u := true, c := Color.WHITE) -> void:
+		up = u
+		col = c
+		custom_minimum_size = Vector2(14, 14)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var pts := PackedVector2Array([Vector2(7, 1), Vector2(13, 12), Vector2(1, 12)]) if up else PackedVector2Array([Vector2(1, 2), Vector2(13, 2), Vector2(7, 13)])
+		draw_colored_polygon(pts, col)
+		var o := pts.duplicate()
+		o.append(pts[0])
+		draw_polyline(o, Color.BLACK, 2.0, true)
+
+
+## A coloured meter with the next level's gain striped in green after the current fill. Fractions are 0..1.
+class Meter extends Control:
+	var frac := 0.0
+	var gain := 0.0
+	var color := Color("ff7a2b")
+
+	func _init(f := 0.0, g := 0.0, c := Color("ff7a2b")) -> void:
+		frac = clampf(f, 0.0, 1.0)
+		gain = clampf(g, 0.0, 1.0 - frac)
+		color = c
+		custom_minimum_size = Vector2(0, 26)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var r := Rect2(0, 2, size.x, size.y - 4)
+		draw_style_box(PopupKit.box(PopupKit.NAVY, 8, 3, 2), r)
+		var inner := Rect2(r.position + Vector2(3, 3), r.size - Vector2(6, 6))
+		if frac > 0.0:
+			var fs := StyleBoxFlat.new()
+			fs.bg_color = color
+			fs.set_corner_radius_all(5)
+			draw_style_box(fs, Rect2(inner.position, Vector2(inner.size.x * frac, inner.size.y)))
+		if gain > 0.0:
+			var gx := inner.position.x + inner.size.x * frac
+			var gw := inner.size.x * gain
+			draw_rect(Rect2(gx, inner.position.y, gw, inner.size.y), Color("27a553"))
+			var x := gx - inner.size.y
+			while x < gx + gw:
+				var a := Vector2(maxf(x, gx), inner.position.y + inner.size.y)
+				var b := Vector2(minf(x + inner.size.y, gx + gw), inner.position.y + inner.size.y - (minf(x + inner.size.y, gx + gw) - maxf(x, gx)))
+				draw_line(a, b, Color("35d36a"), 4.0)
+				x += 10.0
+
+
+## One stat as a picture: icon, a meter, the number and the gain or change beside it.
+static func meter_row(parent: Control, icon: Texture2D, value: String, frac: float, gain_frac: float, color: Color, note := "", note_color := GOOD) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	parent.add_child(h)
+	h.add_child(icon_rect(icon, 34))
+	h.add_child(Meter.new(frac, gain_frac, color))
+	var v := label(value, 22)
+	v.custom_minimum_size = Vector2(46, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	h.add_child(v)
+	var n := label(note, 15, note_color)
+	n.custom_minimum_size = Vector2(40, 0)
+	h.add_child(n)
+
+
+## A rounded chip: an icon, an optional up/down triangle, and a short value ("+50%").
+static func chip(parent: Control, icon: Texture2D, text: String, fill := Color.WHITE, tri := 0) -> Control:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := box(fill, 10, 3, 0)
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", sb)
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 5)
+	p.add_child(h)
+	if icon != null:
+		h.add_child(icon_rect(icon, 30))
+	if tri != 0:
+		h.add_child(Tri.new(tri > 0, GOOD.lightened(0.15) if tri > 0 else Color("ff5a4e")))
+	h.add_child(label(text, 19))
+	parent.add_child(p)
+	return p
 
 
 ## A small white tile: a title, then a big value and an optional coloured note.

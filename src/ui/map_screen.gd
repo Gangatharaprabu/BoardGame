@@ -500,6 +500,8 @@ func show_lair_sheet(rid: String, i: int) -> void:
 					el_name = String(e.element)
 	var dm: Dictionary = lv.get("demon", {})
 	var er := PopupKit.row(box)
+	if el_name != "":
+		er.add_child(PopupKit.icon_rect(HeroScreen.tex("el_" + el_name), 40))
 	var ev := VBoxContainer.new()
 	ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ev.add_theme_constant_override("separation", 0)
