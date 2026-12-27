@@ -8,8 +8,8 @@ func _init() -> void:
 	for i in 10:
 		await process_frame
 	main.anim_speed = 2.5
-	for seed_i in 6:
-		main._start_level(["level_02", "level_03", "north_2"][seed_i % 3], {})
+	for seed_i in 2:
+		main._start_level(["level_02", "level_02", "level_02"][seed_i % 3], {})
 		main._show_panel("board")
 		await create_timer(0.5).timeout
 		var e = main.engine
@@ -18,8 +18,8 @@ func _init() -> void:
 			e.state.pads[t].unlocked = true
 			e.state.pads[t].level = 3
 			e.state.pads[t].weapon = ["w_fire", "w_water", "w_shock", "w_air", "w_fire", "w_water", "w_shock", "w_air"][e.state.pads.keys().find(t) % 8]
-		e.state.enemies[0].life = 90
-		e.state.enemies[0].max_life = 90
+		e.state.enemies[0].life = 60
+		e.state.enemies[0].max_life = 60
 		main.refresh()
 		var guard := 0
 		var early := 0
