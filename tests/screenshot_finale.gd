@@ -23,9 +23,10 @@ func _init() -> void:
 	root.get_viewport().get_texture().get_image().save_png("%s/fin_burst.png" % out)
 	print("kill visible: ", main.kill_button.visible)
 	main.kill_button.pressed.emit()
-	for i in 8:
-		await create_timer(0.3 if i < 3 else 0.5).timeout
+	for i in 10:
+		await create_timer(0.45).timeout
 		root.get_viewport().get_texture().get_image().save_png("%s/fw_%d.png" % [out, i])
+		print("t=", (i + 1) * 0.45, " panel=", main.end_panel.visible, " dim=", main.end_dim.modulate.a)
 	print("panel before pause: ", main.end_panel.visible)
 	await create_timer(4.5).timeout
 	root.get_viewport().get_texture().get_image().save_png("%s/fin_win.png" % out)

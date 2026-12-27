@@ -7,7 +7,7 @@ func _init() -> void:
 	root.add_child(main)
 	for i in 10:
 		await process_frame
-	main.anim_speed = 2.5
+	main.anim_speed = 1.0
 	for seed_i in 6:
 		main._start_level(["level_02", "level_03", "north_2"][seed_i % 3], {})
 		main._show_panel("board")

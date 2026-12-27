@@ -1709,6 +1709,7 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	end_banner.visible = false
 	end_badge.visible = false
 	end_dim.visible = false
+	vfx.release_held_stains(0.1)
 	banner.text = ""
 	log_label.text = "Tap a weapon pad to unlock it. Land on a 2X tile to double your next attack."
 	log_label.visible = false
@@ -4055,6 +4056,7 @@ func _on_end_pressed(_to_map := false) -> void:
 						dust_label.text = str(s.sundust)))
 		latest += 0.07 * n + 0.2
 	end_panel.modulate.a = 1.0
+	vfx.release_held_stains()
 	var fade := create_tween()
 	fade.tween_interval(0.4 / anim_speed)
 	fade.tween_property(end_panel, "modulate:a", 0.0, 0.3 / anim_speed)
@@ -4170,7 +4172,11 @@ func _finale_kill() -> void:
 	vfx.flash(spot + Vector3(0, 1.0, 0), finale_paint, 8.0, 0.5)
 	vfx.ring(spot + Vector3(0, 0.2, 0), finale_paint, 3.5, 0.7, 0.3)
 	vfx.paint_burst(spot + Vector3(0, 0.6, 0), finale_paint, 2.2, 80.0, false)
-	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.4, 4.5)
+	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.4, 999.0)
+	# the background darkens from the moment of impact, so the popup arrives into a dim scene
+	end_dim.modulate.a = 0.0
+	end_dim.visible = true
+	create_tween().tween_property(end_dim, "modulate:a", 0.55, 1.6 / anim_speed)
 	vfx.dust(spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 16)
 	vfx.camera_shake(cam, 0.9, 0.5)
 	_paint_wave(spot)
@@ -4185,9 +4191,7 @@ func _finale_kill() -> void:
 	for i in 14:
 		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 10)
 		await _wait(0.13)
-	await _wait(1.5)
-	# a short pause, then the win panel
-	await _wait(1.2)
+	# no dead pause: the popup starts as the skulls fade, so the headline stamps where the skull was
 	busy = false
 
 
@@ -4281,8 +4285,9 @@ func _end_intro() -> void:
 	end_badge.visible = end_label.text != "DEFEATED"
 	end_badge.pivot_offset = end_badge.size * 0.5
 	end_badge.global_position = Vector2(pr.get_center().x + pr.size.x * 0.5 * big - 92, pr.get_center().y - pr.size.y * 0.5 * big - 70)
-	end_dim.modulate.a = 0.0
-	end_dim.visible = true
+	if not end_dim.visible:
+		end_dim.modulate.a = 0.0
+		end_dim.visible = true
 	create_tween().tween_property(end_dim, "modulate:a", 1.0, 0.45 / anim_speed)
 	end_panel.scale = Vector2.ONE * 0.4
 	end_panel.modulate.a = 0.0
@@ -4297,6 +4302,18 @@ func _end_intro() -> void:
 	tw.tween_property(end_banner, "scale", Vector2.ONE * big, 0.35 * k).set_delay(0.25 * k).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(end_banner, "modulate:a", 1.0, 0.1 * k).set_delay(0.25 * k)
 	tw.tween_property(end_badge, "modulate:a", 1.0, 0.3 * k).set_delay(0.4 * k)
+	# the headline lands with a thud, then the reward rows slam in one after another
+	get_tree().create_timer(0.45 * k).timeout.connect(func(): vfx.camera_shake(cam, 0.3, 0.2))
+	var ri := 0
+	for r in end_rows.get_children():
+		var row := r as Control
+		row.modulate.a = 0.0
+		row.pivot_offset = row.size * 0.5
+		row.scale = Vector2.ONE * 0.8
+		var rd := (0.5 + 0.12 * ri) * k
+		tw.tween_property(row, "modulate:a", 1.0, 0.12 * k).set_delay(rd)
+		tw.tween_property(row, "scale", Vector2.ONE, 0.25 * k).set_delay(rd).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		ri += 1
 
 
 # ------------------------------------------------------------------ real body parts for the burst
@@ -4459,5 +4476,5 @@ func _paint_wave(spot: Vector3) -> void:
 		tw.tween_callback(func():
 			if is_instance_valid(drop):
 				drop.queue_free()
-			vfx.splat(land, finale_paint, randf_range(0.7, 1.7) if d < 3.5 else randf_range(0.5, 1.2), 4.5)
+			vfx.splat(land, finale_paint, randf_range(0.7, 1.7) if d < 3.5 else randf_range(0.5, 1.2), 999.0)
 			vfx.paint_burst(land + Vector3(0, 0.1, 0), finale_paint, 0.5, 70.0, false))

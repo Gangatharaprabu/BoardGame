@@ -357,6 +357,10 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "
 		m.add_child(shine)
 	var tw := host.create_tween()
 	tw.tween_property(m, "scale", Vector3.ONE * radius * 2.0 * STAIN_SCALE * stain_mult, 0.14 / spd()).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if seconds >= 100.0:
+		# a held stain stays until release_held_stains(), so the finale's paint is still on the board under the win popup
+		m.add_to_group("held_stain")
+		return
 	tw.tween_interval(seconds * 0.55 / spd())
 	tw.tween_property(mat, "albedo_color", color.darkened(0.22), seconds * 0.4 / spd())
 	if shine_mat != null:
@@ -365,6 +369,20 @@ func splat(pos: Vector3, color: Color, radius: float, seconds := 2.2, style := "
 	tw.tween_callback(func():
 		_stains -= 1
 		m.queue_free())
+
+
+## Fades out every stain made with a very long lifetime (the finale's paint).
+func release_held_stains(seconds := 0.6) -> void:
+	if not host.is_inside_tree():
+		return
+	for m in host.get_tree().get_nodes_in_group("held_stain"):
+		m.remove_from_group("held_stain")
+		_stains = maxi(0, _stains - 1)
+		var mat := (m as MeshInstance3D).material_override as StandardMaterial3D
+		var tw := host.create_tween()
+		if mat != null:
+			tw.tween_property(mat, "albedo_color:a", 0.0, seconds)
+		tw.tween_callback(m.queue_free)
 
 
 ## Paint flung out of a spot: stretched outlined blobs, then stains where it comes down.
