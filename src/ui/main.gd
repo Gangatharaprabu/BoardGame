@@ -144,6 +144,8 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_start_level("level_01", {})
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autokill') || ''")) != "":
+		_autokill()
 
 
 # ------------------------------------------------------------------ layout helpers
@@ -849,7 +851,7 @@ func _fit_camera() -> void:
 func _process(delta: float) -> void:
 	_process_twox()
 	if dbg_label != null:
-		dbg_label.text = "%s  %s  %dfps  %s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), engine.state.status]
+		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status]
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -4041,7 +4043,9 @@ func _on_end_pressed(_to_map := false) -> void:
 
 ## The boss and every minion burst where they stand; their parts fall and lie on the floor until the KILL is tapped.
 func _finale_burst(idx: int) -> void:
+	dbg_event = "burst:slowmo"
 	await _finisher()
+	dbg_event = "burst:parts"
 	var en: Dictionary = enemy_nodes[idx]
 	var elem: String = engine.state.enemies[idx].element
 	var col := vfx.color_of(elem)
@@ -4053,6 +4057,7 @@ func _finale_burst(idx: int) -> void:
 	vfx.flash(pos, col, 6.0, 0.5)
 	vfx.camera_shake(cam, 0.6, 0.45)
 	_spawn_model_parts(en.node, 2.1)
+	dbg_event = "burst:minions"
 	(en.node as Node3D).visible = false
 	for uid in minion_nodes.keys():
 		var mn: Dictionary = minion_nodes[uid]
@@ -4061,6 +4066,7 @@ func _finale_burst(idx: int) -> void:
 		_spawn_model_parts(node, 1.0)
 		node.queue_free()
 	minion_nodes.clear()
+	dbg_event = "burst:settle"
 	await _wait(1.5)  # the pieces land and lie there, then the win popup comes straight in
 
 
@@ -4300,3 +4306,26 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 		tw.tween_property(pivot, "position:y", land.y + 0.18, 0.1 / anim_speed)
 		tw.tween_property(pivot, "position:y", land.y, 0.1 / anim_speed)
 
+
+
+## Diagnostics only (web, ?autokill=1): spawns minions and kills the boss through the normal playback, printing each step to the browser console.
+func _autokill() -> void:
+	await get_tree().create_timer(3.0).timeout
+	for k in ["swarmer", "biter", "blocker", "shielder", "bomber", "healer", "flyer"]:
+		var ev := []
+		Threats.spawn_minion(engine, k, ev)
+		for x in ev:
+			if x.type == "minion_spawned":
+				_spawn_minion_node(x)
+	await get_tree().create_timer(1.0).timeout
+	print("AUTOKILL: killing the boss, time_scale=", Engine.time_scale)
+	engine.state.enemies[0].life = 0
+	engine.state.status = "won"
+	busy = true
+	await _play([{"type": "enemy_defeated", "enemy": 0, "sundust": 5}])
+	print("AUTOKILL: playback finished, time_scale=", Engine.time_scale)
+	busy = false
+	refresh()
+	_check_end()
+	await get_tree().create_timer(3.0).timeout
+	print("AUTOKILL: popup visible=", end_panel.visible)
