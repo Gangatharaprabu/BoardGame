@@ -1296,7 +1296,11 @@ func _build_ui() -> void:
 
 	# a tiny readout of what the roll playback is doing, so a stall can be reported exactly
 	dbg_label = Label.new()
-	dbg_label.position = Vector2(6, 838)
+	# anchored above the dice button (the screen height differs between phones), growing upwards
+	dbg_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	dbg_label.offset_left = 6
+	dbg_label.offset_bottom = -225
+	dbg_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	dbg_label.custom_minimum_size = Vector2(528, 0)
 	dbg_label.add_theme_font_size_override("font_size", 13)
 	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
