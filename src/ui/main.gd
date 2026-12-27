@@ -147,7 +147,9 @@ func _ready() -> void:
 	_start_level("level_01", {})
 	if OS.has_feature("web"):
 		var mode := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autokill') || ''"))
-		if mode == "3":
+		if mode.begins_with("shot:"):
+			_shot_setup(mode.substr(5))
+		elif mode == "3":
 			_autowins()
 		elif mode == "2":
 			_autoplay()
@@ -1327,6 +1329,7 @@ func _build_ui() -> void:
 	cheat.add_theme_stylebox_override("hover", UiKit.style(Color("ffd400"), Color("0e0e12"), 8, 3))
 	cheat.add_theme_stylebox_override("pressed", UiKit.style(Color("ffe86b"), Color("0e0e12"), 8, 3))
 	cheat.pressed.connect(_cheat_node2)
+	cheat.add_to_group("cheat_button")
 	root.add_child(cheat)
 	if OS.has_feature("web"):
 		var prev := str(JavaScriptBridge.eval("localStorage.getItem('dbg') || ''"))
@@ -4518,3 +4521,79 @@ func _autowins() -> void:
 			await _on_end_pressed(true)
 		print("AUTOWIN ", win + 1, ": collected ", _mem())
 	print("AUTOWIN: all done")
+
+
+## Diagnostics only (web, ?autokill=shot:NAME): opens one popup or sheet so it can be photographed. Prints "SHOT READY" when done.
+func _shot_setup(name: String) -> void:
+	anim_speed = 6.0
+	dbg_label.visible = false
+	for c in get_tree().get_nodes_in_group("cheat_button"):
+		(c as Control).visible = false
+	await get_tree().create_timer(3.0).timeout
+	engine.state.gold = 1200
+	engine.state.scrolls = 3
+	match name:
+		"map_locked", "map_ready", "lair_a", "lair_b", "region_open":
+			_show_panel("map")
+			await get_tree().create_timer(1.0).timeout
+			var m: MapScreen = map_screen
+			m.set_zoom(0.3)
+			m.center = Vector2(1180, 1540)
+			m._apply_camera()
+			if name == "map_locked":
+				m.show_region_sheet("north")
+			elif name == "map_ready":
+				profile.level = 3
+				profile.keys = 1
+				m.show_region_sheet("north")
+			elif name == "lair_a":
+				m.show_lair_sheet("meadow", 0)
+			elif name == "lair_b":
+				cleared["level_01"] = true
+				m.show_lair_sheet("meadow", 1)
+		"tower_a":
+			_show_panel("towers")
+			await get_tree().create_timer(1.0).timeout
+			tower_screen._open_detail("w_water2")
+		"tower_b":
+			_show_panel("towers")
+			await get_tree().create_timer(1.0).timeout
+			tower_screen._open_detail("w_frost")
+		"tower_c", "tower_d":
+			_show_panel("towers")
+			await get_tree().create_timer(1.0).timeout
+			tower_screen._open_detail("w_water" if name == "tower_c" else "w_fire")
+		"hero_a", "hero_b":
+			engine.equip("g_b2")
+			_show_panel("hero")
+			await get_tree().create_timer(1.0).timeout
+			hero_screen._open_detail("g_b2" if name == "hero_a" else "g_h5")
+		"shop":
+			_show_panel("shop")
+		"reroll":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			reroll_button.text = "RE-ROLL  3 sundust"
+			reroll_button.visible = true
+		"board":
+			_show_panel("board")
+		"win", "win_cards", "region", "defeat":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			if name == "region":
+				for l in region_levels(level_info(level_id).region):
+					cleared[l.id] = true
+			engine.state.gold += 300
+			engine.state.sundust += 5
+			engine.state.scrolls += 1
+			if name == "win_cards" or name == "region":
+				for id in ["w_water2", "w_air", "w_frost"]:
+					engine._note_card(id, id == "w_frost")
+					engine.state.towers[id].cards = 2
+			engine.state.enemies[0].life = 0
+			engine.state.status = "lost" if name == "defeat" else "won"
+			_check_end()
+			await get_tree().create_timer(2.5).timeout
+	await get_tree().create_timer(1.5).timeout
+	print("SHOT READY ", name)
