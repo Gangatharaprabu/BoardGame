@@ -853,6 +853,22 @@ func _fit_camera() -> void:
 		cam.size = VIEW_WIDTH / zoom
 
 
+## A short memory report for the debug log: engine memory, graphics memory, textures, objects, nodes (MB), plus the browser's JS heap where it reports one.
+func _mem() -> String:
+	var mb := 1.0 / 1048576.0
+	var txt := "mem %.0f vid %.0f tex %.0f obj %d nodes %d" % [
+		Performance.get_monitor(Performance.MEMORY_STATIC) * mb,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) * mb,
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) * mb,
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))]
+	if OS.has_feature("web"):
+		var heap := float(JavaScriptBridge.eval("(window.performance && performance.memory) ? performance.memory.usedJSHeapSize : 0"))
+		if heap > 0.0:
+			txt += " js %.0f" % (heap * mb)
+	return txt
+
+
 ## Adds a timestamped line to the on-screen debug log (the last 14 lines are shown). Logging only.
 func _dbg(msg: String) -> void:
 	dbg_lines.append("%.1f %s" % [Time.get_ticks_msec() / 1000.0, msg])
@@ -866,7 +882,7 @@ func _dbg(msg: String) -> void:
 func _process(delta: float) -> void:
 	_process_twox()
 	if dbg_label != null:
-		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, "\n".join(dbg_lines)]
+		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, _mem(), "\n".join(dbg_lines)]
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -2892,7 +2908,7 @@ func _play(events: Array) -> void:
 	_dbg("play: boss tags")
 	_update_boss_tags()
 	_in_playback = false
-	_dbg("playback finished")
+	_dbg("playback finished " + _mem())
 
 
 # --- enemy throws hazards onto the board
@@ -3900,7 +3916,7 @@ func _check_end() -> void:
 	var s := engine.state
 	if s.status == "playing":
 		return
-	_dbg("check_end: %s, showing popup" % s.status)
+	_dbg("check_end: %s, %s" % [s.status, _mem()])
 	end_panel.visible = true
 	end_panel.modulate.a = 0.0
 	end_scroll.custom_minimum_size.y = 0
@@ -4089,7 +4105,7 @@ func _on_end_pressed(_to_map := false) -> void:
 ## The boss and every minion burst where they stand; their parts fall and lie on the floor until the KILL is tapped.
 func _finale_burst(idx: int) -> void:
 	dbg_event = "burst:slowmo"
-	_dbg("burst start")
+	_dbg("burst start " + _mem())
 	await _finisher()
 	dbg_event = "burst:parts"
 	_dbg("slowmo done ts=%.2f" % Engine.time_scale)
@@ -4105,7 +4121,7 @@ func _finale_burst(idx: int) -> void:
 	vfx.camera_shake(cam, 0.6, 0.45)
 	_spawn_model_parts(en.node, 2.1)
 	dbg_event = "burst:minions"
-	_dbg("boss parts spawned: %d pieces" % finale_parts.size())
+	_dbg("boss parts: %d pieces, %s" % [finale_parts.size(), _mem()])
 	(en.node as Node3D).visible = false
 	for uid in minion_nodes.keys():
 		var mn: Dictionary = minion_nodes[uid]
@@ -4115,9 +4131,9 @@ func _finale_burst(idx: int) -> void:
 		node.queue_free()
 	minion_nodes.clear()
 	dbg_event = "burst:settle"
-	_dbg("minion parts spawned: %d pieces total" % finale_parts.size())
+	_dbg("minion parts: %d pieces, %s" % [finale_parts.size(), _mem()])
 	await _wait(1.5)  # the pieces land and lie there, then the win popup comes straight in
-	_dbg("settle wait done")
+	_dbg("settle wait done " + _mem())
 
 
 func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
