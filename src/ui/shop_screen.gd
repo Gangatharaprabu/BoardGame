@@ -26,6 +26,7 @@ var shop: Shop
 var tab := "packs"
 var tab_buttons := {}
 var sections := {}
+var anchors := {}  # sub-section ribbons by name, for the + buttons in the top bar
 var content: VBoxContainer
 var page: VBoxContainer
 var scroll: ScrollContainer
@@ -108,6 +109,7 @@ func rebuild() -> void:
 		page.remove_child(c)
 		c.queue_free()
 	sections.clear()
+	anchors.clear()
 	var titles := {"packs": ["PACKS", "Real money (a free test for now)"], "exchange": ["EXCHANGE", "Spend spray and gold"], "bags": ["BAGS", "Gold or spray, never real money"]}
 	for k in ["packs", "exchange", "bags"]:
 		var v := VBoxContainer.new()
@@ -157,6 +159,23 @@ func jump(k: String) -> void:
 	_jump.tween_property(scroll, "scroll_vertical", y, 0.25)
 
 
+## From a + button in the top bar: scrolls to where that currency is bought. "coin" -> GOLD, "scroll" -> SCROLLS
+## (both in Exchange), "dust" -> SPRAY (in Packs).
+func show_for(kind: String) -> void:
+	var name := {"coin": "GOLD", "scroll": "SCROLLS", "dust": "SPRAY"}.get(kind, "PACKS") as String
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not anchors.has(name):
+		return
+	var ban: Control = anchors[name]
+	var y := int(ban.get_global_rect().position.y - page.get_global_rect().position.y) - 4
+	if _jump != null:
+		_jump.kill()
+	_jump = create_tween()
+	_jump.tween_property(scroll, "scroll_vertical", y, 0.3)
+
+
 ## Lights the tab of the section that is at the top of the view.
 func _follow() -> void:
 	if sections.is_empty():
@@ -191,6 +210,7 @@ func _ribbon(parent: Control, title: String, sub: String, blue: bool) -> void:
 	UiKit.outline_label(t, 27)
 	ban.add_child(t)
 	parent.add_child(ban)
+	anchors[title] = ban
 	if sub != "":
 		var strip := PanelContainer.new()
 		strip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

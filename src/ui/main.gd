@@ -1274,7 +1274,9 @@ func _build_ui() -> void:
 	top.add_child(topbar)
 	top_bars.append(topbar)
 	topbar.set_profile(profile)
-	TopBar.plus_handler = func(_k): _show_panel("shop")
+	TopBar.plus_handler = func(k):
+		_show_panel("shop")
+		shop_screen.show_for(k)
 	gold_label = topbar.gold_label
 	scroll_label = topbar.scroll_label
 	dust_label = topbar.dust_label
@@ -4586,6 +4588,10 @@ func _shot_setup(name: String) -> void:
 			_show_panel("hero")
 			await get_tree().create_timer(1.0).timeout
 			hero_screen._open_detail("g_b2" if name == "hero_a" else "g_h5")
+		"plus_coin", "plus_scroll", "plus_dust":
+			engine.state.sundust = 400
+			await get_tree().create_timer(0.5).timeout
+			TopBar.plus_handler.call(name.trim_prefix("plus_"))
 		"shop", "shop_packs", "shop_exchange", "shop_bags", "shop_result":
 			engine.state.sundust = 400
 			_show_panel("shop")
