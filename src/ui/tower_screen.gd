@@ -714,7 +714,7 @@ func _do_upgrade() -> void:
 	_hold = true
 	pop.set_busy(true)
 	acted.emit(ev)
-	var k := 1.0 / maxf(1.0, float(main.anim_speed))
+	var k := 0.6 / maxf(1.0, float(main.anim_speed))
 	var gold_to: Vector2 = main.top_bars[0].target_center("coin") if not main.top_bars.is_empty() else coin_from
 	var tw := up_btn.create_tween()
 	tw.tween_property(up_btn, "scale", Vector2(0.93, 0.93), 0.08 * k)

@@ -914,7 +914,7 @@ func _do_upgrade() -> void:
 	_hold = true
 	pop.set_busy(true)
 	acted.emit(ev)
-	var k := 1.0 / maxf(1.0, float(main.anim_speed))
+	var k := 0.6 / maxf(1.0, float(main.anim_speed))
 	var gold_to: Vector2 = coin_from
 	var scroll_to: Vector2 = scroll_from
 	if not main.top_bars.is_empty():
