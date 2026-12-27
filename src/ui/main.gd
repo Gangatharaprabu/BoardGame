@@ -145,8 +145,12 @@ func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_start_level("level_01", {})
-	if OS.has_feature("web") and str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autokill') || ''")) != "":
-		_autokill()
+	if OS.has_feature("web"):
+		var mode := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autokill') || ''"))
+		if mode == "2":
+			_autoplay()
+		elif mode != "":
+			_autokill()
 
 
 # ------------------------------------------------------------------ layout helpers
@@ -4377,3 +4381,36 @@ func _autokill() -> void:
 	_check_end()
 	await get_tree().create_timer(3.0).timeout
 	print("AUTOKILL: popup visible=", end_panel.visible)
+
+
+## Diagnostics only (web, ?autokill=2): plays node 2 for real (minions, boulders, towers) until the fight ends, printing each roll.
+func _autoplay() -> void:
+	await get_tree().create_timer(3.0).timeout
+	_start_level("level_02", {})
+	_show_panel("board")
+	await get_tree().create_timer(1.0).timeout
+	engine.state.gold = 9999
+	var i := 0
+	for t in engine.state.pads:
+		engine.state.pads[t].unlocked = true
+		engine.state.pads[t].level = 1
+		engine.state.pads[t].weapon = ["w_fire", "w_water", "w_shock", "w_air", "w_water2", "w_air2", "w_shock2", "w_fire2"][i % 8]
+		i += 1
+	engine.state.enemies[0].life = 260
+	engine.state.enemies[0].max_life = 260
+	refresh()
+	var guard := 0
+	while engine.state.status == "playing" and guard < 40:
+		guard += 1
+		print("AUTOPLAY: roll ", guard, " minions=", engine.state.minions.size(), " boss=", engine.state.enemies[0].life)
+		do_roll(1 + randi() % 6)
+		var t0 := Time.get_ticks_msec()
+		while busy and Time.get_ticks_msec() - t0 < 90000:
+			await get_tree().process_frame
+		if busy:
+			print("AUTOPLAY: STUCK in roll ", guard, " event=", dbg_event)
+			return
+		await get_tree().create_timer(0.3).timeout
+	print("AUTOPLAY: fight ended status=", engine.state.status, " popup=", end_panel.visible)
+	await get_tree().create_timer(4.0).timeout
+	print("AUTOPLAY: popup visible=", end_panel.visible)
