@@ -38,7 +38,7 @@ func _init() -> void:
 	main.refresh()
 	main._check_end()
 	_snap("before kill", main)
-	main.kill_button.pressed.emit()
+
 	for i in 24:
 		await create_timer(0.25).timeout
 		_snap("t=%.2f" % ((i + 1) * 0.25), main)

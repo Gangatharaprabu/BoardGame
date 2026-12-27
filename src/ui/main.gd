@@ -120,20 +120,13 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
-var finale_waiting := false
 var _in_playback := false
 var end_scroll: ScrollContainer
 var end_dim: ColorRect
-var screen_splats: Control
-var finale_paint := Color("ffd23f")
 var end_banner: PanelContainer
 var end_badge: TextureRect
-var finale_pending := false
 var finale_spot := Vector3.ZERO
 var finale_parts: Array = []
-var kill_button: Button
-var flash_rect: ColorRect
-signal kill_pressed
 var end_reward_rows: Array = []
 
 
@@ -790,7 +783,6 @@ func _build_enemies() -> void:
 		if is_instance_valid(p):
 			p.queue_free()
 	finale_parts.clear()
-	finale_pending = false
 	for t in charge_marks.keys():
 		charge_marks[t].queue_free()
 	charge_marks.clear()
@@ -1347,40 +1339,6 @@ func _build_ui() -> void:
 	roll_icon.grow_vertical = Control.GROW_DIRECTION_BOTH
 	roll_button.add_child(roll_icon)
 	root.add_child(roll_button)
-	kill_button = Button.new()
-	kill_button.text = "KILL"
-	kill_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	kill_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	kill_button.offset_left = -76
-	kill_button.offset_right = 76
-	kill_button.offset_top = -200
-	kill_button.offset_bottom = -64
-	kill_button.pivot_offset = Vector2(76, 68)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var ksb := StyleBoxFlat.new()
-		ksb.bg_color = Color("ff2d95") if st != "pressed" else Color("c81d72")
-		ksb.set_corner_radius_all(40)
-		ksb.set_border_width_all(7)
-		ksb.border_width_bottom = 11
-		ksb.border_color = Color("0e0e12")
-		ksb.shadow_color = Color(0, 0, 0, 0.35)
-		ksb.shadow_size = 8
-		kill_button.add_theme_stylebox_override(st, ksb)
-	kill_button.add_theme_font_size_override("font_size", 40)
-	kill_button.add_theme_color_override("font_color", Color.WHITE)
-	kill_button.add_theme_color_override("font_hover_color", Color.WHITE)
-	kill_button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	kill_button.add_theme_constant_override("outline_size", 8)
-	kill_button.add_theme_color_override("font_outline_color", Color("0e0e12"))
-	kill_button.visible = false
-	kill_button.pressed.connect(func(): kill_pressed.emit())
-	root.add_child(kill_button)
-	flash_rect = ColorRect.new()
-	flash_rect.color = Color.WHITE
-	flash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash_rect.visible = false
-	root.add_child(flash_rect)
 	reroll_button = Button.new()
 	reroll_button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	reroll_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1438,10 +1396,6 @@ func _build_ui() -> void:
 	ph.add_child(rolls_label)
 
 	# paint thrown over the whole screen by the blast
-	screen_splats = Control.new()
-	screen_splats.set_anchors_preset(Control.PRESET_FULL_RECT)
-	screen_splats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(screen_splats)
 	# the win popup dims everything under it, except the currency bar at the top
 	end_dim = ColorRect.new()
 	end_dim.color = Color(0, 0, 0, 0.6)
@@ -1669,8 +1623,6 @@ func region_cleared(rid: String) -> bool:
 
 
 func _show_panel(which: String) -> void:
-	if finale_waiting and which != "board":
-		return  # the KILL tap has to come first, so the win popup cannot be skipped
 	panel = which
 	_flat_nav(shop_nav, which == "shop")
 	_flat_nav(hero_nav, which == "hero")
@@ -1709,7 +1661,6 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	end_banner.visible = false
 	end_badge.visible = false
 	end_dim.visible = false
-	vfx.release_held_stains(0.1)
 	banner.text = ""
 	log_label.text = "Tap a weapon pad to unlock it. Land on a 2X tile to double your next attack."
 	log_label.visible = false
@@ -3898,8 +3849,6 @@ func _check_end() -> void:
 	var s := engine.state
 	if s.status == "playing":
 		return
-	if finale_pending:
-		await _finale_kill()
 	end_panel.visible = true
 	end_panel.modulate.a = 0.0
 	end_scroll.custom_minimum_size.y = 0
@@ -4056,7 +4005,6 @@ func _on_end_pressed(_to_map := false) -> void:
 						dust_label.text = str(s.sundust)))
 		latest += 0.07 * n + 0.2
 	end_panel.modulate.a = 1.0
-	vfx.release_held_stains()
 	var fade := create_tween()
 	fade.tween_interval(0.4 / anim_speed)
 	fade.tween_property(end_panel, "modulate:a", 0.0, 0.3 / anim_speed)
@@ -4085,7 +4033,6 @@ func _finale_burst(idx: int) -> void:
 	var elem: String = engine.state.enemies[idx].element
 	var col := vfx.color_of(elem)
 	finale_spot = (en.node as Node3D).position
-	finale_paint = vfx.paint_of(elem)
 	var pos: Vector3 = finale_spot + Vector3(0, 1.0, 0)
 	vfx.burst(pos, elem, 3.0)
 	vfx.dust(finale_spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 18)
@@ -4101,8 +4048,7 @@ func _finale_burst(idx: int) -> void:
 		_spawn_model_parts(node, 1.0)
 		node.queue_free()
 	minion_nodes.clear()
-	finale_pending = true
-	await _wait(1.3)
+	await _wait(1.5)  # the pieces land and lie there, then the win popup comes straight in
 
 
 func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
@@ -4128,111 +4074,6 @@ func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors:
 				mi.rotation += spin * 0.016, 0.0, 1.0, secs)
 		tw.tween_property(mi, "position:y", land.y + 0.14, 0.09 / anim_speed)
 		tw.tween_property(mi, "position:y", land.y, 0.09 / anim_speed)
-
-
-## Shows KILL where the dice button was and waits for a tap, then plays the blast, the skulls and the pause before the win panel.
-func _finale_kill() -> void:
-	finale_pending = false
-	busy = true
-	roll_button.visible = false
-	reroll_button.visible = false
-	kill_button.visible = true
-	finale_waiting = true
-	var pulse := create_tween().set_loops()
-	pulse.tween_property(kill_button, "scale", Vector2(1.08, 1.08), 0.35)
-	pulse.tween_property(kill_button, "scale", Vector2.ONE, 0.35)
-	await kill_pressed
-	finale_waiting = false
-	pulse.kill()
-	kill_button.scale = Vector2.ONE
-	kill_button.visible = false
-	roll_button.visible = true
-	var spot := finale_spot
-	# a big blob of paint falls from the top of the screen
-	var blob := Node3D.new()
-	var pm := Models.mat(finale_paint, 0.35, 0.18)
-	var core := MeshInstance3D.new()
-	core.mesh = Models.sphere(0.7)
-	core.material_override = pm
-	core.scale = Vector3(1.0, 1.35, 1.0)
-	blob.add_child(core)
-	for i in 4:
-		var drip := MeshInstance3D.new()
-		drip.mesh = Models.sphere(0.16 + 0.05 * (i % 2))
-		drip.material_override = pm
-		drip.position = Vector3(randf_range(-0.35, 0.35), 1.0 + 0.55 * i, randf_range(-0.35, 0.35))
-		blob.add_child(drip)
-	blob.position = spot + Vector3(0, 24.0, 0)
-	add_child(blob)
-	var drop := create_tween()
-	drop.tween_property(blob, "position:y", spot.y + 0.7, 0.65 / anim_speed).set_ease(Tween.EASE_IN)
-	await drop.finished
-	# it hits the ground: the blob bursts into a big puddle, then paint is thrown out in a spreading wave
-	blob.queue_free()
-	vfx.flash(spot + Vector3(0, 1.0, 0), finale_paint, 8.0, 0.5)
-	vfx.ring(spot + Vector3(0, 0.2, 0), finale_paint, 3.5, 0.7, 0.3)
-	vfx.paint_burst(spot + Vector3(0, 0.6, 0), finale_paint, 2.2, 80.0, false)
-	vfx.splat(Vector3(spot.x, 0, spot.z), finale_paint, 3.4, 999.0)
-	# the background darkens from the moment of impact, so the popup arrives into a dim scene
-	end_dim.modulate.a = 0.0
-	end_dim.visible = true
-	create_tween().tween_property(end_dim, "modulate:a", 0.55, 1.6 / anim_speed)
-	vfx.dust(spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 10)
-	vfx.camera_shake(cam, 0.9, 0.5)
-	_paint_wave(spot)
-	for p in finale_parts:
-		if is_instance_valid(p):
-			p.queue_free()
-	finale_parts.clear()
-	await _wait(0.45)
-	# smoke and two skulls
-	_skull_rise(spot, 2.2, 0.0)
-	_skull_rise(spot + Vector3(0.3, 0, 0.1), 1.2, 0.8)
-	# smoke: a few big puffs (no flying junk, and few particles, so phones keep a steady frame rate)
-	for i in 8:
-		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 6, false, false)
-		await _wait(0.23)
-	# no dead pause: the popup starts as the skulls fade, so the headline stamps where the skull was
-	busy = false
-
-
-func _skull_rise(spot: Vector3, size: float, delay: float) -> void:
-	await _wait(delay)
-	var sk := Node3D.new()
-	var bone := Models.mat(Color("f3efe0"), 0.5, 0.6)
-	var hole := Models.mat(Color("0e0e12"), 0.0, 0.9)
-	for m in [bone, hole]:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	sk.add_child(_skull_part(Models.sphere(0.5), bone, Vector3(0, 0.1, 0)))
-	sk.add_child(_skull_part(Models.box(Vector3(0.55, 0.28, 0.5), 0.3, 0.06), bone, Vector3(0, -0.42, 0.02)))
-	for sx in [-1.0, 1.0]:
-		sk.add_child(_skull_part(Models.sphere(0.13), hole, Vector3(0.2 * sx, 0.08, 0.38)))
-	sk.add_child(_skull_part(Models.box(Vector3(0.1, 0.14, 0.06), 0.2, 0.02), hole, Vector3(0, -0.12, 0.47)))
-	for i in 4:
-		sk.add_child(_skull_part(Models.box(Vector3(0.05, 0.14, 0.05), 0.1, 0.01), hole, Vector3(-0.15 + i * 0.1, -0.5, 0.27)))
-	add_child(sk)
-	var d := cam.global_position - spot
-	sk.rotation.y = atan2(d.x, d.z)
-	sk.scale = Vector3.ONE * size
-	sk.position = spot + Vector3(0, 1.4 * size, 0)
-	var rise := create_tween().set_parallel(true)
-	var secs := 2.1 / anim_speed
-	rise.tween_property(sk, "position:y", sk.position.y + 2.2, secs).set_ease(Tween.EASE_OUT)
-	rise.tween_property(sk, "scale", Vector3.ONE * size * 1.25, secs)
-	rise.tween_method(func(a: float):
-		bone.albedo_color.a = a
-		hole.albedo_color.a = a, 1.0, 0.0, secs).set_delay(secs * 0.35)
-	await rise.finished
-	sk.queue_free()
-
-
-func _skull_part(mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 ## A flat sticker box: solid colour, black outline and a hard black shadow, like the reference.
@@ -4446,37 +4287,3 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 		tw.tween_property(pivot, "position:y", land.y + 0.18, 0.1 / anim_speed)
 		tw.tween_property(pivot, "position:y", land.y, 0.1 / anim_speed)
 
-
-## Paint thrown out of the impact: drops fly out in an arc and splat where they land, the near ones first and the far ones
-## a moment later, so the splash spreads across the board and the ground around it.
-func _paint_wave(spot: Vector3) -> void:
-	var mat := Models.mat(finale_paint, 0.3, 0.2)
-	var count := 22
-	for i in count:
-		var a := randf() * TAU
-		var r := 1.2 + 5.4 * sqrt(randf())
-		var land := Vector3(clampf(spot.x + cos(a) * r, -5.8, 5.8), 0.15, clampf(spot.z + sin(a) * r, -5.8, 5.8))
-		var d := Vector2(land.x - spot.x, land.z - spot.z).length()
-		var size := randf_range(0.18, 0.34) * (1.2 if d < 3.0 else 0.9)
-		var drop := MeshInstance3D.new()
-		drop.mesh = Models.sphere(size)
-		drop.material_override = mat
-		drop.scale = Vector3(1, 1.3, 1)
-		drop.position = spot + Vector3(0, 0.6, 0)
-		drop.visible = false
-		add_child(drop)
-		var start := spot + Vector3(0, 0.6, 0)
-		var delay := (0.04 + d * 0.06) / anim_speed
-		var secs := (0.4 + d * 0.05) / anim_speed
-		var tw := create_tween()
-		tw.tween_interval(delay)
-		tw.tween_callback(func(): drop.visible = true)
-		tw.tween_method(func(t: float):
-			if is_instance_valid(drop):
-				drop.position = start.lerp(land, t) + Vector3(0, sin(PI * t) * (1.4 + d * 0.35), 0), 0.0, 1.0, secs)
-		tw.tween_callback(func():
-			if is_instance_valid(drop):
-				drop.queue_free()
-			vfx.splat(land, finale_paint, randf_range(0.7, 1.7) if d < 3.5 else randf_range(0.5, 1.2), 999.0)
-			if i % 3 == 0:
-				vfx.paint_burst(land + Vector3(0, 0.1, 0), finale_paint, 0.4, 70.0, false))

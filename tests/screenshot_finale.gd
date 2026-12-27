@@ -21,8 +21,6 @@ func _init() -> void:
 	main._check_end()
 	await create_timer(1.6).timeout
 	root.get_viewport().get_texture().get_image().save_png("%s/fin_burst.png" % out)
-	print("kill visible: ", main.kill_button.visible)
-	main.kill_button.pressed.emit()
 	for i in 10:
 		await create_timer(0.45).timeout
 		root.get_viewport().get_texture().get_image().save_png("%s/fw_%d.png" % [out, i])

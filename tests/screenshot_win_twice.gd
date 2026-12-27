@@ -16,7 +16,6 @@ func _win(main: Node3D, tag: String, out: String, cards := true) -> void:
 	main.refresh()
 	main._check_end()
 	await create_timer(0.6).timeout
-	main.kill_button.pressed.emit()
 	await create_timer(11.0).timeout
 	await create_timer(1.0).timeout
 	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, tag])
@@ -49,7 +48,6 @@ func _case(main: Node3D, tag: String, out: String, cards: Array, region_clear :=
 		main.refresh()
 		main._check_end()
 		await create_timer(0.6).timeout
-		main.kill_button.pressed.emit()
 		await create_timer(11.0).timeout
 	await create_timer(1.0).timeout
 	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, tag])

@@ -31,11 +31,7 @@ func _init() -> void:
 			# watch for hazard nodes that exist before the enemy_attack animation ran
 			var t0 := Time.get_ticks_msec()
 			while main.busy and Time.get_ticks_msec() - t0 < 30000:
-				if main.kill_button.visible and not main.busy == false:
-					pass
 				await process_frame
-				if main.kill_button.visible:
-					main.kill_button.pressed.emit()
 			await process_frame
 			if e.state.status == "playing":
 				await create_timer(0.3).timeout
@@ -47,10 +43,8 @@ func _init() -> void:
 		while not main.end_panel.visible and waited < 25.0:
 			await create_timer(0.25).timeout
 			waited += 0.25
-			if main.kill_button.visible:
-				main.kill_button.pressed.emit()
 		await create_timer(3.0).timeout
-		print("  popup visible=", main.end_panel.visible, " banner=", main.end_banner.visible, " waited=", waited, " busy=", main.busy, " finale_pending=", main.finale_pending)
+		print("  popup visible=", main.end_panel.visible, " banner=", main.end_banner.visible, " waited=", waited, " busy=", main.busy)
 		if main.end_panel.visible:
 			main._on_end_pressed(false)
 			await create_timer(4.0).timeout
