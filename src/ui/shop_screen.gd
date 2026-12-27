@@ -283,23 +283,48 @@ func _centered(parent: Control, c: Control) -> void:
 	parent.add_child(h)
 
 
+## What a pack gives, as gifts rather than prices: a small "YOU GET" label, then each item as an icon over "+amount".
 func _chips_row(parent: Control, p: Dictionary) -> void:
+	var cap := PopupKit.label("YOU GET", 14, PopupKit.GOOD)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	parent.add_child(cap)
 	var f := HFlowContainer.new()
 	f.alignment = FlowContainer.ALIGNMENT_CENTER
-	f.add_theme_constant_override("h_separation", 4)
-	f.add_theme_constant_override("v_separation", 4)
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
 	if int(p.get("gold", 0)) > 0:
-		f.add_child(_chip("coin", _n(int(p.gold))))
+		f.add_child(_gift("coin", _n(int(p.gold))))
 	if int(p.get("sundust", 0)) > 0:
-		f.add_child(_chip("dust", _n(int(p.sundust))))
+		f.add_child(_gift("dust", _n(int(p.sundust))))
 	if int(p.get("scrolls", 0)) > 0:
-		f.add_child(_chip("scroll", str(int(p.scrolls))))
+		f.add_child(_gift("scroll", str(int(p.scrolls))))
 	var cards := 0
 	for id in p.get("cards", {}):
 		cards += int(p.cards[id])
 	if cards > 0:
-		f.add_child(_chip("card", "x%d" % cards))
+		f.add_child(_gift("card", str(cards)))
 	parent.add_child(f)
+
+
+func _gift(kind: String, text: String) -> Control:
+	var pc := PanelContainer.new()
+	var sb := PopupKit.box(Color("e4f6d0"), 10, 2, 0)
+	sb.border_color = Color("2f8f4a")
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 2
+	sb.content_margin_bottom = 2
+	pc.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", -2)
+	pc.add_child(v)
+	var ic := _icon(kind, 34)
+	ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(ic)
+	var l := PopupKit.label("+" + text, 19, PopupKit.GOOD)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	return pc
 
 
 static func _n(v: int) -> String:
@@ -485,7 +510,7 @@ func _bags() -> void:
 		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tx.add_theme_constant_override("separation", 0)
 		mid.add_child(tx)
-		tx.add_child(_amount("card", "%d to %d" % [int(cfg.min), int(cfg.max)], 28, 22))
+		tx.add_child(_amount("card", "%d to %d cards" % [int(cfg.min), int(cfg.max)], 28, 21))
 		tx.add_child(PopupKit.label("rarer towers get fewer", 14, PopupKit.MUTED))
 		var bt := HBoxContainer.new()
 		bt.add_theme_constant_override("separation", 8)
