@@ -82,7 +82,7 @@ func particles(color: Color, amount: int, life: float, size: float, one_shot: bo
 
 ## A soft puff of dust or smoke: grey-brown clouds that billow outward, rise a little and fade.
 ## `loop` makes a steady wisp instead (smoke from a damaged tower).
-func dust(pos: Vector3, size := 1.0, color := Color("cdbd9a"), count := 8, loop := false) -> CPUParticles3D:
+func dust(pos: Vector3, size := 1.0, color := Color("cdbd9a"), count := 8, loop := false, throws_junk := true) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE * 0.8 * size
@@ -123,7 +123,7 @@ func dust(pos: Vector3, size := 1.0, color := Color("cdbd9a"), count := 8, loop 
 	p.emitting = true
 	if not loop:
 		_free_later(p, p.lifetime * spd() + 0.2)
-		if size >= 1.4:  # a big slam throws junk
+		if size >= 1.4 and throws_junk:  # a big slam throws junk
 			junk(Vector3(pos.x, 0.2, pos.z), clampi(int(size * 2.0), 3, 7), 0.55 * minf(size, 2.2))
 	return p
 

@@ -4177,7 +4177,7 @@ func _finale_kill() -> void:
 	end_dim.modulate.a = 0.0
 	end_dim.visible = true
 	create_tween().tween_property(end_dim, "modulate:a", 0.55, 1.6 / anim_speed)
-	vfx.dust(spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 16)
+	vfx.dust(spot + Vector3(0, 0.3, 0), 3.0, Color("cdbd9a"), 10)
 	vfx.camera_shake(cam, 0.9, 0.5)
 	_paint_wave(spot)
 	for p in finale_parts:
@@ -4188,9 +4188,10 @@ func _finale_kill() -> void:
 	# smoke and two skulls
 	_skull_rise(spot, 2.2, 0.0)
 	_skull_rise(spot + Vector3(0.3, 0, 0.1), 1.2, 0.8)
-	for i in 14:
-		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 10)
-		await _wait(0.13)
+	# smoke: a few big puffs (no flying junk, and few particles, so phones keep a steady frame rate)
+	for i in 8:
+		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 6, false, false)
+		await _wait(0.23)
 	# no dead pause: the popup starts as the skulls fade, so the headline stamps where the skull was
 	busy = false
 
@@ -4450,7 +4451,7 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 ## a moment later, so the splash spreads across the board and the ground around it.
 func _paint_wave(spot: Vector3) -> void:
 	var mat := Models.mat(finale_paint, 0.3, 0.2)
-	var count := 30
+	var count := 22
 	for i in count:
 		var a := randf() * TAU
 		var r := 1.2 + 5.4 * sqrt(randf())
@@ -4477,4 +4478,5 @@ func _paint_wave(spot: Vector3) -> void:
 			if is_instance_valid(drop):
 				drop.queue_free()
 			vfx.splat(land, finale_paint, randf_range(0.7, 1.7) if d < 3.5 else randf_range(0.5, 1.2), 999.0)
-			vfx.paint_burst(land + Vector3(0, 0.1, 0), finale_paint, 0.5, 70.0, false))
+			if i % 3 == 0:
+				vfx.paint_burst(land + Vector3(0, 0.1, 0), finale_paint, 0.4, 70.0, false))
