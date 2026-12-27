@@ -20,6 +20,8 @@ static var _round_cache := {}
 
 ## Set by the main scene: called with the currency kind when a "+" is tapped (opens the Shop).
 static var plus_handler := Callable()
+## Set by the main scene: called when the profile picture or the level bar is tapped (opens the Player screen).
+static var profile_handler := Callable()
 const CELL_COLORS := {"coin": Color("ffd400"), "scroll": Color("b6ff2e"), "dust": Color("19e3ff")}
 
 
@@ -44,6 +46,18 @@ func _init() -> void:
 	med.size = Vector2(68, 56)
 	add_child(med)
 	medallion = med
+	var tap := Button.new()
+	tap.flat = true
+	tap.focus_mode = Control.FOCUS_NONE
+	tap.position = Vector2(0, 0)
+	tap.size = Vector2(68, 54)
+	tap.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	tap.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
+	tap.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
+	tap.pressed.connect(func():
+		if profile_handler.is_valid():
+			profile_handler.call())
+	add_child(tap)
 	# ... and the level and XP bar hanging under it
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
@@ -148,8 +162,8 @@ func _cell(parent: Control, kind: String) -> Label:
 
 func _on_bar_input(ev: InputEvent) -> void:
 	if (ev is InputEventMouseButton and ev.pressed) or (ev is InputEventScreenTouch and ev.pressed):
-		show_numbers = not show_numbers
-		_update()
+		if profile_handler.is_valid():
+			profile_handler.call()
 
 
 ## Where a flying pickup should land (screen position): the profile picture for "profile", else that currency cell.

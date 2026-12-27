@@ -4,6 +4,7 @@ extends RefCounted
 ## map regions) and which regions are open. Pure rules, no UI, so it can be tested on its own.
 
 var level := 1
+var player_name := "Hero"
 var xp := 0
 var keys := 0
 var unlocked: Array = []
@@ -21,6 +22,33 @@ func _init(world: Dictionary) -> void:
 ## XP needed to go from `lv` to the next level: base, then growing by a fixed factor.
 func xp_needed(lv: int = level) -> int:
 	return int(round(float(rules.levelBase) * pow(float(rules.levelGrowth), lv - 1)))
+
+
+## Hero bonus earned from the player level: a fraction (0.09 = +9%) added to hero attack and life.
+func bonus(lv: int = level) -> float:
+	return float(rules.get("bonusPerLevel", 0.0)) * float(lv - 1)
+
+
+## The gift for reaching level `lv`: {"gold", "scrolls", "sundust", "cards": {tower id: n}}; empty when there is none.
+func reward_for(lv: int) -> Dictionary:
+	return rules.get("levelRewards", {}).get(str(lv), {})
+
+
+## The region this level opens (its gate level), or "" when it opens none.
+func region_at(lv: int) -> String:
+	for id in regions:
+		if int(regions[id].gateLevel) == lv and lv > 0:
+			return String(regions[id].name)
+	return ""
+
+
+## Sets the name: trimmed, cut to the allowed length; an empty name is refused (returns false).
+func set_name(n: String) -> bool:
+	var t := n.strip_edges().left(int(rules.get("maxNameLength", 14)))
+	if t == "":
+		return false
+	player_name = t
+	return true
 
 
 ## Adds XP and returns how many levels were gained.

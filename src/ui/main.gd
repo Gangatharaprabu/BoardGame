@@ -109,6 +109,7 @@ var top_bars: Array = []
 var shop: Shop
 var ui_root: Control
 var shop_screen: ShopScreen
+var profile_screen: ProfileScreen
 var toast_label: Label
 var toast_tween: Tween
 var end_panel: PanelContainer
@@ -1274,6 +1275,9 @@ func _build_ui() -> void:
 	top.add_child(topbar)
 	top_bars.append(topbar)
 	topbar.set_profile(profile)
+	TopBar.profile_handler = func():
+		_show_panel("profile")
+		profile_screen.rebuild(true)
 	TopBar.plus_handler = func(k):
 		_show_panel("shop")
 		shop_screen.show_for(k)
@@ -1605,6 +1609,9 @@ func _build_panels(root: Control) -> void:
 	shop_screen = ShopScreen.new()
 	root.add_child(shop_screen)
 	shop_screen.setup(self)
+	profile_screen = ProfileScreen.new()
+	root.add_child(profile_screen)
+	profile_screen.setup(self)
 
 	# the Map screen: the world, its regions, gates and levels
 	map_screen = MapScreen.new()
@@ -1705,6 +1712,7 @@ func _show_panel(which: String) -> void:
 	_flat_nav(towers_nav, which == "towers")
 	_flat_nav(map_nav, which == "map")
 	shop_screen.visible = which == "shop"
+	profile_screen.visible = which == "profile"
 	hero_screen.visible = which == "hero"
 	tower_screen.visible = which == "towers"
 	map_screen.visible = which == "map"
@@ -1732,6 +1740,7 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	level_index = int(level_info(lid).index)
 	level_carry = carry_in
 	engine = GameEngine.new(data)
+	engine.level_bonus = profile.bonus()
 	engine.new_game(lid, randi(), carry_in)
 	end_panel.visible = false
 	end_banner.visible = false
@@ -2778,7 +2787,17 @@ func _play(events: Array) -> void:
 					tb._update()
 				vfx.float_text(tile_pos(0) + Vector3(0, 2.4, 0), "+%d XP" % int(world.rules.xpPerStart), Color("8fe3ff"), 40)
 				if profile.level > before:
+					engine.set_level_bonus(profile.bonus())
+					refresh()
 					_flash_banner("LEVEL %d!" % profile.level, Color("8fe3ff"))
+					var parts := []
+					for lv in range(before + 1, profile.level + 1):
+						var gift: Dictionary = profile.reward_for(lv)
+						if not gift.is_empty():
+							var res := Shop.grant(engine, gift)
+							shop_applied(res)
+							parts.append(profile_screen._gift_text(gift))
+					toast("Level %d: +%d%% attack and life%s" % [profile.level, int(round(profile.bonus() * 100.0)), (", gift: " + ", ".join(parts)) if not parts.is_empty() else ""])
 					await _wait(0.6)
 					banner.text = ""
 			"gold":
@@ -4588,6 +4607,22 @@ func _shot_setup(name: String) -> void:
 			_show_panel("hero")
 			await get_tree().create_timer(1.0).timeout
 			hero_screen._open_detail("g_b2" if name == "hero_a" else "g_h5")
+		"profile", "profile_path", "profile_name":
+			profile.level = 4
+			profile_screen.rebuild(true)
+			await get_tree().create_timer(0.3).timeout
+			profile.xp = 120
+			for tb in top_bars:
+				tb._update()
+			TopBar.profile_handler.call()
+			await get_tree().create_timer(0.6).timeout
+			if name == "profile":
+				profile_screen.scroll.scroll_vertical = 0
+			if name == "profile_path":
+				profile_screen.scroll.scroll_vertical = 560
+			if name == "profile_name":
+				profile_screen.scroll.scroll_vertical = 0
+				profile_screen.edit_name()
 		"plus_coin", "plus_scroll", "plus_dust":
 			engine.state.sundust = 400
 			await get_tree().create_timer(0.5).timeout

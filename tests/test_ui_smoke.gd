@@ -82,6 +82,19 @@ func _init() -> void:
 	sh._bag("water", false)
 	await process_frame
 	assert(main.engine.state.gold < g0 + 3000 + 2000)
+	var ps: ProfileScreen = main.profile_screen
+	main.profile.level = 4
+	TopBar.profile_handler.call()
+	await process_frame
+	ps.rebuild(true)
+	await process_frame
+	await process_frame
+	assert(ps.visible and ps.tree.get_child_count() == 12)
+	ps.edit_name()
+	await process_frame
+	assert(main.profile.set_name("Ace"))
+	ps.rebuild()
+	await process_frame
 	main._show_panel("board")
 	print("UI smoke test done, rolls played: ", played)
 	quit()

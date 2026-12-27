@@ -192,11 +192,23 @@ func gear_stat(slot: String, stat: String) -> float:
 	return _scaled(d[stat], piece.level)
 
 
+## The hero bonus from the player level (0.09 = +9% attack and life). Set before a level starts, or with set_level_bonus.
+var level_bonus := 0.0
+
+
+## Changes the bonus mid-level: current life moves with the maximum.
+func set_level_bonus(b: float) -> void:
+	var before := max_life()
+	level_bonus = b
+	if state.has("hero"):
+		state.hero.life += max_life() - before
+
+
 func max_life() -> int:
 	var total := float(data.gear.hero.baseLife)
 	for slot in state.hero.gear:
 		total += gear_stat(slot, "life")
-	return int(round(total))
+	return int(round(total * (1.0 + level_bonus)))
 
 
 func gear_attack_bonus(_element := "") -> float:
@@ -742,7 +754,7 @@ func _fire(tile: int, ev: Array) -> void:
 	if double:
 		combo = _combo_for(prev, element)
 
-	var base := weapon_damage(tile) + gear_attack_bonus(element)
+	var base := (weapon_damage(tile) + gear_attack_bonus(element)) * (1.0 + level_bonus)
 	var weakened: bool = state.get("weak_now", 0.0) > 0.0
 	if weakened:
 		base *= float(state.weak_now)

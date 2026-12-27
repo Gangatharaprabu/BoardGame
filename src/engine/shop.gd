@@ -24,6 +24,22 @@ static func _done(spent: Dictionary, gain: Dictionary) -> Dictionary:
 	return {"ok": true, "error": "", "spent": spent, "gain": gain}
 
 
+## Pays out a gift (gold, scrolls, sundust, cards of towers) straight into the wallet, e.g. a level-up reward.
+static func grant(e: GameEngine, gift: Dictionary) -> Dictionary:
+	var gain := {}
+	for k in ["gold", "scrolls", "sundust"]:
+		if int(gift.get(k, 0)) > 0:
+			e.state[k] = int(e.state[k]) + int(gift[k])
+			gain[k] = int(gift[k])
+	var cards := []
+	for id in gift.get("cards", {}):
+		var found := add_cards_to(e.state.towers, id, int(gift.cards[id]))
+		cards.append({"id": id, "n": int(gift.cards[id]), "found": found})
+	if not cards.is_empty():
+		gain["cards"] = cards
+	return _done({}, gain)
+
+
 func weapon(id: String) -> Dictionary:
 	for w in weapons:
 		if w.id == id:
