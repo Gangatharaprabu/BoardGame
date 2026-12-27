@@ -4596,7 +4596,7 @@ func _shot_setup(name: String) -> void:
 			elif name == "shop_bags":
 				shop_screen.scroll.scroll_vertical = int(shop_screen.sections.bags.position.y)
 			if name == "shop_result":
-				shop_screen._apply(shop.open_bag(engine, "shock", false, RandomNumberGenerator.new()) if engine.state.gold >= 4000 else shop.buy_pack(engine, "pack_shock"), true, "SHOCK PACK")
+				shop_screen._apply(shop.open_bag(engine, "shock", false) if engine.state.gold >= 4000 else shop.buy_pack(engine, "pack_shock"), true, "SHOCK PACK")
 		"reroll":
 			_show_panel("board")
 			await get_tree().create_timer(0.5).timeout

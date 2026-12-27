@@ -153,50 +153,25 @@ func buy_offer(e: GameEngine, day: int, id: String, with_spray: bool) -> Diction
 # ------------------------------------------------------------------ bags (gold or spray)
 
 ## Weights per tower of an element: tier 2 towers are rarer.
-func bag_weights(element: String) -> Dictionary:
+## The fixed cards of an element bag: every base tower of the element gets bag.base, every tier-2 tower bag.tier2.
+func bag_cards(element: String) -> Dictionary:
 	var out := {}
-	for w in weapons:
-		if w.element == element:
-			out[w.id] = float(cfg.bag.weightTier2) if int(w.get("tier", 1)) > 1 else float(cfg.bag.weightBase)
+	for tier2 in [false, true]:
+		for w in weapons:
+			if w.element == element and (int(w.get("tier", 1)) > 1) == tier2:
+				out[w.id] = int(cfg.bag.tier2) if tier2 else int(cfg.bag.base)
 	return out
 
 
-## Rolls a bag: every tower of the element gets at least one card, the rest are spread by weight.
-func roll_bag(element: String, rng: RandomNumberGenerator) -> Dictionary:
-	var wts := bag_weights(element)
-	var total := rng.randi_range(int(cfg.bag.min), int(cfg.bag.max))
-	var counts := {}
-	for id in wts:
-		counts[id] = 1
-	var left := total - wts.size()
-	var sum := 0.0
-	for id in wts:
-		sum += wts[id]
-	for i in left:
-		var r := rng.randf() * sum
-		for id in wts:
-			r -= wts[id]
-			if r <= 0.0:
-				counts[id] += 1
-				break
-		# float safety: if the loop did not hit, give it to the first
-	var got := 0
-	for id in counts:
-		got += int(counts[id])
-	if got < total:
-		counts[wts.keys()[0]] += total - got
-	return counts
-
-
-func open_bag(e: GameEngine, element: String, with_spray: bool, rng: RandomNumberGenerator) -> Dictionary:
-	if bag_weights(element).is_empty():
+func open_bag(e: GameEngine, element: String, with_spray: bool) -> Dictionary:
+	var counts := bag_cards(element)
+	if counts.is_empty():
 		return _fail("Unknown bag")
 	var gold := 0 if with_spray else int(cfg.bag.gold)
 	var spray := int(cfg.bag.spray) if with_spray else 0
 	var err := _pay(e, gold, spray)
 	if err != "":
 		return _fail(err)
-	var counts := roll_bag(element, rng)
 	var cards := []
 	for id in counts:
 		var found := add_cards_to(e.state.towers, id, int(counts[id]))

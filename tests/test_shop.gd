@@ -86,36 +86,24 @@ func _init() -> void:
 	r = s.buy_offer(e, 101, oid2, true)
 	check(r.ok and e.state.sundust < 500, "offer paid with spray")
 
-	# bags: totals between min and max, every tower of the element at least once, cost taken
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var ok_range := true
-	var ok_each := true
-	for i in 50:
-		var counts := s.roll_bag("fire", rng)
-		var tot := 0
-		for id in counts:
-			tot += int(counts[id])
-			if int(counts[id]) < 1:
-				ok_each = false
-		if tot < 12 or tot > 20:
-			ok_range = false
-		if counts.size() != 3:
-			ok_each = false
-	check(ok_range, "bag holds 12 to 20 cards")
-	check(ok_each, "bag has every fire tower at least once")
+	# bags: fixed cards, base towers 6 and tier-2 towers 4, cost taken
+	var bc := s.bag_cards("fire")
+	var bt := 0
+	for id in bc:
+		bt += int(bc[id])
+	check(bc.size() == 3 and bt == 16 and int(bc.w_fire) == 6 and int(bc.w_torch) == 6 and int(bc.w_fire2) == 4, "fire bag is 6, 6 and 4 cards")
 	e.state.gold = 4000
 	e.state.sundust = 0
 	var f0: int = e.state.towers.w_fire.cards
-	r = s.open_bag(e, "fire", false, rng)
+	r = s.open_bag(e, "fire", false)
 	check(r.ok and e.state.gold == 0, "bag paid with gold")
 	check(int(e.state.towers.w_fire.cards) > f0 or int(e.state.towers.w_fire.level) > 0, "bag adds fire cards")
-	r = s.open_bag(e, "fire", false, rng)
+	r = s.open_bag(e, "fire", false)
 	check(not r.ok and e.state.gold == 0, "bag needs gold")
 	e.state.sundust = 100
-	r = s.open_bag(e, "water", true, rng)
+	r = s.open_bag(e, "water", true)
 	check(r.ok and e.state.sundust == 0, "bag paid with spray")
-	r = s.open_bag(e, "water", true, rng)
+	r = s.open_bag(e, "water", true)
 	check(not r.ok, "bag needs spray")
 
 	# add_cards_to on a plain dictionary (a saved carry)
