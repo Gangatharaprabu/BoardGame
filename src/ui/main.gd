@@ -121,7 +121,6 @@ var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
 var finale_waiting := false
-var finale_done := false
 var _in_playback := false
 var end_scroll: ScrollContainer
 var end_dim: ColorRect
@@ -3899,23 +3898,7 @@ func _check_end() -> void:
 	if s.status == "playing":
 		return
 	if finale_pending:
-		finale_done = false
-		_finale_kill()
-		# safety net: if the sequence ever stalls (an error inside it, a lost tween) the popup still comes, so the player can never be stuck
-		var stalled := 0.0
-		while not finale_done and stalled < 14.0:
-			await get_tree().create_timer(0.1).timeout
-			stalled = 0.0 if finale_waiting else stalled + 0.1
-		if not finale_done:
-			finale_waiting = false
-			kill_button.visible = false
-			roll_button.visible = true
-			for p in finale_parts:
-				if is_instance_valid(p):
-					p.queue_free()
-			finale_parts.clear()
-			Engine.time_scale = 1.0
-		busy = false
+		await _finale_kill()
 	end_panel.visible = true
 	end_panel.modulate.a = 0.0
 	end_scroll.custom_minimum_size.y = 0
@@ -4202,11 +4185,10 @@ func _finale_kill() -> void:
 	for i in 14:
 		vfx.dust(spot + Vector3(randf_range(-0.6, 0.6), 0.5 + randf() * 0.6, randf_range(-0.6, 0.6)), 2.2, Color("55565f"), 10)
 		await _wait(0.13)
-	await _wait(0.6)
-	# a short pause after the skulls, then the win panel
+	await _wait(1.5)
+	# a short pause, then the win panel
 	await _wait(1.2)
 	busy = false
-	finale_done = true
 
 
 func _skull_rise(spot: Vector3, size: float, delay: float) -> void:
