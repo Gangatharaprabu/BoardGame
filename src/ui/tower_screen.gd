@@ -42,6 +42,7 @@ static func icon_of(id: String) -> Texture2D:
 class TowerCard extends Control:
 	signal pressed
 	var info := {}
+	var tint := Color(0, 0, 0, 0)  # popup: the tile takes the element colour
 	var plain := false  # just the tile, no banner or bar (the big one in the detail sheet)
 	var selected := false
 	var _down := Vector2.ZERO
@@ -77,6 +78,9 @@ class TowerCard extends Control:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = pal.b
 		sb.border_color = pal.e
+		if plain and tint.a > 0.0:
+			sb.bg_color = tint
+			sb.border_color = tint.darkened(0.55)
 		sb.set_border_width_all(bw)
 		sb.set_corner_radius_all(rad)
 		if not plain:
@@ -581,6 +585,7 @@ func _build_detail() -> void:
 	head.add_child(left)
 	var big := TowerCard.new(Vector2(160, 160))
 	big.plain = true
+	big.tint = EL_COLOR[d.element].darkened(0.1)
 	big.info = _info(id)
 	big.info["placed"] = false
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -621,18 +626,17 @@ func _build_detail() -> void:
 	var vv := VBoxContainer.new()
 	vv.add_theme_constant_override("separation", 8)
 	vis.add_child(vv)
-	PopupKit.meter_row(vv, HeroScreen.tex("i_attack"), str(dmg), float(dmg) / dmg_max, gain / dmg_max, Color("ff7a2b"), ("+%d" % int(gain)) if gain > 0.0 else "")
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 6)
-	vv.add_child(chips)
+	PopupKit.meter_row(vv, HeroScreen.tex("i_attack"), str(dmg), float(dmg) / dmg_max, gain / dmg_max, EL_COLOR[d.element], ("+%d" % int(gain)) if gain > 0.0 else "", PopupKit.GOOD, "DAMAGE PER HIT")
 	var prey := _prey_of(String(d.element))
 	var pred := _predator_of(String(d.element))
 	var mult: Dictionary = data.elements.multipliers
 	if prey != "":
-		PopupKit.chip(chips, HeroScreen.tex("el_" + prey), "+%d%%" % int(round((float(mult.strong) - 1.0) * 100.0)), Color("d9ffe5"), 1)
+		var pct := int(round((float(mult.strong) - 1.0) * 100.0))
+		PopupKit.info_row(vv, HeroScreen.tex("el_" + prey), EL_COLOR[prey].lightened(0.35), "HITS HARDER", "%s enemies" % prey.capitalize(), "deals %d%% more damage" % pct, "+%d%%" % pct, 1)
 	if pred != "":
-		PopupKit.chip(chips, HeroScreen.tex("el_" + pred), "-%d%%" % int(round((1.0 - float(mult.weak)) * 100.0)), Color("ffe1de"), -1)
-	PopupKit.chip(chips, load("res://assets/ui/icon_coin.png"), str(engine.tower_unlock_gold(id)))
+		var pct2 := int(round((1.0 - float(mult.weak)) * 100.0))
+		PopupKit.info_row(vv, HeroScreen.tex("el_" + pred), EL_COLOR[pred].lightened(0.35), "HITS WEAKER", "%s enemies" % pred.capitalize(), "deals %d%% less damage" % pct2, "-%d%%" % pct2, -1)
+	PopupKit.info_row(vv, load("res://assets/ui/icon_coin.png"), Color.WHITE, "BUILD COST ON A PAD", "%d gold" % engine.tower_unlock_gold(id), "one time, per pad", "")
 
 	# buttons: gold only on Upgrade, and it is off until the cards are enough
 	var btns := HBoxContainer.new()

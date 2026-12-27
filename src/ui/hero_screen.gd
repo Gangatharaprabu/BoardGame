@@ -67,6 +67,7 @@ class ItemCell extends Control:
 	var slot := ""
 	var selected := false
 	var show_pill := true
+	var tint := Color(0, 0, 0, 0)  # popup: the tile takes the element colour
 	var plain := false  # just the art: no element badge, upgrade arrow or worn tick (the big one in the popup)
 	var _icon: Texture2D
 	var _down := Vector2.ZERO
@@ -113,6 +114,9 @@ class ItemCell extends Control:
 		var sb2 := StyleBoxFlat.new()
 		sb2.bg_color = rar.b
 		sb2.border_color = rar.e
+		if plain and tint.a > 0.0:
+			sb2.bg_color = tint
+			sb2.border_color = tint.darkened(0.55)
 		sb2.set_border_width_all(maxi(3, int(u * 0.05)))
 		sb2.set_corner_radius_all(rad)
 		draw_style_box(sb2, body)
@@ -120,7 +124,8 @@ class ItemCell extends Control:
 		hi.bg_color = Color((rar.a as Color).r, (rar.a as Color).g, (rar.a as Color).b, 0.62)
 		hi.set_corner_radius_all(maxi(2, rad - 3))
 		var bw := u * 0.05 + 1.0
-		draw_style_box(hi, Rect2(Vector2(bw, bw), Vector2(size.x - bw * 2.0, (size.y - 4.0) * 0.52)))
+		if not (plain and tint.a > 0.0):
+			draw_style_box(hi, Rect2(Vector2(bw, bw), Vector2(size.x - bw * 2.0, (size.y - 4.0) * 0.52)))
 		if _icon:
 			var box := Rect2(size.x * 0.06, u * 0.06, size.x * 0.88, u * 0.76)
 			var ar := float(_icon.get_width()) / float(_icon.get_height())
@@ -784,6 +789,7 @@ func _build_detail() -> void:
 	var big := ItemCell.new(Vector2(160, 160))
 	big.show_pill = false
 	big.plain = true
+	big.tint = EL_COLOR[d.element].darkened(0.1)
 	big.set_info(_info(id), d.slot)
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	left.add_child(big)
@@ -845,24 +851,20 @@ func _build_detail() -> void:
 			var dv := int(round(now - engine.item_stat(worn_id, pair[0])))
 			note = ("+%d" % dv) if dv > 0 else ("%d" % dv if dv < 0 else "=")
 			ncol = PopupKit.GOOD if dv >= 0 else PopupKit.BAD
-		PopupKit.meter_row(vv, tex(pair[1]), "+%d" % int(round(now)), now / maxf(top, 1.0), gain / maxf(top, 1.0), pair[2], note, ncol)
+		PopupKit.meter_row(vv, tex(pair[1]), "+%d" % int(round(now)), now / maxf(top, 1.0), gain / maxf(top, 1.0), pair[2], note, ncol, pair[0].to_upper())
 
-	# special traits as chips: crossed swords (hunter) or shield (ward) in the element's colour, and the percent
-	var tchips := HBoxContainer.new()
-	tchips.add_theme_constant_override("separation", 6)
-	vv.add_child(tchips)
+	# special traits: one labelled row each, in the element's colour
 	for t in d.traits:
 		var unlock := int(t.get("unlockLevel", 1))
+		var ward: bool = t.kind == "ward"
+		var tel := String(t.element)
+		var pc := int(t.pct)
+		var nm := ("%s splashes" % tel.capitalize()) if ward else ("%s enemies" % tel.capitalize())
+		var nt := ("take %d%% less damage" % pc) if ward else ("deal %d%% more damage" % pc)
 		if lvl < unlock:
-			var lc := PopupKit.chip(tchips, null, "Lv %d" % unlock, Color("bdb7a2"))
-			var lk := Lock.new()
-			lk.custom_minimum_size = Vector2(26, 26)
-			lc.get_child(0).add_child(lk)
-			lc.get_child(0).move_child(lk, 0)
+			PopupKit.info_row(vv, tex(("shield_" if ward else "swords_") + tel), EL_COLOR[tel].lightened(0.35), "LOCKED TRAIT", nm, "unlocks at level %d" % unlock, "", 0, true)
 		else:
-			PopupKit.chip(tchips, tex(("shield_" if t.kind == "ward" else "swords_") + t.element), "%s%d%%" % ["-" if t.kind == "ward" else "+", int(t.pct)], Color("d9ffe5"))
-	if d.traits.is_empty():
-		tchips.queue_free()
+			PopupKit.info_row(vv, tex(("shield_" if ward else "swords_") + tel), EL_COLOR[tel].lightened(0.35), "WARD TRAIT" if ward else "HUNTER TRAIT", nm, nt, ("-%d%%" if ward else "+%d%%") % pc, 1)
 
 	# buttons: gold only on Upgrade, off until the scrolls (and gold) are enough
 	var btns := HBoxContainer.new()

@@ -152,13 +152,54 @@ class Meter extends Control:
 				x += 10.0
 
 
-## One stat as a picture: icon, a meter, the number and the gain or change beside it.
-static func meter_row(parent: Control, icon: Texture2D, value: String, frac: float, gain_frac: float, color: Color, note := "", note_color := GOOD) -> void:
+## A square icon box in a fill colour (an element colour, or white for a plain stat).
+static func icon_box(tex: Texture2D, fill: Color, size := 58.0) -> Control:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(size, size)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.add_theme_stylebox_override("panel", box(fill, 12, 3, 0))
+	var c := CenterContainer.new()
+	p.add_child(c)
+	c.add_child(icon_rect(tex, size - 20.0))
+	return p
+
+
+## A labelled row: icon box, a small caps caption over a name and a short note, and the value on the right.
+## `tri` = 1 for good (green up), -1 for bad (red down), 0 for none.
+static func info_row(parent: Control, tex: Texture2D, fill: Color, caption: String, name: String, note: String, value: String, tri := 0, dim := false) -> void:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("separation", 10)
+	if dim:
+		h.modulate = Color(1, 1, 1, 0.6)
 	parent.add_child(h)
-	h.add_child(icon_rect(icon, 50))
-	h.add_child(Meter.new(frac, gain_frac, color))
+	h.add_child(icon_box(tex, fill))
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", -2)
+	h.add_child(v)
+	v.add_child(label(caption, 15, MUTED))
+	v.add_child(label(name, 24))
+	if note != "":
+		v.add_child(label(note, 16, MUTED))
+	if tri != 0:
+		h.add_child(Tri.new(tri > 0, GOOD.lightened(0.15) if tri > 0 else Color("ff5a4e")))
+	if value != "":
+		h.add_child(label(value, 30, GOOD if tri >= 0 else BAD))
+
+
+## One stat as a picture: icon box, a caption over a meter, the number and the gain or change beside it.
+static func meter_row(parent: Control, icon: Texture2D, value: String, frac: float, gain_frac: float, color: Color, note := "", note_color := GOOD, caption := "") -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	parent.add_child(h)
+	h.add_child(icon_box(icon, Color.WHITE))
+	var mv := VBoxContainer.new()
+	mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mv.add_theme_constant_override("separation", 0)
+	h.add_child(mv)
+	if caption != "":
+		mv.add_child(label(caption, 15, MUTED))
+	mv.add_child(Meter.new(frac, gain_frac, color))
 	var v := label(value, 32)
 	v.custom_minimum_size = Vector2(64, 0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
