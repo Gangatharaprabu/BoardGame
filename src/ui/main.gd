@@ -2706,11 +2706,14 @@ func do_roll(forced := 0) -> void:
 	_dbg("roll: playback start")
 	await _play(engine.roll(forced))
 	_dbg("roll: playback returned")
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	busy = false
 	banner.text = ""
 	_dbg("roll: refresh")
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	refresh()
 	_dbg("roll: refresh done")
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	_check_end()
 
 
@@ -2817,6 +2820,7 @@ func _play(events: Array) -> void:
 			"enemy_defeated":
 				await _play_defeated(e)
 				_dbg("defeated returned")
+				await get_tree().process_frame  # lets the log line be drawn before the next step runs
 				dust_label.text = str(engine.state.sundust)
 			"enemy_stunned":
 				_say("%s is stunned and skips its attack." % engine.state.enemies[e.enemy].name)
@@ -2913,11 +2917,14 @@ func _play(events: Array) -> void:
 			"game_won", "game_lost":
 				pass
 	_dbg("play: events done, sync chests")
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	_sync_chests()
 	_dbg("play: boss tags")
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	_update_boss_tags()
 	_in_playback = false
 	_dbg("playback finished " + _mem())
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 
 
 # --- enemy throws hazards onto the board
@@ -3926,6 +3933,7 @@ func _check_end() -> void:
 	if s.status == "playing":
 		return
 	_dbg("check_end: %s, %s" % [s.status, _mem()])
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	end_panel.visible = true
 	end_panel.modulate.a = 0.0
 	end_scroll.custom_minimum_size.y = 0
@@ -4143,6 +4151,7 @@ func _finale_burst(idx: int) -> void:
 	_dbg("minion parts: %d pieces, %s" % [finale_parts.size(), _mem()])
 	await _wait(1.5)  # the pieces land and lie there, then the win popup comes straight in
 	_dbg("settle wait done " + _mem())
+	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 
 
 func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
