@@ -2790,14 +2790,9 @@ func _play(events: Array) -> void:
 					engine.set_level_bonus(profile.bonus())
 					refresh()
 					_flash_banner("LEVEL %d!" % profile.level, Color("8fe3ff"))
-					var parts := []
-					for lv in range(before + 1, profile.level + 1):
-						var gift: Dictionary = profile.reward_for(lv)
-						if not gift.is_empty():
-							var res := Shop.grant(engine, gift)
-							shop_applied(res)
-							parts.append(profile_screen._gift_text(gift))
-					toast("Level %d: +%d%% attack and life%s" % [profile.level, int(round(profile.bonus() * 100.0)), (", gift: " + ", ".join(parts)) if not parts.is_empty() else ""])
+					for tb in top_bars:
+						tb._update()
+					toast("Level %d: +%d%% attack and life. Gift ready: tap your picture to collect it" % [profile.level, int(round(profile.bonus() * 100.0))])
 					await _wait(0.6)
 					banner.text = ""
 			"gold":
@@ -4607,8 +4602,9 @@ func _shot_setup(name: String) -> void:
 			_show_panel("hero")
 			await get_tree().create_timer(1.0).timeout
 			hero_screen._open_detail("g_b2" if name == "hero_a" else "g_h5")
-		"profile", "profile_path", "profile_name":
+		"profile", "profile_path", "profile_name", "profile_collect":
 			profile.level = 4
+			profile.claimed = [2]
 			profile_screen.rebuild(true)
 			await get_tree().create_timer(0.3).timeout
 			profile.xp = 120
@@ -4619,7 +4615,12 @@ func _shot_setup(name: String) -> void:
 			if name == "profile":
 				profile_screen.scroll.scroll_vertical = 0
 			if name == "profile_path":
-				profile_screen.scroll.scroll_vertical = 560
+				profile_screen.scroll.scroll_vertical = 520
+			if name == "profile_collect":
+				profile_screen.scroll.scroll_vertical = 520
+				await get_tree().create_timer(0.3).timeout
+				profile_screen._collect(3, profile_screen.scroll)
+				await get_tree().create_timer(0.5).timeout
 			if name == "profile_name":
 				profile_screen.scroll.scroll_vertical = 0
 				profile_screen.edit_name()

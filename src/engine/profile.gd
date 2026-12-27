@@ -5,6 +5,7 @@ extends RefCounted
 
 var level := 1
 var player_name := "Hero"
+var claimed: Array = []  # levels whose gift has been collected
 var xp := 0
 var keys := 0
 var unlocked: Array = []
@@ -32,6 +33,27 @@ func bonus(lv: int = level) -> float:
 ## The gift for reaching level `lv`: {"gold", "scrolls", "sundust", "cards": {tower id: n}}; empty when there is none.
 func reward_for(lv: int) -> Dictionary:
 	return rules.get("levelRewards", {}).get(str(lv), {})
+
+
+## A level's gift can be collected once you have reached the level and not yet taken it.
+func can_claim(lv: int) -> bool:
+	return lv >= 2 and lv <= level and not claimed.has(lv) and not reward_for(lv).is_empty()
+
+
+## Marks the gift as collected and returns it (empty when it cannot be collected). The caller pays it out.
+func claim(lv: int) -> Dictionary:
+	if not can_claim(lv):
+		return {}
+	claimed.append(lv)
+	return reward_for(lv)
+
+
+func unclaimed_count() -> int:
+	var n := 0
+	for lv in range(2, level + 1):
+		if can_claim(lv):
+			n += 1
+	return n
 
 
 ## The region this level opens (its gate level), or "" when it opens none.

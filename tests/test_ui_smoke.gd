@@ -89,7 +89,14 @@ func _init() -> void:
 	ps.rebuild(true)
 	await process_frame
 	await process_frame
-	assert(ps.visible and ps.tree.get_child_count() == 12)
+	assert(ps.visible and ps.tree.get_child_count() == 11)
+	main.top_bars[0]._update()
+	assert(main.profile.unclaimed_count() == 3)
+	var g0b: int = main.engine.state.gold
+	ps._collect(4, ps)
+	await process_frame
+	ps._landed(main.profile.reward_for(4))
+	assert(main.engine.state.gold == g0b + 1500 and main.profile.unclaimed_count() == 2)
 	ps.edit_name()
 	await process_frame
 	assert(main.profile.set_name("Ace"))

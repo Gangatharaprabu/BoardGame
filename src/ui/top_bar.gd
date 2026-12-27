@@ -14,6 +14,7 @@ var xp_bar: ProgressBar
 var show_numbers := false
 var cells := {}
 var medallion: Control
+var gift_dot: Control
 var _profile: PlayerProfile
 static var _round_cache := {}
 
@@ -58,6 +59,12 @@ func _init() -> void:
 		if profile_handler.is_valid():
 			profile_handler.call())
 	add_child(tap)
+	# a red dot when a level gift is waiting to be collected
+	gift_dot = GiftDot.new()
+	gift_dot.position = Vector2(46, 0)
+	gift_dot.size = Vector2(22, 22)
+	gift_dot.visible = false
+	add_child(gift_dot)
 	# ... and the level and XP bar hanging under it
 	xp_bar = ProgressBar.new()
 	xp_bar.show_percentage = false
@@ -197,7 +204,19 @@ func _update() -> void:
 		return
 	xp_bar.max_value = _profile.xp_needed()
 	xp_bar.value = _profile.xp
+	gift_dot.visible = _profile.unclaimed_count() > 0
 	level_label.text = ("%d/%d" % [_profile.xp, _profile.xp_needed()]) if show_numbers else ("Lv %d" % _profile.level)
+
+
+## The red "something to collect" dot on the profile picture.
+class GiftDot extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		draw_circle(size * 0.5, 11.0, Color.BLACK)
+		draw_circle(size * 0.5, 8.0, Color("ff3b30"))
+		draw_circle(size * 0.5 + Vector2(-2, -2), 2.5, Color(1, 1, 1, 0.7))
 
 
 ## A black disc with a pink ring and the punk hero's portrait.

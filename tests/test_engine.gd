@@ -440,6 +440,8 @@ func test_profile() -> void:
 	check(p.player_name == "Hero" and p.set_name("  Ace  ") and p.player_name == "Ace", "the name is trimmed and saved")
 	check(not p.set_name("   ") and p.player_name == "Ace", "an empty name is refused")
 	check(p.set_name("ABCDEFGHIJKLMNOPQRS") and p.player_name.length() == 14, "a long name is cut to 14 letters")
+	check(p.can_claim(4) and not p.can_claim(5) and not p.can_claim(1) and p.unclaimed_count() == 3, "levels 2 to 4 have gifts waiting, nothing above the level")
+	check(p.claim(4).gold == 1500 and not p.can_claim(4) and p.claim(4).is_empty() and p.unclaimed_count() == 2, "a gift can be collected once")
 	var eb := GameEngine.new(GameEngine.load_data())
 	eb.new_game("level_01", 1)
 	var life0 := eb.max_life()
