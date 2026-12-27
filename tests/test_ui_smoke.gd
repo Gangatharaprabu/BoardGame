@@ -64,9 +64,11 @@ func _init() -> void:
 	var sh: ShopScreen = main.shop_screen
 	main.engine.state.gold = 9000
 	main.engine.state.sundust = 400
-	for tab in ["packs", "exchange", "bags"]:
-		sh.tab = tab
-		sh.rebuild()
+	sh.rebuild()
+	await process_frame
+	await process_frame
+	for tab in ["exchange", "bags", "packs"]:
+		sh.jump(tab)
 		await process_frame
 	var g0: int = main.engine.state.gold
 	sh._buy_pack("pack_fire")

@@ -1,7 +1,8 @@
 class_name ShopScreen
-extends VBoxContainer
-## The Shop: three tabs. PACKS (real money, a test purchase for now), EXCHANGE (spray for gold and scrolls,
-## tower cards for gold or spray, keys) and BAGS (random cards of one element for gold or spray).
+extends Control
+## The Shop screen: one continuous scroll with three sections. PACKS (real money, a test purchase for now),
+## EXCHANGE (spray for gold and scrolls, tower cards for gold or spray, keys) and BAGS (random cards of one element
+## for gold or spray). The strip at the top is navigation: it jumps to a section and follows the scroll.
 
 const EL := ["shock", "water", "fire", "air"]
 
@@ -24,69 +25,173 @@ var main: Node
 var shop: Shop
 var tab := "packs"
 var tab_buttons := {}
+var sections := {}
 var content: VBoxContainer
+var page: VBoxContainer
 var scroll: ScrollContainer
+var gold_label: Label
+var scroll_label: Label
+var dust_label: Label
 var _popup: PopupKit.Sticker
+var _jump: Tween
 
 
 func setup(m: Node) -> void:
 	main = m
 	shop = m.shop
-	add_theme_constant_override("separation", 10)
-	var bw := MarginContainer.new()
-	bw.add_theme_constant_override("margin_bottom", 4)
-	var ban := PanelContainer.new()
-	ban.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var bs := PopupKit.box(PopupKit.PINK, 6, 4, 3)
-	bs.content_margin_left = 22
-	bs.content_margin_right = 22
-	bs.content_margin_top = 2
-	bs.content_margin_bottom = 4
-	ban.add_theme_stylebox_override("panel", bs)
-	var t := Label.new()
-	t.text = "SHOP"
-	UiKit.outline_label(t, 32)
-	ban.add_child(t)
-	ban.rotation = deg_to_rad(-2.0)
-	bw.add_child(ban)
-	add_child(bw)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	offset_bottom = -108
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var fv := FontVariation.new()
+	fv.base_font = load("res://assets/fonts/Nunito.ttf")
+	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 800}
+	var th := Theme.new()
+	th.default_font = fv
+	theme = th
+	var sky := ColorRect.new()
+	sky.color = Color("2e3331")
+	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(sky)
+	var glow := ColorRect.new()
+	glow.color = Color("ffd400", 0.07)
+	glow.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	glow.offset_bottom = 330
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(glow)
+	var col := VBoxContainer.new()
+	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	col.offset_left = 12
+	col.offset_right = -12
+	col.offset_top = 12
+	col.offset_bottom = -8
+	col.add_theme_constant_override("separation", 10)
+	add_child(col)
+	var bar := TopBar.new()
+	col.add_child(bar)
+	main.top_bars.append(bar)
+	bar.set_profile(main.profile)
+	gold_label = bar.gold_label
+	scroll_label = bar.scroll_label
+	dust_label = bar.dust_label
+	# navigation strip: jumps to a section and follows the scroll
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
-	add_child(tabs)
+	col.add_child(tabs)
 	for k in ["packs", "exchange", "bags"]:
 		var b := Button.new()
 		b.text = k.to_upper()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 52)
-		b.pressed.connect(func():
-			tab = k
-			rebuild())
+		b.custom_minimum_size = Vector2(0, 56)
+		b.pressed.connect(jump.bind(k))
 		tabs.add_child(b)
 		tab_buttons[k] = b
 	scroll = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	add_child(scroll)
-	content = VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 8)
-	scroll.add_child(content)
+	scroll.scroll_deadzone = 12
+	col.add_child(scroll)
+	page = VBoxContainer.new()
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_theme_constant_override("separation", 14)
+	scroll.add_child(page)
+	scroll.get_v_scroll_bar().value_changed.connect(func(_v): _follow())
+	visible = false
 
 
+## Builds all three sections one after the other, keeping where you were scrolled to.
 func rebuild() -> void:
 	if main == null or main.engine == null:
 		return
-	for k in tab_buttons:
-		PopupKit.style_button(tab_buttons[k], "yel" if k == tab else "white", 20)
-	for c in content.get_children():
+	var keep := scroll.scroll_vertical
+	for c in page.get_children():
+		page.remove_child(c)
 		c.queue_free()
-	match tab:
-		"packs":
-			_packs()
-		"exchange":
-			_exchange()
-		"bags":
-			_bags()
+	sections.clear()
+	for k in ["packs", "exchange", "bags"]:
+		var p := PanelContainer.new()
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sb := PopupKit.box(PopupKit.TAN, 18, 5, 6)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+		sb.content_margin_top = 14
+		sb.content_margin_bottom = 14
+		p.add_theme_stylebox_override("panel", sb)
+		page.add_child(p)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 8)
+		p.add_child(v)
+		sections[k] = p
+		var ban := PanelContainer.new()
+		ban.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var bs := PopupKit.box(PopupKit.PINK, 6, 4, 3)
+		bs.content_margin_left = 22
+		bs.content_margin_right = 22
+		bs.content_margin_top = 2
+		bs.content_margin_bottom = 4
+		ban.add_theme_stylebox_override("panel", bs)
+		var t := Label.new()
+		t.text = k.to_upper()
+		UiKit.outline_label(t, 30)
+		ban.add_child(t)
+		v.add_child(ban)
+		content = v
+		match k:
+			"packs":
+				_packs()
+			"exchange":
+				_exchange()
+			"bags":
+				_bags()
+	_style_tabs()
+	_pass_through(page)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	scroll.scroll_vertical = keep
+
+
+## Cards and buttons let touches fall through to the scroll area, so a swipe that starts on one still scrolls.
+func _pass_through(n: Node) -> void:
+	for c in n.get_children():
+		if c is Control and (c as Control).mouse_filter == Control.MOUSE_FILTER_STOP:
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		_pass_through(c)
+
+
+func _style_tabs() -> void:
+	for k in tab_buttons:
+		PopupKit.style_button(tab_buttons[k], "yel" if k == tab else "white", 22)
+
+
+## Scrolls to the start of a section.
+func jump(k: String) -> void:
+	if not sections.has(k):
+		return
+	tab = k
+	_style_tabs()
+	var y := int(sections[k].position.y) - 4
+	if _jump != null:
+		_jump.kill()
+	_jump = create_tween()
+	_jump.tween_property(scroll, "scroll_vertical", y, 0.25)
+
+
+## Lights the tab of the section that is at the top of the view.
+func _follow() -> void:
+	if sections.is_empty():
+		return
+	var y := scroll.scroll_vertical + 60
+	var bar := scroll.get_v_scroll_bar()
+	var at_end: bool = scroll.scroll_vertical >= bar.max_value - bar.page - 4
+	var cur := "packs"
+	for k in ["packs", "exchange", "bags"]:
+		if sections[k].position.y <= y:
+			cur = k
+	if at_end:
+		cur = "bags"
+	if cur != tab:
+		tab = cur
+		_style_tabs()
 
 
 # ------------------------------------------------------------------ small pieces

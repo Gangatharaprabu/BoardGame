@@ -100,7 +100,6 @@ var hero_nav: Button
 var towers_nav: Button
 var map_nav: Button
 var shop_nav: Button
-var shop_panel: PanelContainer
 var hero_screen: HeroScreen
 var tower_screen: TowerScreen
 var map_screen: MapScreen
@@ -1600,12 +1599,9 @@ func _build_panels(root: Control) -> void:
 	tower_screen.acted.connect(_report_prepare)
 
 	# the Shop screen: packs, exchanges and bags
-	shop_panel = _parchment_panel()
-	shop_panel.offset_bottom = -170
-	root.add_child(shop_panel)
 	shop = Shop.new(data)
 	shop_screen = ShopScreen.new()
-	shop_panel.add_child(shop_screen)
+	root.add_child(shop_screen)
 	shop_screen.setup(self)
 
 	# the Map screen: the world, its regions, gates and levels
@@ -1640,7 +1636,7 @@ func toast(text: String) -> void:
 
 
 func _refresh_shop() -> void:
-	if shop_screen != null and shop_panel.visible:
+	if shop_screen != null and shop_screen.visible:
 		shop_screen.rebuild()
 
 
@@ -1706,7 +1702,7 @@ func _show_panel(which: String) -> void:
 	_flat_nav(hero_nav, which == "hero")
 	_flat_nav(towers_nav, which == "towers")
 	_flat_nav(map_nav, which == "map")
-	shop_panel.visible = which == "shop"
+	shop_screen.visible = which == "shop"
 	hero_screen.visible = which == "hero"
 	tower_screen.visible = which == "towers"
 	map_screen.visible = which == "map"
@@ -4593,8 +4589,12 @@ func _shot_setup(name: String) -> void:
 		"shop", "shop_packs", "shop_exchange", "shop_bags", "shop_result":
 			engine.state.sundust = 400
 			_show_panel("shop")
-			shop_screen.tab = {"shop_exchange": "exchange", "shop_bags": "bags"}.get(name, "packs")
 			shop_screen.rebuild()
+			await get_tree().create_timer(0.5).timeout
+			if name == "shop_exchange":
+				shop_screen.scroll.scroll_vertical = int(shop_screen.sections.exchange.position.y)
+			elif name == "shop_bags":
+				shop_screen.scroll.scroll_vertical = int(shop_screen.sections.bags.position.y)
 			if name == "shop_result":
 				shop_screen._apply(shop.open_bag(engine, "shock", false, RandomNumberGenerator.new()) if engine.state.gold >= 4000 else shop.buy_pack(engine, "pack_shock"), true, "SHOCK PACK")
 		"reroll":
