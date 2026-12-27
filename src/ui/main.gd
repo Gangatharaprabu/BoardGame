@@ -1241,7 +1241,12 @@ func _parchment_panel() -> PanelContainer:
 	p.offset_right = -14
 	p.offset_top = 200
 	p.offset_bottom = -322
-	p.add_theme_stylebox_override("panel", UiKit.plate("parchment", 26.0))
+	var psb := PopupKit.box(PopupKit.TAN, 18, 5, 6)
+	psb.content_margin_left = 14
+	psb.content_margin_right = 14
+	psb.content_margin_top = 16
+	psb.content_margin_bottom = 14
+	p.add_theme_stylebox_override("panel", psb)
 	p.visible = false
 	return p
 
@@ -1598,29 +1603,36 @@ func _build_panels(root: Control) -> void:
 	var sv := VBoxContainer.new()
 	sv.add_theme_constant_override("separation", 14)
 	shop_panel.add_child(sv)
+	var st_banner := PanelContainer.new()
+	st_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var stbs := PopupKit.box(PopupKit.PINK, 6, 4, 3)
+	stbs.content_margin_left = 22
+	stbs.content_margin_right = 22
+	stbs.content_margin_top = 2
+	stbs.content_margin_bottom = 4
+	st_banner.add_theme_stylebox_override("panel", stbs)
 	var st := Label.new()
-	st.text = "Shop"
-	st.add_theme_font_size_override("font_size", 34)
-	st.add_theme_color_override("font_color", UiKit.INK)
-	st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sv.add_child(st)
-	var kc := Label.new()
-	kc.text = "Keys open the gates on the Map. Each pack needs a minimum player level."
-	kc.add_theme_font_size_override("font_size", 19)
-	kc.add_theme_color_override("font_color", UiKit.INK)
-	kc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	st.text = "SHOP"
+	UiKit.outline_label(st, 32)
+	st_banner.add_child(st)
+	st_banner.rotation = deg_to_rad(-2.0)
+	var st_wrap := MarginContainer.new()
+	st_wrap.add_theme_constant_override("margin_bottom", 6)
+	st_wrap.add_child(st_banner)
+	sv.add_child(st_wrap)
+	var kc := PopupKit.wrap(PopupKit.label("Keys open the gates on the Map. Each pack needs a minimum player level.", 17, PopupKit.MUTED))
 	sv.add_child(kc)
 	shop_key_label = Label.new()
-	shop_key_label.add_theme_font_size_override("font_size", 26)
+	shop_key_label.add_theme_font_size_override("font_size", 24)
 	shop_key_label.add_theme_color_override("font_color", UiKit.INK)
 	sv.add_child(shop_key_label)
 	shop_offers = VBoxContainer.new()
-	shop_offers.add_theme_constant_override("separation", 10)
+	shop_offers.add_theme_constant_override("separation", 8)
 	sv.add_child(shop_offers)
 	var sn := Label.new()
 	sn.text = "Pick, ticket and spray paint packs are coming soon."
 	sn.add_theme_font_size_override("font_size", 18)
-	sn.add_theme_color_override("font_color", UiKit.INK)
+	sn.add_theme_color_override("font_color", PopupKit.MUTED)
 	sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sv.add_child(sn)
 
@@ -1662,15 +1674,21 @@ func _refresh_shop() -> void:
 	for i in profile.offers().size():
 		var o: Dictionary = profile.offers()[i]
 		var why := profile.offer_problem(i, engine.state.gold)
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 64)
-		b.text = "%d key%s  ·  %d picks" % [o.keys, "" if int(o.keys) == 1 else "s", o.gold]
-		if why != "":
-			b.text += "   (%s)" % why
-		UiKit.sand_button(b, 21, why == "")
-		b.disabled = why != ""
+		var ok := why == ""
+		var r := PopupKit.row(shop_offers)
+		r.get_parent().modulate = Color.WHITE if ok else Color(1, 1, 1, 0.65)
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 0)
+		r.add_child(v)
+		v.add_child(PopupKit.label("%d key%s" % [o.keys, "" if int(o.keys) == 1 else "s"], 22))
+		v.add_child(PopupKit.wrap(PopupKit.label("Ready to buy" if ok else why, 14, PopupKit.MUTED if ok else PopupKit.BAD)))
+		var b := PopupKit.cost_button("BUY", int(o.gold), ok)
+		b.custom_minimum_size = Vector2(120, 58)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		b.disabled = not ok
 		b.pressed.connect(_buy_keys.bind(i))
-		shop_offers.add_child(b)
+		r.add_child(b)
 
 
 func _buy_keys(i: int) -> void:
@@ -3974,6 +3992,7 @@ func _check_end() -> void:
 		var rid: String = level_info(level_id).region
 		_dbg("check_end: region check")
 		var done := region_cleared(rid)
+		(end_banner.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = PopupKit.PINK
 		end_label.text = "REGION CLEARED!" if done else "BOSS DOWN!"
 		end_label.add_theme_font_size_override("font_size", 32 if done else 40)
 		end_sub.text = ("%s is yours · won in %d rolls" % [_region_name(), s.rolls_used]) if done else "Won in %d rolls" % s.rolls_used
@@ -4005,6 +4024,7 @@ func _check_end() -> void:
 		_dbg("check_end: done")
 	else:
 		end_label.text = "DEFEATED"
+		(end_banner.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = PopupKit.RED
 		end_label.add_theme_font_size_override("font_size", 40)
 		end_sub.text = "Try again."
 		end_button.text = "Retry node"
@@ -4559,6 +4579,33 @@ func _shot_setup(name: String) -> void:
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout
 			tower_screen._open_detail("w_frost")
+		"tower_full", "tower_anim":
+			_show_panel("towers")
+			await get_tree().create_timer(1.0).timeout
+			engine.state.towers["w_water"].cards = engine.tower_card_cost("w_water")
+			engine.state.gold = 1200
+			tower_screen._open_detail("w_water")
+			tower_screen.refresh()
+			if name == "tower_anim":
+				anim_speed = 1.0
+				await get_tree().create_timer(0.8).timeout
+				tower_screen._do_upgrade()
+				await get_tree().create_timer(0.55).timeout
+				print("SHOT READY ", name)
+				return
+		"hero_full", "hero_anim":
+			engine.equip("g_b2")
+			_show_panel("hero")
+			await get_tree().create_timer(1.0).timeout
+			hero_screen._open_detail("g_b2")
+			hero_screen.refresh()
+			if name == "hero_anim":
+				anim_speed = 1.0
+				await get_tree().create_timer(0.8).timeout
+				hero_screen._do_upgrade()
+				await get_tree().create_timer(0.65).timeout
+				print("SHOT READY ", name)
+				return
 		"tower_c", "tower_d":
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout

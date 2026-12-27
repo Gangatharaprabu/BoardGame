@@ -67,6 +67,7 @@ class ItemCell extends Control:
 	var slot := ""
 	var selected := false
 	var show_pill := true
+	var plain := false  # just the art: no element badge, upgrade arrow or worn tick (the big one in the popup)
 	var _icon: Texture2D
 	var _down := Vector2.ZERO
 
@@ -128,6 +129,8 @@ class ItemCell extends Control:
 			draw_texture_rect(_icon, Rect2(box.get_center() - Vector2(w, h) / 2.0, Vector2(w, h)), false)
 		# element badge, top left
 		var br := u * 0.17
+		if plain:
+			return
 		var bc := Vector2(u * 0.04, u * 0.04)
 		draw_circle(bc, br, HeroScreen.BADGE)
 		draw_arc(bc, br - 1.5, 0, TAU, 28, HeroScreen.EL_COLOR[info.element], 3.0, true)
@@ -227,7 +230,13 @@ var up_button: Button
 var sort_button: Button
 var grid: GridContainer
 var sheet: Control
-var sheet_box: VBoxContainer
+var detail_popup: PopupKit.Sticker
+var up_btn: Button
+var count_pill: PopupKit.CountPill
+var level_sticker: PopupKit.LevelSticker
+var art_tile: Control
+var have_label: Label
+var _hold := false  # an upgrade animation is playing: keep the popup as it is
 
 
 func setup(main_node: Node) -> void:
@@ -428,35 +437,12 @@ func _build() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(grid)
 
-	# the detail sheet, over everything
+	# the detail popup lives in this holder, over everything
 	sheet = Control.new()
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.visible = false
 	add_child(sheet)
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.12, 0.17, 0.5)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.pressed:
-			_close_detail())
-	sheet.add_child(dim)
-	var sp2 := PanelContainer.new()
-	var sheet_sb := _flat_panel(28)
-	sheet_sb.corner_radius_bottom_left = 0
-	sheet_sb.corner_radius_bottom_right = 0
-	sheet_sb.border_width_bottom = 0
-	sheet_sb.content_margin_left = 16
-	sheet_sb.content_margin_right = 16
-	sp2.add_theme_stylebox_override("panel", sheet_sb)
-	sp2.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	sp2.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	sp2.offset_left = 0
-	sp2.offset_right = 0
-	sp2.offset_bottom = 0
-	sheet.add_child(sp2)
-	sheet_box = VBoxContainer.new()
-	sheet_box.add_theme_constant_override("separation", 10)
-	sp2.add_child(sheet_box)
 
 
 func _build_hero_view(parent: Control) -> void:
@@ -713,7 +699,8 @@ func refresh() -> void:
 		none.add_theme_font_size_override("font_size", 20)
 		grid.add_child(none)
 	if detail_open:
-		_build_detail()
+		if not _hold:
+			_build_detail()
 	sheet.visible = detail_open
 
 
@@ -771,29 +758,9 @@ func _label(text: String, size: int, color := INK) -> Label:
 	return l
 
 
-func _card() -> VBoxContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.style(CARD, CARD_EDGE, 14, 2))
-	sheet_box.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	return v
-
-
-func _pill(parent: Control, text: String, bg: Color, fg := Color("f0e1b8")) -> void:
-	var p := PanelContainer.new()
-	var sb := UiKit.style(bg, Color(0, 0, 0, 0), 12, 0)
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	p.add_theme_stylebox_override("panel", sb)
-	p.add_child(_label(text, 15, fg))
-	parent.add_child(p)
-
-
 func _build_detail() -> void:
-	for c in sheet_box.get_children():
-		sheet_box.remove_child(c)
+	for c in sheet.get_children():
+		sheet.remove_child(c)
 		c.queue_free()
 	var id := selected_id
 	var d := engine.gear_def(id)
@@ -801,184 +768,192 @@ func _build_detail() -> void:
 	var lvl := engine.item_level(id)
 	var maxed := lvl >= engine.item_max_level(id)
 	var equipped := engine.is_equipped(id)
+	var pop := PopupKit.Sticker.new(String(d.name).to_upper())
+	pop.closed.connect(_close_detail)
+	sheet.add_child(pop)
+	detail_popup = pop
+	var box := pop.body
 
-	var grab := ColorRect.new()
-	grab.color = TAN_EDGE
-	grab.custom_minimum_size = Vector2(60, 6)
-	grab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	sheet_box.add_child(grab)
-
+	# the item with its level sticker under it; rarity, slot, element and the scroll count beside it
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 16)
-	sheet_box.add_child(head)
-	var big := ItemCell.new(Vector2(116, 116))
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 6)
+	head.add_child(left)
+	var big := ItemCell.new(Vector2(104, 104))
 	big.show_pill = false
+	big.plain = true
 	big.set_info(_info(id), d.slot)
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(big)
+	left.add_child(big)
+	art_tile = big
+	level_sticker = PopupKit.LevelSticker.new(lvl, maxed)
+	level_sticker.custom_minimum_size = Vector2(104, 62)
+	left.add_child(level_sticker)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 6)
+	info.add_theme_constant_override("separation", 4)
 	head.add_child(info)
-	info.add_child(_label(d.name, 28))
-	var pills := HBoxContainer.new()
-	pills.add_theme_constant_override("separation", 6)
+	var pills := HFlowContainer.new()
+	pills.add_theme_constant_override("h_separation", 6)
+	pills.add_theme_constant_override("v_separation", 4)
 	info.add_child(pills)
-	_pill(pills, rar.name, rar.e)
-	_pill(pills, SLOT_NAME[d.slot], TAN, INK)
-	_pill(pills, String(d.element).capitalize(), EL_COLOR[d.element], Color("2a2418"))
-	var lv := HBoxContainer.new()
-	lv.add_theme_constant_override("separation", 10)
-	info.add_child(lv)
-	var bar := ProgressBar.new()
-	bar.min_value = 0
-	bar.max_value = engine.item_max_level(id)
-	bar.value = lvl
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 16)
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.add_theme_stylebox_override("background", UiKit.style(Color("c9b284"), Color(0, 0, 0, 0), 8, 0))
-	bar.add_theme_stylebox_override("fill", UiKit.style(Color("3aa85f"), Color(0, 0, 0, 0), 8, 0))
-	lv.add_child(bar)
-	lv.add_child(_label("Lv %d / %d" % [lvl, engine.item_max_level(id)], 20))
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(48, 48)
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	close.add_theme_font_size_override("font_size", 22)
-	close.add_theme_color_override("font_color", INK)
-	close.add_theme_stylebox_override("normal", UiKit.style(TAN, TAN_EDGE, 24, 3))
-	close.add_theme_stylebox_override("hover", UiKit.style(TAN, TAN_EDGE, 24, 3))
-	close.add_theme_stylebox_override("pressed", UiKit.style(TAN_EDGE, TAN_EDGE, 24, 3))
-	close.pressed.connect(_close_detail)
-	head.add_child(close)
+	PopupKit.pill(pills, rar.name, rar.a)
+	PopupKit.pill(pills, SLOT_NAME[d.slot], Color.WHITE)
+	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element])
+	count_pill = null
+	have_label = null
+	var need := int(data.board.gearScrollCost)
+	var have := int(engine.state.scrolls)
+	if maxed:
+		count_pill = PopupKit.CountPill.new(0, 1, "scroll", true)
+		info.add_child(count_pill)
+	else:
+		info.add_child(PopupKit.label("SCROLLS FOR LEVEL %d" % (lvl + 1), 15, PopupKit.MUTED))
+		count_pill = PopupKit.CountPill.new(have, need, "scroll")
+		info.add_child(count_pill)
+		var hv := PopupKit.label("You have %d  ·  need %d" % [have, need], 15, PopupKit.GOOD if have >= need else PopupKit.BAD)
+		info.add_child(hv)
+		have_label = hv
 
-	# base stats, compared with what is worn in that slot
-	var stats := _card()
-	stats.add_child(_label("BASE STATS", 15, MUTED))
+	# stats: this piece, and how it compares with what is worn in that slot
 	var worn_id := ""
 	if engine.state.hero.gear.has(d.slot):
 		worn_id = engine.state.hero.gear[d.slot].id
+	if not equipped and worn_id != "":
+		box.add_child(PopupKit.label("CHANGE VS WHAT YOU WEAR NOW", 14, PopupKit.MUTED))
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 8)
+	box.add_child(tiles)
 	for pair in [["life", "Life"], ["attack", "Attack"]]:
 		var now := engine.item_stat(id, pair[0])
 		if now <= 0.0 and float(d[pair[0]].perLevel) <= 0.0:
 			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		stats.add_child(row)
-		var nm := _label(pair[1], 21)
-		nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(nm)
-		if not maxed:
-			row.add_child(_label("next Lv +%d" % int(round(engine.item_stat(id, pair[0], lvl + 1) - now)), 17, MUTED))
-		row.add_child(_label("+%d" % int(round(now)), 24))
-		var delta := _label("", 18)
-		delta.custom_minimum_size = Vector2(80, 0)
-		delta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var note := ""
+		var ncol := PopupKit.GOOD
 		if equipped:
-			delta.text = "worn"
-			delta.add_theme_color_override("font_color", MUTED)
+			if not maxed:
+				note = "next +%d" % int(round(engine.item_stat(id, pair[0], lvl + 1) - now))
 		elif worn_id != "":
 			var dv := int(round(now - engine.item_stat(worn_id, pair[0])))
-			delta.text = ("+%d" % dv) if dv > 0 else ("%d" % dv if dv < 0 else "same")
-			delta.add_theme_color_override("font_color", Color("2a8a4a") if dv >= 0 else Color("b03a2a"))
-		row.add_child(delta)
+			note = ("+%d" % dv) if dv > 0 else ("%d" % dv if dv < 0 else "same")
+			ncol = PopupKit.GOOD if dv >= 0 else PopupKit.BAD
+		PopupKit.stat_tile(tiles, String(pair[1]), "+%d" % int(round(now)), note, ncol)
 
 	# special traits
-	var traits := _card()
-	traits.add_child(_label("SPECIAL TRAITS", 15, MUTED))
-	if d.traits.is_empty():
-		traits.add_child(_label("No special traits", 19, MUTED))
 	for t in d.traits:
 		var unlock := int(t.get("unlockLevel", 1))
 		var locked := lvl < unlock
-		if locked:
-			var lrow := HBoxContainer.new()
-			lrow.add_theme_constant_override("separation", 12)
-			lrow.modulate = Color(1, 1, 1, 0.7)
-			traits.add_child(lrow)
-			var lbox := PanelContainer.new()
-			lbox.add_theme_stylebox_override("panel", UiKit.style(Color("d9c397"), Color("8a6a45"), 12, 2))
-			lrow.add_child(lbox)
-			var lock := Lock.new()
-			lock.custom_minimum_size = Vector2(36, 36)
-			lbox.add_child(lock)
-			lrow.add_child(_label("A trait unlocks at Lv %d" % unlock, 17, MUTED))
-			continue
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		row.modulate = Color(1, 1, 1, 0.55) if locked else Color.WHITE
-		traits.add_child(row)
-		var box := PanelContainer.new()
-		box.add_theme_stylebox_override("panel", UiKit.style(Color("f3e8c8"), EL_COLOR[t.element], 12, 3))
-		row.add_child(box)
+		var r := PopupKit.row(box, Color("bdb7a2") if locked else Color.WHITE)
 		var ic := TextureRect.new()
 		ic.texture = tex(("shield_" if t.kind == "ward" else "swords_") + t.element)
-		ic.custom_minimum_size = Vector2(36, 36)
+		ic.custom_minimum_size = Vector2(34, 34)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		box.add_child(ic)
+		ic.modulate = Color(1, 1, 1, 0.45) if locked else Color.WHITE
+		r.add_child(ic)
 		var tv := VBoxContainer.new()
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tv.add_theme_constant_override("separation", 0)
-		row.add_child(tv)
+		r.add_child(tv)
 		var el := String(t.element).capitalize()
-		if t.kind == "ward":
-			tv.add_child(_label("%s Ward  -%d%%" % [el, int(t.pct)], 19))
-			var txt := _label("Take %d%% less damage from %s splashes." % [int(t.pct), t.element], 17, Color("7a5a3a"))
-			txt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tv.add_child(txt)
-		else:
-			tv.add_child(_label("%s Hunter  +%d%%" % [el, int(t.pct)], 19))
-			var txt2 := _label("Your weapons deal %d%% more damage to %s enemies." % [int(t.pct), t.element], 17, Color("7a5a3a"))
-			txt2.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tv.add_child(txt2)
 		if locked:
-			tv.add_child(_label("Unlocks at Lv %d" % unlock, 16, Color("a3401f")))
+			tv.add_child(PopupKit.label("A trait unlocks at Lv %d" % unlock, 16, Color("222222")))
+		elif t.kind == "ward":
+			tv.add_child(PopupKit.label("%s Ward  -%d%%" % [el, int(t.pct)], 18))
+			tv.add_child(PopupKit.wrap(PopupKit.label("Take %d%% less damage from %s splashes." % [int(t.pct), t.element], 14, PopupKit.MUTED)))
+		else:
+			tv.add_child(PopupKit.label("%s Hunter  +%d%%" % [el, int(t.pct)], 18))
+			tv.add_child(PopupKit.wrap(PopupKit.label("Your weapons deal %d%% more damage to %s enemies." % [int(t.pct), t.element], 14, PopupKit.MUTED)))
+	if d.traits.is_empty():
+		box.add_child(PopupKit.label("No special traits", 16, PopupKit.MUTED))
 
-	# actions
+	# buttons: gold only on Upgrade, off until the scrolls (and gold) are enough
 	var btns := HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 12)
-	sheet_box.add_child(btns)
-	var up := Button.new()
-	up.custom_minimum_size = Vector2(0, 68)
-	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	up.size_flags_stretch_ratio = 1.8
-	var affordable := _can_upgrade(id)
-	_edge_style(up, Color("f2b84a") if affordable else Color("c9bfa5"), Color("b8821f") if affordable else Color("a39a82"), INK)
-	up.disabled = false
-	btns.add_child(up)
-	var inner := HBoxContainer.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	inner.add_theme_constant_override("separation", 6)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	up.add_child(inner)
+	btns.add_theme_constant_override("separation", 10)
+	box.add_child(btns)
 	if maxed:
-		inner.add_child(_label("MAX LEVEL", 24))
+		up_btn = PopupKit.button("MAXED", "dis", 20, 64)
 	else:
-		inner.add_child(_label("Upgrade", 24))
-		inner.add_child(UiKit.Icon.new("coin", 30))
-		inner.add_child(_label(str(engine.item_upgrade_cost(id)), 24, Color("a3401f") if engine.state.gold < engine.item_upgrade_cost(id) else INK))
-		inner.add_child(UiKit.Icon.new("scroll", 30))
-		inner.add_child(_label(str(int(data.board.gearScrollCost)), 24, Color("a3401f") if engine.state.scrolls < int(data.board.gearScrollCost) else INK))
-	up.pressed.connect(_do_upgrade)
-	var eq := Button.new()
-	eq.custom_minimum_size = Vector2(0, 68)
-	eq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eq.text = "Unequip" if equipped else "Equip"
-	_edge_style(eq, Color("a8704a") if equipped else Color("35b563"), Color("7a4a2a") if equipped else Color("1f7a40"), Color("fdf3d6"))
-	eq.add_theme_font_size_override("font_size", 26)
+		var gcost := engine.item_upgrade_cost(id)
+		up_btn = PopupKit.cost_button("UPGRADE", gcost, _can_upgrade(id), engine.state.gold >= gcost)
+		up_btn.pressed.connect(_do_upgrade)
+	btns.add_child(up_btn)
+	var eq: Button
+	if equipped:
+		eq = PopupKit.button("UNEQUIP", "brown", 20, 64)
+	else:
+		eq = PopupKit.button("EQUIP", "lime", 22, 64)
 	eq.pressed.connect(_do_equip)
 	btns.add_child(eq)
 
 
 func _do_upgrade() -> void:
-	if main.busy:
+	if main.busy or _hold:
 		return
-	acted.emit(engine.upgrade_item(selected_id))
+	var id := selected_id
+	var pop := detail_popup
+	if not _can_upgrade(id):
+		if pop != null and up_btn != null:
+			pop.shake(up_btn)
+			if count_pill != null and engine.state.scrolls < int(data.board.gearScrollCost):
+				pop.blink(count_pill)
+		return
+	var lvl := engine.item_level(id)
+	var coin_from := pop.center_of((up_btn.get_meta("coin") as Control))
+	var scroll_from := count_pill.icon_center()
+	var art_at := art_tile.get_global_rect().get_center()
+	var gcost := engine.item_upgrade_cost(id)
+	var have := int(engine.state.scrolls)
+	var ev := engine.upgrade_item(id)
+	for e in ev:
+		if e.type == "error":
+			acted.emit(ev)
+			return
+	_hold = true
+	pop.set_busy(true)
+	acted.emit(ev)
+	var k := 1.0 / maxf(1.0, float(main.anim_speed))
+	var gold_to: Vector2 = coin_from
+	var scroll_to: Vector2 = scroll_from
+	if not main.top_bars.is_empty():
+		gold_to = main.top_bars[0].target_center("coin")
+		scroll_to = main.top_bars[0].target_center("scroll")
+	var tw := up_btn.create_tween()
+	up_btn.pivot_offset = up_btn.size * 0.5
+	tw.tween_property(up_btn, "scale", Vector2(0.93, 0.93), 0.08 * k)
+	tw.tween_property(up_btn, "scale", Vector2.ONE, 0.1 * k)
+	pop.fly(load("res://assets/ui/icon_coin.png"), coin_from, gold_to, 30.0, 5, 0.1 * k, 0.8 * k, 40.0, func(): _bump("coin"))
+	pop.float_text("-%d" % gcost, gold_to + Vector2(0, 34), Color("ff6a5e"), 0.7 * k)
+	var sc_cost := int(data.board.gearScrollCost)
+	pop.fly(PopupKit.SCROLL_TEX, scroll_from, scroll_to, 38.0, sc_cost, 0.15 * k, 0.9 * k, -30.0, func(): _bump("scroll"))
+	pop.float_text("-%d" % sc_cost, scroll_to + Vector2(0, 34), Color("ff6a5e"), 0.8 * k)
+	var drain := count_pill.create_tween()
+	drain.tween_interval(0.25 * k)
+	drain.tween_method(func(v: float):
+		count_pill.have = int(round(v))
+		count_pill.queue_redraw()
+		if have_label != null:
+			have_label.text = "You have %d  ·  need %d" % [count_pill.have, sc_cost], float(have), float(have - sc_cost), 0.6 * k)
+	await get_tree().create_timer(1.25 * k).timeout
+	if not is_instance_valid(pop):
+		_hold = false
+		return
+	level_sticker.set_level(lvl + 1, lvl + 1 >= engine.item_max_level(id))
+	pop.punch(level_sticker, 1.6, 0.5 * k)
+	pop.burst(art_at, 0.0)
+	pop.float_text("LEVEL UP!", level_sticker.get_global_rect().get_center() + Vector2(150, 62), Color.WHITE, 0.05 * k, 30)
+	await get_tree().create_timer(1.0 * k).timeout
+	_hold = false
+	pop.set_busy(false)
+	if detail_open and is_instance_valid(pop):
+		_build_detail()
+
+
+func _bump(kind: String) -> void:
+	for tb in main.top_bars:
+		tb.bump(kind)
 
 
 func _do_equip() -> void:

@@ -241,7 +241,12 @@ var el_chips := {}
 var any_button: Button
 var grid: GridContainer
 var sheet: Control
-var sheet_box: VBoxContainer
+var detail_popup: PopupKit.Sticker
+var up_btn: Button
+var count_pill: PopupKit.CountPill
+var level_sticker: PopupKit.LevelSticker
+var art_tile: Control
+var _hold := false  # an upgrade animation is playing: keep the popup as it is
 
 
 func setup(main_node: Node) -> void:
@@ -390,35 +395,12 @@ func _build() -> void:
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(grid)
 
-	# the detail sheet, over everything
+	# the detail popup lives in this holder, over everything
 	sheet = Control.new()
 	sheet.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.visible = false
 	add_child(sheet)
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.12, 0.17, 0.5)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.pressed:
-			_close_detail())
-	sheet.add_child(dim)
-	var sp := PanelContainer.new()
-	var ssb := HeroScreen._flat_panel(28)
-	ssb.corner_radius_bottom_left = 0
-	ssb.corner_radius_bottom_right = 0
-	ssb.border_width_bottom = 0
-	ssb.content_margin_left = 16
-	ssb.content_margin_right = 16
-	sp.add_theme_stylebox_override("panel", ssb)
-	sp.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	sp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	sp.offset_left = 0
-	sp.offset_right = 0
-	sp.offset_bottom = 0
-	sheet.add_child(sp)
-	sheet_box = VBoxContainer.new()
-	sheet_box.add_theme_constant_override("separation", 10)
-	sp.add_child(sheet_box)
 
 
 func _currency(parent: Control, kind: String) -> Label:
@@ -537,7 +519,7 @@ func refresh() -> void:
 		card.selected = detail_open and selected_id == w.id
 		card.pressed.connect(_open_detail.bind(w.id))
 		grid.add_child(card)
-	if detail_open:
+	if detail_open and not _hold:
 		_build_detail()
 	sheet.visible = detail_open
 
@@ -573,29 +555,9 @@ func _close_detail() -> void:
 
 # ------------------------------------------------------------------ the detail sheet
 
-func _card() -> VBoxContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiKit.style(CREAM, Color("d3bb8a"), 14, 2))
-	sheet_box.add_child(p)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
-	return v
-
-
-func _pill(parent: Control, text: String, bg: Color, fg := Color("f0e1b8")) -> void:
-	var p := PanelContainer.new()
-	var sb := UiKit.style(bg, Color(0, 0, 0, 0), 12, 0)
-	sb.content_margin_top = 1
-	sb.content_margin_bottom = 1
-	p.add_theme_stylebox_override("panel", sb)
-	p.add_child(_label(text, 15, fg))
-	parent.add_child(p)
-
-
 func _build_detail() -> void:
-	for c in sheet_box.get_children():
-		sheet_box.remove_child(c)
+	for c in sheet.get_children():
+		sheet.remove_child(c)
 		c.queue_free()
 	var id := selected_id
 	var d := engine.weapon_def(id)
@@ -604,95 +566,66 @@ func _build_detail() -> void:
 	var maxed := owned and lvl >= engine.tower_max_level(id)
 	var tier: Dictionary = TIER[int(d.get("tier", 1))]
 	var shown_lvl := maxi(1, lvl)
+	var pop := PopupKit.Sticker.new(String(d.name).to_upper() if owned else "? ? ?")
+	pop.closed.connect(_close_detail)
+	sheet.add_child(pop)
+	detail_popup = pop
+	var box := pop.body
 
-	var grab := ColorRect.new()
-	grab.color = TAN_EDGE
-	grab.custom_minimum_size = Vector2(60, 6)
-	grab.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	sheet_box.add_child(grab)
-
+	# the art with its level sticker under it, and the tier, element and card count beside it
 	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 16)
-	sheet_box.add_child(head)
-	var big := TowerCard.new(Vector2(130, 130))
+	head.add_theme_constant_override("separation", 12)
+	box.add_child(head)
+	var left := VBoxContainer.new()
+	left.add_theme_constant_override("separation", 6)
+	head.add_child(left)
+	var big := TowerCard.new(Vector2(104, 104))
 	big.plain = true
 	big.info = _info(id)
 	big.info["placed"] = false
 	big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var big_pad := MarginContainer.new()
-	big_pad.add_theme_constant_override("margin_left", 8)
-	big_pad.add_theme_constant_override("margin_top", 8)
-	big_pad.add_child(big)
-	head.add_child(big_pad)
+	left.add_child(big)
+	art_tile = big
+	level_sticker = PopupKit.LevelSticker.new(shown_lvl, maxed, not owned)
+	level_sticker.custom_minimum_size = Vector2(104, 62)
+	left.add_child(level_sticker)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 6)
+	info.add_theme_constant_override("separation", 4)
 	head.add_child(info)
-	info.add_child(_label(d.name if owned else "???", 28))
 	var pills := HBoxContainer.new()
 	pills.add_theme_constant_override("separation", 6)
 	info.add_child(pills)
-	_pill(pills, tier.name, tier.e)
-	_pill(pills, String(d.element).capitalize(), EL_COLOR[d.element], Color("2a2418"))
-	if owned:
-		var lv := HBoxContainer.new()
-		lv.add_theme_constant_override("separation", 10)
-		info.add_child(lv)
-		lv.add_child(_bar(float(lvl) / float(engine.tower_max_level(id)), Color("3aa85f"), 16))
-		lv.add_child(_label("Lv %d / %d" % [lvl, engine.tower_max_level(id)], 20))
+	PopupKit.pill(pills, tier.name, Color.WHITE)
+	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element])
+	count_pill = null
+	if not owned:
+		info.add_child(PopupKit.wrap(PopupKit.label("Not found yet. Find its card on the board.", 17, PopupKit.MUTED)))
+	elif maxed:
+		count_pill = PopupKit.CountPill.new(0, 1, "arrow", true)
+		info.add_child(count_pill)
 	else:
-		var nf := _label("Not found yet. Find its card on the board.", 17, MUTED)
-		nf.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info.add_child(nf)
-	var close := Button.new()
-	close.text = "X"
-	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size = Vector2(48, 48)
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	close.add_theme_font_size_override("font_size", 22)
-	close.add_theme_color_override("font_color", INK)
-	close.add_theme_stylebox_override("normal", UiKit.style(TAN, TAN_EDGE, 24, 3))
-	close.add_theme_stylebox_override("hover", UiKit.style(TAN, TAN_EDGE, 24, 3))
-	close.add_theme_stylebox_override("pressed", UiKit.style(TAN_EDGE, TAN_EDGE, 24, 3))
-	close.pressed.connect(_close_detail)
-	head.add_child(close)
+		info.add_child(PopupKit.label("CARDS FOR LEVEL %d" % (lvl + 1), 15, PopupKit.MUTED))
+		count_pill = PopupKit.CountPill.new(engine.tower_cards(id), engine.tower_card_cost(id), "arrow")
+		info.add_child(count_pill)
 
-	# when it fires
-	var fire := _card()
-	fire.add_child(_label("WHEN IT FIRES", 15, MUTED))
-	var dmg := HBoxContainer.new()
-	dmg.add_theme_constant_override("separation", 12)
-	fire.add_child(dmg)
-	var dn := _label("Damage per hit", 21)
-	dn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	dmg.add_child(dn)
+	# damage and unlock cost
 	var spec: Dictionary = d.damage
-	if owned and not maxed:
-		dmg.add_child(_label("next Lv +%d" % int(spec.perLevel), 17, MUTED))
-	dmg.add_child(_label("%d" % int(round(float(spec.base) + float(spec.perLevel) * float(shown_lvl - 1))), 24))
-	var gold_row := HBoxContainer.new()
-	gold_row.add_theme_constant_override("separation", 8)
-	fire.add_child(gold_row)
-	var gn := _label("Gold to unlock on the board", 21)
-	gn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gold_row.add_child(gn)
-	gold_row.add_child(UiKit.Icon.new("coin", 30))
-	gold_row.add_child(_label(str(engine.tower_unlock_gold(id)), 24))
-	var cap := _label("Board upgrades (gold) stop at this tower's level, Lv %d." % shown_lvl, 16, MUTED)
-	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fire.add_child(cap)
-	var strong := HBoxContainer.new()
-	strong.add_theme_constant_override("separation", 12)
-	fire.add_child(strong)
-	var sbox := PanelContainer.new()
-	sbox.add_theme_stylebox_override("panel", UiKit.style(Color("f3e8c8"), EL_COLOR[d.element], 12, 3))
-	strong.add_child(sbox)
+	var tiles := HBoxContainer.new()
+	tiles.add_theme_constant_override("separation", 8)
+	box.add_child(tiles)
+	var dmg := int(round(float(spec.base) + float(spec.perLevel) * float(shown_lvl - 1)))
+	PopupKit.stat_tile(tiles, "Damage per hit", str(dmg), ("+%d" % int(spec.perLevel)) if owned and not maxed else "")
+	PopupKit.stat_tile(tiles, "Unlock on board", str(engine.tower_unlock_gold(id)), "", PopupKit.GOOD, true)
+
+	# what it is strong against
+	var strong := PopupKit.row(box)
 	var sic := TextureRect.new()
 	sic.texture = HeroScreen.tex("swords_" + String(d.element))
-	sic.custom_minimum_size = Vector2(36, 36)
+	sic.custom_minimum_size = Vector2(38, 38)
 	sic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	sic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sbox.add_child(sic)
+	strong.add_child(sic)
 	var stv := VBoxContainer.new()
 	stv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stv.add_theme_constant_override("separation", 0)
@@ -700,71 +633,31 @@ func _build_detail() -> void:
 	var prey := _prey_of(String(d.element))
 	var pred := _predator_of(String(d.element))
 	var mult: Dictionary = data.elements.multipliers
-	stv.add_child(_label("Strong vs %s enemies" % prey.capitalize(), 19))
-	var stxt := _label("Deals %d%% more damage to %s enemies and %d%% less to %s enemies." % [
-		int(round((float(mult.strong) - 1.0) * 100.0)), prey, int(round((1.0 - float(mult.weak)) * 100.0)), pred], 17, Color("7a5a3a"))
-	stxt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	stv.add_child(stxt)
+	stv.add_child(PopupKit.label("Strong vs %s enemies" % prey.capitalize(), 18))
+	stv.add_child(PopupKit.wrap(PopupKit.label("+%d%% damage to %s, -%d%% from %s." % [
+		int(round((float(mult.strong) - 1.0) * 100.0)), prey, int(round((1.0 - float(mult.weak)) * 100.0)), pred], 14, PopupKit.MUTED)))
 
-	if not owned:
-		var nb := _card()
-		var nt := _label("Its first card unlocks it. Cards drop while you play the board.", 18, Color("7a5a3a"))
-		nt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nb.add_child(nt)
-		return
-
-	if not maxed:
-		var cards := _card()
-		var crow := HBoxContainer.new()
-		cards.add_child(crow)
-		var cn := _label("Cards", 19)
-		cn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		crow.add_child(cn)
-		crow.add_child(_label("%d / %d" % [mini(engine.tower_cards(id), engine.tower_card_cost(id)), engine.tower_card_cost(id)], 19))
-		cards.add_child(_bar(float(engine.tower_cards(id)) / float(engine.tower_card_cost(id)), Color("9a70c6"), 16))
-		var cnote := _label("Cards drop while you play the board. Upgrading spends cards and gold.", 16, Color("7a5a3a"))
-		cnote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cards.add_child(cnote)
-
+	# buttons: gold only on Upgrade, and it is off until the cards are enough
 	var btns := HBoxContainer.new()
-	btns.add_theme_constant_override("separation", 12)
-	sheet_box.add_child(btns)
-	var up := Button.new()
-	up.custom_minimum_size = Vector2(0, 68)
-	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	up.size_flags_stretch_ratio = 1.8
-	_edge_style(up, Color("b9b09a") if maxed else Color("f2b84a"), Color("8f8670") if maxed else Color("b8821f"), INK)
-	btns.add_child(up)
-	var inner := HBoxContainer.new()
-	inner.set_anchors_preset(Control.PRESET_FULL_RECT)
-	inner.alignment = BoxContainer.ALIGNMENT_CENTER
-	inner.add_theme_constant_override("separation", 6)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	up.add_child(inner)
-	var short := Color("a3401f")
+	btns.add_theme_constant_override("separation", 10)
+	box.add_child(btns)
+	up_btn = null
+	if not owned:
+		btns.add_child(PopupKit.button("LOCKED", "dis", 20))
+		return
 	if maxed:
-		inner.add_child(_label("MAX LEVEL", 24))
+		up_btn = PopupKit.button("MAXED", "dis", 20, 64)
 	else:
-		var need := engine.tower_card_cost(id)
 		var gcost := engine.tower_gold_cost(id)
-		inner.add_child(_label("Upgrade", 24))
-		inner.add_child(CardChip.new(28))
-		inner.add_child(_label(str(need), 24, short if engine.tower_cards(id) < need else INK))
-		inner.add_child(UiKit.Icon.new("coin", 30))
-		inner.add_child(_label(str(gcost), 24, short if engine.state.gold < gcost else INK))
-	up.pressed.connect(_do_upgrade)
-	var eq := Button.new()
-	eq.custom_minimum_size = Vector2(0, 68)
-	eq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	eq.add_theme_font_size_override("font_size", 26)
+		up_btn = PopupKit.cost_button("UPGRADE", gcost, _can_upgrade(id), engine.state.gold >= gcost)
+		up_btn.pressed.connect(_do_upgrade)
+	btns.add_child(up_btn)
+	var eq: Button
 	if engine.in_loadout(id):
-		eq.text = "On the board"
-		_edge_style(eq, Color("a8704a"), Color("7a4a2a"), Color("fdf3d6"))
+		eq = PopupKit.button("ON BOARD", "brown", 18, 64)
 		eq.disabled = true
 	else:
-		eq.text = "Equip"
-		_edge_style(eq, Color("35b563"), Color("1f7a40"), Color("fdf3d6"))
+		eq = PopupKit.button("EQUIP", "lime", 22, 64)
 		eq.pressed.connect(_do_equip)
 	btns.add_child(eq)
 
@@ -797,9 +690,62 @@ func _predator_of(el: String) -> String:
 
 
 func _do_upgrade() -> void:
-	if main.busy:
+	if main.busy or _hold:
 		return
-	acted.emit(engine.upgrade_tower(selected_id))
+	var id := selected_id
+	var pop := detail_popup
+	if not _can_upgrade(id):
+		if pop != null and up_btn != null:
+			pop.shake(up_btn)
+			if count_pill != null and engine.tower_cards(id) < engine.tower_card_cost(id):
+				pop.blink(count_pill)
+		return
+	var lvl := engine.tower_level(id)
+	var coin_from := pop.center_of((up_btn.get_meta("coin") as Control))
+	var card_from := count_pill.icon_center()
+	var art_at := art_tile.get_global_rect().get_center()
+	var gcost := engine.tower_gold_cost(id)
+	var have := engine.tower_cards(id)
+	var ev := engine.upgrade_tower(id)
+	for e in ev:
+		if e.type == "error":
+			acted.emit(ev)
+			return
+	_hold = true
+	pop.set_busy(true)
+	acted.emit(ev)
+	var k := 1.0 / maxf(1.0, float(main.anim_speed))
+	var gold_to: Vector2 = main.top_bars[0].target_center("coin") if not main.top_bars.is_empty() else coin_from
+	var tw := up_btn.create_tween()
+	tw.tween_property(up_btn, "scale", Vector2(0.93, 0.93), 0.08 * k)
+	tw.tween_property(up_btn, "scale", Vector2.ONE, 0.1 * k)
+	up_btn.pivot_offset = up_btn.size * 0.5
+	pop.fly(load("res://assets/ui/icon_coin.png"), coin_from, gold_to, 30.0, 5, 0.1 * k, 0.8 * k, 40.0, func(): _bump("coin"))
+	pop.float_text("-%d" % gcost, gold_to + Vector2(0, 34), Color("ff6a5e"), 0.7 * k)
+	pop.fly(PopupKit.CARD_TEX, card_from, art_at, 34.0, 3, 0.2 * k, 0.85 * k, -30.0)
+	var drain := count_pill.create_tween()
+	drain.tween_interval(0.25 * k)
+	drain.tween_method(func(v: float):
+		count_pill.have = int(round(v))
+		count_pill.queue_redraw(), float(have), 0.0, 0.8 * k)
+	await get_tree().create_timer(1.25 * k).timeout
+	if not is_instance_valid(pop):
+		_hold = false
+		return
+	level_sticker.set_level(lvl + 1, lvl + 1 >= engine.tower_max_level(id))
+	pop.punch(level_sticker, 1.6, 0.5 * k)
+	pop.burst(art_at, 0.0)
+	pop.float_text("LEVEL UP!", level_sticker.get_global_rect().get_center() + Vector2(150, 62), Color.WHITE, 0.05 * k, 30)
+	await get_tree().create_timer(1.0 * k).timeout
+	_hold = false
+	pop.set_busy(false)
+	if detail_open and is_instance_valid(pop):
+		_build_detail()
+
+
+func _bump(kind: String) -> void:
+	for tb in main.top_bars:
+		tb.bump(kind)
 
 
 func _do_equip() -> void:

@@ -382,111 +382,34 @@ func close_sheet() -> void:
 		c.queue_free()
 
 
-func _sheet_frame() -> VBoxContainer:
+func _sheet_frame(title: String, banner := PopupKit.PINK) -> VBoxContainer:
 	close_sheet()
 	sheet.visible = true
-	sheet.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.color = Color(0.04, 0.08, 0.12, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(func(e):
-		if e is InputEventMouseButton and e.pressed:
-			close_sheet())
-	sheet.add_child(dim)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	panel.offset_left = 12
-	panel.offset_right = -12
-	panel.offset_bottom = -10
-	var sb := UiKit.style(HeroScreen.PANEL, HeroScreen.PANEL_EDGE, 26, 4)
-	sb.shadow_color = Color(0, 0, 0, 0.3)
-	sb.shadow_size = 3
-	sb.shadow_offset = Vector2(0, 6)
-	sb.content_margin_left = 16
-	sb.content_margin_right = 16
-	sb.content_margin_top = 14
-	sb.content_margin_bottom = 16
-	panel.add_theme_stylebox_override("panel", sb)
-	sheet.add_child(panel)
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-	return box
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pop := PopupKit.Sticker.new(title.to_upper(), banner)
+	pop.closed.connect(close_sheet)
+	sheet.add_child(pop)
+	return pop.body
 
 
-func _sheet_header(box: VBoxContainer, title: String, sub: String, badge: Control) -> void:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	box.add_child(h)
-	h.add_child(badge)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 0)
-	h.add_child(v)
-	var t := Label.new()
-	t.text = title
-	t.add_theme_font_size_override("font_size", 32)
-	t.add_theme_color_override("font_color", HeroScreen.INK)
-	v.add_child(t)
-	var s := Label.new()
-	s.text = sub
-	s.add_theme_font_size_override("font_size", 17)
-	s.add_theme_color_override("font_color", HeroScreen.MUTED)
-	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(s)
-	var x := Button.new()
-	x.text = "×"
-	x.custom_minimum_size = Vector2(46, 46)
-	x.add_theme_font_size_override("font_size", 30)
-	x.add_theme_color_override("font_color", HeroScreen.INK)
-	x.add_theme_color_override("font_hover_color", HeroScreen.INK)
-	x.add_theme_color_override("font_pressed_color", HeroScreen.INK)
-	for st in ["normal", "hover", "pressed", "focus"]:
-		var xs := UiKit.style(Color("d8c18a"), Color("b8955c"), 23, 0)
-		x.add_theme_stylebox_override(st, xs)
-	x.pressed.connect(close_sheet)
-	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	h.add_child(x)
+func _sheet_sub(box: VBoxContainer, text: String) -> void:
+	var s := PopupKit.wrap(PopupKit.label(text, 16, PopupKit.MUTED))
+	box.add_child(s)
 
 
 func show_region_sheet(id: String) -> void:
 	var r: Dictionary = region_by_id[id]
-	var box := _sheet_frame()
-	var badge := GateBadge.new()
-	_sheet_header(box, r.name, r.blurb, badge)
+	var box := _sheet_frame(r.name)
+	_sheet_sub(box, "%s  ·  4 levels  ·  1 town  ·  chests and mini-games" % r.blurb)
 	var thumb := RegionThumb.new()
 	thumb.map = self
 	thumb.region = r
-	thumb.custom_minimum_size = Vector2(0, 110)
+	thumb.custom_minimum_size = Vector2(0, 96)
 	box.add_child(thumb)
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 8)
-	box.add_child(chips)
-	for t in ["4 levels", "1 town", "chests and mini-games"]:
-		var c := Label.new()
-		c.text = t
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.add_theme_font_size_override("font_size", 16)
-		c.add_theme_color_override("font_color", HeroScreen.INK)
-		var cs := UiKit.style(HeroScreen.CARD, HeroScreen.CARD, 12, 0)
-		cs.content_margin_top = 5
-		cs.content_margin_bottom = 5
-		c.add_theme_stylebox_override("normal", cs)
-		chips.add_child(c)
 	if profile.is_open(id):
-		var o := Label.new()
-		o.text = "This region is open."
-		o.add_theme_font_size_override("font_size", 20)
-		o.add_theme_color_override("font_color", HeroScreen.INK)
-		box.add_child(o)
+		box.add_child(PopupKit.label("This region is open.", 20))
 		return
-	var cap := Label.new()
-	cap.text = "TO OPEN THIS REGION"
-	cap.add_theme_font_size_override("font_size", 15)
-	cap.add_theme_color_override("font_color", HeroScreen.MUTED)
-	box.add_child(cap)
+	box.add_child(PopupKit.label("TO OPEN THIS REGION", 14, PopupKit.MUTED))
 	var need_keys := int(world.rules.keyCost)
 	var need_lv := int(r.gateLevel)
 	var ok_k := profile.keys >= need_keys
@@ -494,41 +417,21 @@ func show_region_sheet(id: String) -> void:
 	box.add_child(_req_row("key", "%d key" % need_keys if need_keys == 1 else "%d keys" % need_keys, "Keys are sold in the Shop", profile.keys, need_keys, ok_k, "" if ok_k else "Get keys in Shop"))
 	box.add_child(_req_row("level", "Player level %d" % need_lv, "Earn XP by passing Start", profile.level, need_lv, ok_l, ""))
 	var problem := profile.open_problem(id)
-	var go := Button.new()
-	go.text = "Unlock %s" % r.name
-	go.custom_minimum_size = Vector2(0, 62)
-	go.add_theme_font_size_override("font_size", 26)
 	var can := problem == ""
-	var face := HeroScreen.GOLD_ON if can else Color("cdbf9e")
-	var edge := HeroScreen.GOLD_EDGE if can else Color("a39373")
-	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-		go.add_theme_stylebox_override(st, HeroScreen._edge_button(face if st != "pressed" else face.darkened(0.12), edge))
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		go.add_theme_color_override(c, HeroScreen.INK if can else Color("7c6a4c"))
+	var go := PopupKit.button("UNLOCK", "lime" if can else "dis", 26, 58)
 	go.disabled = not can
 	go.pressed.connect(_do_open.bind(id))
 	box.add_child(go)
 	if not can:
-		var why := Label.new()
-		why.text = problem
+		var why := PopupKit.wrap(PopupKit.label(problem, 15, PopupKit.BAD))
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		why.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		why.add_theme_font_size_override("font_size", 17)
-		why.add_theme_color_override("font_color", Color("c84a3a"))
 		box.add_child(why)
 
 
 func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok: bool, link: String) -> Control:
-	var p := PanelContainer.new()
-	var sb := UiKit.style(HeroScreen.CARD, HeroScreen.CARD_EDGE, 14, 2)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	p.add_theme_stylebox_override("panel", sb)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
-	p.add_child(h)
+	var holder := VBoxContainer.new()
+	holder.add_theme_constant_override("separation", 0)
+	var h := PopupKit.row(holder)
 	var ic := ReqIcon.new()
 	ic.kind = icon
 	h.add_child(ic)
@@ -536,25 +439,13 @@ func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 0)
 	h.add_child(v)
-	var t := Label.new()
-	t.text = title
-	t.add_theme_font_size_override("font_size", 21)
-	t.add_theme_color_override("font_color", HeroScreen.INK)
-	v.add_child(t)
-	var s := Label.new()
-	s.text = sub
-	s.add_theme_font_size_override("font_size", 14)
-	s.add_theme_color_override("font_color", HeroScreen.MUTED)
-	v.add_child(s)
-	var r := VBoxContainer.new()
-	r.add_theme_constant_override("separation", 0)
-	h.add_child(r)
-	var n := Label.new()
-	n.text = "%d / %d" % [have, need]
-	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	n.add_theme_font_size_override("font_size", 23)
-	n.add_theme_color_override("font_color", Color("2f8f4a") if ok else Color("c84a3a"))
-	r.add_child(n)
+	v.add_child(PopupKit.label(title, 20))
+	v.add_child(PopupKit.label(sub, 13, PopupKit.MUTED))
+	var n := PopupKit.label("%d/%d" % [have, need], 22, PopupKit.GOOD if ok else PopupKit.BAD)
+	h.add_child(n)
+	var mark := ReqIcon.new()
+	mark.kind = "ok" if ok else "no"
+	h.add_child(mark)
 	if link != "":
 		var b := Button.new()
 		b.text = link
@@ -562,18 +453,13 @@ func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok
 		b.add_theme_font_size_override("font_size", 14)
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, Color("8a5f12"))
-		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("hover", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("pressed", StyleBoxEmpty.new())
-		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		for st in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		b.pressed.connect(func():
 			close_sheet()
 			open_shop.emit())
-		r.add_child(b)
-	var mark := ReqIcon.new()
-	mark.kind = "ok" if ok else "no"
-	h.add_child(mark)
-	return p
+		holder.add_child(b)
+	return holder
 
 
 func _do_open(id: String) -> void:
@@ -595,89 +481,76 @@ func _do_open(id: String) -> void:
 
 func show_lair_sheet(rid: String, i: int) -> void:
 	var r: Dictionary = region_by_id[rid]
-	var st := lair_state(rid, i)
-	var box := _sheet_frame()
-	var badge := LairBadge.new()
-	badge.state = st
 	var lv: Dictionary = level_at(rid, i)
 	if lv.is_empty():
-		_sheet_header(box, "Lair %d" % (i + 1), "%s · coming soon" % r.name, badge)
-		var l := Label.new()
-		l.text = "This level isn't ready yet. More levels are on the way."
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.add_theme_font_size_override("font_size", 20)
-		l.add_theme_color_override("font_color", HeroScreen.INK)
-		box.add_child(l)
+		var cb := _sheet_frame("Lair %d" % (i + 1))
+		_sheet_sub(cb, "%s  ·  coming soon" % r.name)
+		cb.add_child(PopupKit.wrap(PopupKit.label("This level isn't ready yet. More levels are on the way.", 18)))
 		return
-	_sheet_header(box, lv.node, "%s · node %d of 4" % [r.name, i + 1], badge)
+	var box := _sheet_frame(lv.node)
+	_sheet_sub(box, "%s  ·  node %d of 4" % [r.name, i + 1])
+	# the enemy
 	var names := []
+	var el_name := ""
 	for eid in lv.enemies:
 		for e in data.enemies.enemies:
 			if e.id == eid:
-				names.append("%s (%s)" % [e.name, e.element])
-	# what is new at this node: threats the node before it did not have
+				names.append(e.name)
+				if el_name == "":
+					el_name = String(e.element)
+	var dm: Dictionary = lv.get("demon", {})
+	var er := PopupKit.row(box)
+	var ev := VBoxContainer.new()
+	ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ev.add_theme_constant_override("separation", 0)
+	er.add_child(ev)
+	var title := String(names[0]) if not names.is_empty() else "Enemy"
+	if not dm.is_empty():
+		title += ", the %s" % dm.title
+	ev.add_child(PopupKit.label(title, 20))
+	ev.add_child(PopupKit.label("%s demon  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 14, PopupKit.MUTED))
+	# what to bring: the briefing lines, then what is new at this node
+	box.add_child(PopupKit.label("WHAT TO BRING", 14, PopupKit.MUTED))
+	var loadout: Array = main.engine.state.loadout
+	for line in Threats.briefing(data, lv, loadout):
+		var kind := "ok" if (line.ok and not line.get("tip", false)) else ("no" if not line.ok else "info")
+		box.add_child(_hint_row(kind, str(line.text)))
 	var before: Array = []
 	if i > 0:
 		before = level_at(rid, i - 1).get("threats", [])
 	var fresh: Array = (lv.get("threats", []) as Array).filter(func(t): return not before.has(t))
-	var text := "%s\n\nEnemies: %s\nRounds allowed: %d" % [lv.narrative, ", ".join(names), lv.roundLimit]
 	for t in fresh:
-		text += "\nNEW: " + str(data.enemies.threatInfo.get(t, t))
-	var body := Label.new()
-	body.text = text
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_font_size_override("font_size", 19)
-	body.add_theme_color_override("font_color", HeroScreen.INK)
-	box.add_child(body)
-	# what to bring: the demon's stage, and whether your four towers cover what it does
-	var dm: Dictionary = lv.get("demon", {})
-	if not dm.is_empty():
-		var stage_l := Label.new()
-		var dn := ""
-		for en in data.enemies.enemies:
-			if en.id == lv.enemies[0]:
-				dn = en.name
-		stage_l.text = "%s, form %d of 4: %s" % [dn, int(dm.stage), dm.title]
-		stage_l.add_theme_font_size_override("font_size", 21)
-		stage_l.add_theme_color_override("font_color", HeroScreen.INK)
-		box.add_child(stage_l)
-	var bring := Label.new()
-	bring.text = "WHAT TO BRING"
-	bring.add_theme_font_size_override("font_size", 16)
-	bring.add_theme_color_override("font_color", Color("7c6a4c"))
-	box.add_child(bring)
-	var loadout: Array = main.engine.state.loadout
-	for line in Threats.briefing(data, lv, loadout):
-		var bl := Label.new()
-		bl.text = ("OK  " if line.ok and not line.get("tip", false) else ("!  " if not line.ok else "i  ")) + str(line.text)
-		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		bl.add_theme_font_size_override("font_size", 17)
-		bl.add_theme_color_override("font_color", Color("2e7d3a") if line.ok else Color("b3361f"))
-		box.add_child(bl)
-	var tb := Button.new()
-	tb.text = "Choose your towers"
-	tb.custom_minimum_size = Vector2(0, 50)
-	tb.add_theme_font_size_override("font_size", 22)
+		box.add_child(_hint_row("info", "NEW: " + str(data.enemies.threatInfo.get(t, t))))
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	box.add_child(btns)
+	var tb := PopupKit.button("TOWERS", "white", 22, 58)
 	tb.pressed.connect(func():
 		close_sheet()
 		main._show_panel("towers"))
-	box.add_child(tb)
+	btns.add_child(tb)
 	var open: bool = main.node_open(lv.id)
-	var go := Button.new()
-	go.text = ("Play again" if main.cleared.has(lv.id) else "Play") if open else "Locked: clear the earlier node first"
+	var go := PopupKit.button(("PLAY AGAIN" if main.cleared.has(lv.id) else "PLAY") if open else "LOCKED", "yel" if open else "dis", 26, 58)
+	go.size_flags_stretch_ratio = 1.3
 	go.disabled = not open
-	go.custom_minimum_size = Vector2(0, 62)
-	go.add_theme_font_size_override("font_size", 26)
-	var face := HeroScreen.GOLD_ON if open else Color("cdbf9e")
-	var edge := HeroScreen.GOLD_EDGE if open else Color("a39373")
-	for s in ["normal", "hover", "pressed", "disabled", "focus"]:
-		go.add_theme_stylebox_override(s, HeroScreen._edge_button(face if s != "pressed" else face.darkened(0.12), edge))
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-		go.add_theme_color_override(c, HeroScreen.INK if open else Color("7c6a4c"))
 	go.pressed.connect(func():
 		close_sheet()
 		play_level.emit(lv.id))
-	box.add_child(go)
+	btns.add_child(go)
+	if not open:
+		var why := PopupKit.wrap(PopupKit.label("Clear the earlier node first.", 15, PopupKit.BAD))
+		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(why)
+
+
+func _hint_row(kind: String, text: String) -> Control:
+	var holder := VBoxContainer.new()
+	var h := PopupKit.row(holder)
+	var m := ReqIcon.new()
+	m.kind = kind
+	h.add_child(m)
+	h.add_child(PopupKit.wrap(PopupKit.label(text, 15)))
+	return holder
 
 
 # ------------------------------------------------------------------ the land (drawn once, then moved and scaled as a whole)
@@ -1095,6 +968,10 @@ class ReqIcon extends Control:
 			"ok":
 				draw_circle(c, 11.0, Color("2f8f4a"))
 				draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1.5, 4), c + Vector2(5.5, -4)]), Color.WHITE, 3.0, true)
+			"info":
+				draw_circle(c, 11.0, Color("2b7bff"))
+				draw_circle(c + Vector2(0, -5), 1.8, Color.WHITE)
+				draw_line(c + Vector2(0, -1), c + Vector2(0, 6), Color.WHITE, 3.0, true)
 			"no":
 				draw_circle(c, 11.0, Color("c84a3a"))
 				draw_line(c + Vector2(-4, -4), c + Vector2(4, 4), Color.WHITE, 3.0, true)
