@@ -147,7 +147,9 @@ func _ready() -> void:
 	_start_level("level_01", {})
 	if OS.has_feature("web"):
 		var mode := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('autokill') || ''"))
-		if mode == "2":
+		if mode == "3":
+			_autowins()
+		elif mode == "2":
 			_autoplay()
 		elif mode != "":
 			_autokill()
@@ -872,6 +874,7 @@ func _mem() -> String:
 ## Adds a timestamped line to the on-screen debug log (the last 14 lines are shown). Logging only.
 func _dbg(msg: String) -> void:
 	dbg_lines.append("%.1f %s" % [Time.get_ticks_msec() / 1000.0, msg])
+	print("DBG ", msg)
 	if dbg_lines.size() > 14:
 		dbg_lines.pop_front()
 	# kept in the browser's storage, so if the page freezes the last steps are still there after a reload
@@ -2125,7 +2128,7 @@ func _update_unlock_hint() -> void:
 		hint_tile = want
 		if want >= 0:
 			var br: Node3D = pads[want].brackets
-			hint_tween = create_tween().set_loops()
+			hint_tween = br.create_tween().set_loops()  # bound to the pad brackets so it ends if they are deleted
 			hint_tween.tween_property(br, "scale", Vector3(1.22, 1.0, 1.22), 0.45).set_trans(Tween.TRANS_SINE)
 			hint_tween.tween_property(br, "scale", Vector3(0.92, 1.0, 0.92), 0.45).set_trans(Tween.TRANS_SINE)
 	if show:
@@ -3990,7 +3993,8 @@ func _check_end() -> void:
 			seg.add_theme_stylebox_override("panel", UiKit.style(col, Color("0e0e12"), 6, 3))
 			end_segments.add_child(seg)
 			if col == Color("ff2d95"):
-				var blink := create_tween().set_loops()
+				# bound to the segment: a looping tween left running on a deleted node spins forever in release builds
+				var blink := seg.create_tween().set_loops()
 				blink.tween_property(seg, "modulate:a", 0.45, 0.5)
 				blink.tween_property(seg, "modulate:a", 1.0, 0.5)
 		end_progress.visible = true
@@ -4226,11 +4230,16 @@ func _flat_button(b: Button, col: Color, font: int) -> void:
 func _end_intro() -> void:
 	_dbg("popup intro start")
 	await get_tree().process_frame
+	_dbg("intro frame 1")
 	await get_tree().process_frame
+	_dbg("intro frame 2")
 	end_scroll.custom_minimum_size.y = minf(end_rows.get_combined_minimum_size().y, 500.0)
 	end_panel.reset_size()
+	_dbg("intro reset size")
 	await get_tree().process_frame
+	_dbg("intro frame 3")
 	await get_tree().process_frame
+	_dbg("intro frame 4")
 	# centre it on the screen, a little above the middle so the headline has room
 	var vs := get_viewport().get_visible_rect().size
 	end_panel.position = Vector2((vs.x - end_panel.size.x) * 0.5, (vs.y - end_panel.size.y) * 0.5 - 20.0)
@@ -4475,3 +4484,37 @@ func _cheat_node2() -> void:
 	engine.state.gold = 1000
 	refresh()
 	_say("Cheat: node 2 with 1000 gold.")
+
+
+## Diagnostics only (web, ?autokill=3): wins node 2 three times in a row, collecting each time, and reports frames and memory.
+func _autowins() -> void:
+	await get_tree().create_timer(3.0).timeout
+	for win in 3:
+		_start_level("level_02", {})
+		_show_panel("board")
+		await get_tree().create_timer(1.0).timeout
+		engine.state.gold = 9999
+		var i := 0
+		for t in engine.state.pads:
+			engine.state.pads[t].unlocked = true
+			engine.state.pads[t].level = 2
+			engine.state.pads[t].weapon = ["w_fire", "w_water", "w_shock", "w_air", "w_water2", "w_air2", "w_shock2", "w_fire2"][i % 8]
+			i += 1
+		engine.state.enemies[0].life = 150
+		engine.state.enemies[0].max_life = 150
+		refresh()
+		var guard := 0
+		while engine.state.status == "playing" and guard < 40:
+			guard += 1
+			do_roll(1 + randi() % 6)
+			while busy:
+				await get_tree().process_frame
+			await get_tree().create_timer(0.3).timeout
+		print("AUTOWIN ", win + 1, ": status=", engine.state.status, " rolls=", guard, " frames=", Engine.get_process_frames(), " ", _mem())
+		for k in 8:
+			await get_tree().create_timer(1.0).timeout
+			print("AUTOWIN ", win + 1, ": +", k + 1, "s popup=", end_panel.visible, " frames=", Engine.get_process_frames())
+		if end_panel.visible:
+			await _on_end_pressed(true)
+		print("AUTOWIN ", win + 1, ": collected ", _mem())
+	print("AUTOWIN: all done")
