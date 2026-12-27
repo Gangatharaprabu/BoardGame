@@ -120,6 +120,8 @@ var end_rows: VBoxContainer
 var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
+var dbg_label: Label
+var dbg_event := ""  # the event being played back, for hang diagnosis
 var _in_playback := false
 var end_scroll: ScrollContainer
 var end_dim: ColorRect
@@ -846,6 +848,8 @@ func _fit_camera() -> void:
 
 func _process(delta: float) -> void:
 	_process_twox()
+	if dbg_label != null:
+		dbg_label.text = "%s  %s  %dfps  %s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), engine.state.status]
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -1256,6 +1260,14 @@ func _build_ui() -> void:
 	banner.grow_vertical = Control.GROW_DIRECTION_BOTH
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(banner)
+
+	# a tiny readout of what the roll playback is doing, so a stall can be reported exactly
+	dbg_label = Label.new()
+	dbg_label.position = Vector2(8, 96)
+	dbg_label.add_theme_font_size_override("font_size", 13)
+	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	dbg_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(dbg_label)
 
 	log_label = Label.new()
 	log_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -2666,6 +2678,7 @@ func _play(events: Array) -> void:
 	_callouts.clear()
 	_summoned = false
 	for e in events:
+		dbg_event = str(e.type)
 		vfx.stain_mult = 1.25 if str(e.type) in ["weapon_fire", "enemy_hit", "enemy_defeated", "minion_hit", "minion_defeated"] else 1.0
 		match e.type:
 			"roll":
