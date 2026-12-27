@@ -121,6 +121,7 @@ var end_progress: Label
 var end_segments: HBoxContainer
 var end_busy := false
 var dbg_label: Label
+var dbg_lines: Array = []
 var dbg_event := ""  # the event being played back, for hang diagnosis
 var _in_playback := false
 var end_scroll: ScrollContainer
@@ -848,10 +849,17 @@ func _fit_camera() -> void:
 		cam.size = VIEW_WIDTH / zoom
 
 
+## Adds a timestamped line to the on-screen debug log (the last 14 lines are shown). Logging only.
+func _dbg(msg: String) -> void:
+	dbg_lines.append("%.1f %s" % [Time.get_ticks_msec() / 1000.0, msg])
+	if dbg_lines.size() > 14:
+		dbg_lines.pop_front()
+
+
 func _process(delta: float) -> void:
 	_process_twox()
 	if dbg_label != null:
-		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status]
+		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, "\n".join(dbg_lines)]
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -1266,7 +1274,7 @@ func _build_ui() -> void:
 	# a tiny readout of what the roll playback is doing, so a stall can be reported exactly
 	dbg_label = Label.new()
 	dbg_label.position = Vector2(8, 96)
-	dbg_label.add_theme_font_size_override("font_size", 13)
+	dbg_label.add_theme_font_size_override("font_size", 12)
 	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	dbg_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dbg_label)
@@ -2653,7 +2661,9 @@ func do_roll(forced := 0) -> void:
 				dust_label.text = str(engine.state.sundust)
 				vfx.float_text(DICE_REST + Vector3(0, 1.6, 0), "RE-ROLL", Color("d9b8ff"), 44)
 				await _roll_dice(int(engine.state.pending_roll))
+	_dbg("roll: playback start")
 	await _play(engine.roll(forced))
+	_dbg("roll: playback returned")
 	busy = false
 	banner.text = ""
 	refresh()
@@ -2681,6 +2691,7 @@ func _play(events: Array) -> void:
 	_summoned = false
 	for e in events:
 		dbg_event = str(e.type)
+		_dbg("event " + dbg_event)
 		vfx.stain_mult = 1.25 if str(e.type) in ["weapon_fire", "enemy_hit", "enemy_defeated", "minion_hit", "minion_defeated"] else 1.0
 		match e.type:
 			"roll":
@@ -2859,6 +2870,7 @@ func _play(events: Array) -> void:
 	_sync_chests()
 	_update_boss_tags()
 	_in_playback = false
+	_dbg("playback finished")
 
 
 # --- enemy throws hazards onto the board
@@ -3272,10 +3284,12 @@ func _finisher() -> void:
 		return
 	var base := cam.size
 	Engine.time_scale = 0.25
+	_dbg("finisher: ts 0.25")
 	var tw: Tween = create_tween()
 	tw.tween_property(cam, "size", base * 0.86, 0.05)  # tweens run in game time, which is slowed to 25%
 	await get_tree().create_timer(0.95, true, false, true).timeout
 	Engine.time_scale = 1.0
+	_dbg("finisher: ts back to 1.0")
 	var tb := create_tween()
 	tb.tween_property(cam, "size", base, 0.3)
 
@@ -3864,6 +3878,7 @@ func _check_end() -> void:
 	var s := engine.state
 	if s.status == "playing":
 		return
+	_dbg("check_end: %s, showing popup" % s.status)
 	end_panel.visible = true
 	end_panel.modulate.a = 0.0
 	end_scroll.custom_minimum_size.y = 0
@@ -4044,8 +4059,10 @@ func _on_end_pressed(_to_map := false) -> void:
 ## The boss and every minion burst where they stand; their parts fall and lie on the floor until the KILL is tapped.
 func _finale_burst(idx: int) -> void:
 	dbg_event = "burst:slowmo"
+	_dbg("burst start")
 	await _finisher()
 	dbg_event = "burst:parts"
+	_dbg("slowmo done ts=%.2f" % Engine.time_scale)
 	var en: Dictionary = enemy_nodes[idx]
 	var elem: String = engine.state.enemies[idx].element
 	var col := vfx.color_of(elem)
@@ -4058,6 +4075,7 @@ func _finale_burst(idx: int) -> void:
 	vfx.camera_shake(cam, 0.6, 0.45)
 	_spawn_model_parts(en.node, 2.1)
 	dbg_event = "burst:minions"
+	_dbg("boss parts spawned: %d pieces" % finale_parts.size())
 	(en.node as Node3D).visible = false
 	for uid in minion_nodes.keys():
 		var mn: Dictionary = minion_nodes[uid]
@@ -4067,7 +4085,9 @@ func _finale_burst(idx: int) -> void:
 		node.queue_free()
 	minion_nodes.clear()
 	dbg_event = "burst:settle"
+	_dbg("minion parts spawned: %d pieces total" % finale_parts.size())
 	await _wait(1.5)  # the pieces land and lie there, then the win popup comes straight in
+	_dbg("settle wait done")
 
 
 func _spawn_parts(origin: Vector3, count: int, smin: float, smax: float, colors: Array, radius: float) -> void:
@@ -4125,6 +4145,7 @@ func _flat_button(b: Button, col: Color, font: int) -> void:
 
 ## Pop the panel in, stamp the headline onto it and settle the badge, like the reference.
 func _end_intro() -> void:
+	_dbg("popup intro start")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	end_scroll.custom_minimum_size.y = minf(end_rows.get_combined_minimum_size().y, 500.0)
@@ -4134,6 +4155,7 @@ func _end_intro() -> void:
 	# centre it on the screen, a little above the middle so the headline has room
 	var vs := get_viewport().get_visible_rect().size
 	end_panel.position = Vector2((vs.x - end_panel.size.x) * 0.5, (vs.y - end_panel.size.y) * 0.5 - 20.0)
+	_dbg("popup intro laid out")
 	end_panel.scale = Vector2.ONE
 	end_panel.pivot_offset = end_panel.size * 0.5
 	var pr := end_panel.get_global_rect()
