@@ -40,6 +40,20 @@ static func box(col: Color, radius := 12, width := 3, shadow := 0) -> StyleBoxFl
 	return sb
 
 
+## The game's popup font (Nunito, extra bold) as a theme, so a popup looks the same wherever it is added.
+static var _font_theme: Theme
+
+
+static func font_theme() -> Theme:
+	if _font_theme == null:
+		var fv := FontVariation.new()
+		fv.base_font = load("res://assets/fonts/Nunito.ttf")
+		fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 800}
+		_font_theme = Theme.new()
+		_font_theme.default_font = fv
+	return _font_theme
+
+
 static func label(text: String, size: int, color := INK) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -433,6 +447,7 @@ class Sticker extends Control:
 	func _init(title: String, banner_color := PopupKit.PINK, closable := true, width := 520.0) -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
+		theme = PopupKit.font_theme()
 		dim = ColorRect.new()
 		dim.color = Color(0, 0, 0, 0.7)
 		dim.set_anchors_preset(Control.PRESET_FULL_RECT)

@@ -43,12 +43,7 @@ func setup(m: Node) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	offset_bottom = -108
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var fv := FontVariation.new()
-	fv.base_font = load("res://assets/fonts/Nunito.ttf")
-	fv.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("weight"): 800}
-	var th := Theme.new()
-	th.default_font = fv
-	theme = th
+	theme = PopupKit.font_theme()
 	var sky := ColorRect.new()
 	sky.color = Color("2e3331")
 	sky.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -94,7 +89,7 @@ func setup(m: Node) -> void:
 	col.add_child(scroll)
 	page = VBoxContainer.new()
 	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.add_theme_constant_override("separation", 30)
+	page.add_theme_constant_override("separation", 40)
 	scroll.add_child(page)
 	scroll.get_v_scroll_bar().value_changed.connect(func(_v): _follow())
 	visible = false
@@ -114,7 +109,7 @@ func rebuild() -> void:
 	for k in ["packs", "exchange", "bags"]:
 		var v := VBoxContainer.new()
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_theme_constant_override("separation", 12)
+		v.add_theme_constant_override("separation", 18)
 		page.add_child(v)
 		sections[k] = v
 		content = v
@@ -217,10 +212,10 @@ func _ribbon(parent: Control, title: String, sub: String, blue: bool) -> void:
 		var ss := PopupKit.box(Color(0, 0, 0, 0.4), 10, 0, 0)
 		ss.content_margin_left = 20
 		ss.content_margin_right = 20
-		ss.content_margin_top = 2
-		ss.content_margin_bottom = 3
+		ss.content_margin_top = 3
+		ss.content_margin_bottom = 5
 		strip.add_theme_stylebox_override("panel", ss)
-		var l := PopupKit.label(sub, 15, Color("e8e2c8"))
+		var l := PopupKit.label(sub, 18, Color("e8e2c8"))
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		strip.add_child(l)
 		parent.add_child(strip)
@@ -234,14 +229,14 @@ func _gap(parent: Control, h: int) -> void:
 
 
 ## A small gold (or white) pill that sits under an icon and holds its amount.
-func _pill(text: String, white := false, fs := 17) -> Control:
+func _pill(text: String, white := false, fs := 20) -> Control:
 	var pc := PanelContainer.new()
 	pc.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var sb := PopupKit.box(Color.WHITE if white else Color("ffd45a"), 10, 3, 2)
 	sb.content_margin_left = 9
 	sb.content_margin_right = 9
-	sb.content_margin_top = 0
-	sb.content_margin_bottom = 1
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 2
 	pc.add_theme_stylebox_override("panel", sb)
 	var l := PopupKit.label(text, fs)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -271,12 +266,14 @@ func _banner(parent: Control, col: Color, title: String, gives: Array, towers: A
 	var sb := PopupKit.box(col.lerp(Color.WHITE, 0.4), 14, 5, 0)
 	sb.corner_radius_bottom_left = 0
 	sb.corner_radius_bottom_right = 0
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 10
+	sb.content_margin_top = 12
+	sb.content_margin_bottom = 16
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
 	pc.add_theme_stylebox_override("panel", sb)
 	wrap.add_child(pc)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
+	v.add_theme_constant_override("separation", 8)
 	pc.add_child(v)
 	var nm := Label.new()
 	nm.text = title
@@ -287,7 +284,7 @@ func _banner(parent: Control, col: Color, title: String, gives: Array, towers: A
 		v.add_child(_cap("YOU GET"))
 		var g := HBoxContainer.new()
 		g.alignment = BoxContainer.ALIGNMENT_CENTER
-		g.add_theme_constant_override("separation", 16)
+		g.add_theme_constant_override("separation", 22)
 		for x in gives:
 			g.add_child(_icon_pill(x[0], x[1], 56))
 		v.add_child(g)
@@ -295,12 +292,12 @@ func _banner(parent: Control, col: Color, title: String, gives: Array, towers: A
 	_gap(v, 12)
 	var tr := HBoxContainer.new()
 	tr.alignment = BoxContainer.ALIGNMENT_CENTER
-	tr.add_theme_constant_override("separation", 8)
+	tr.add_theme_constant_override("separation", 12)
 	for x in towers:
 		var c := VBoxContainer.new()
 		c.add_theme_constant_override("separation", -8)
 		c.add_child(_tower(x[0], tower_px))
-		c.add_child(_pill("x%d cards" % int(x[1]), true, 17))
+		c.add_child(_pill("x%d cards" % int(x[1]), true, 20))
 		tr.add_child(c)
 	v.add_child(tr)
 	var strip := PanelContainer.new()
@@ -309,8 +306,8 @@ func _banner(parent: Control, col: Color, title: String, gives: Array, towers: A
 	ss.corner_radius_top_right = 0
 	ss.content_margin_left = 12
 	ss.content_margin_right = 12
-	ss.content_margin_top = 6
-	ss.content_margin_bottom = 8
+	ss.content_margin_top = 10
+	ss.content_margin_bottom = 12
 	strip.add_theme_stylebox_override("panel", ss)
 	wrap.add_child(strip)
 	var h := HBoxContainer.new()
@@ -320,7 +317,7 @@ func _banner(parent: Control, col: Color, title: String, gives: Array, towers: A
 
 
 func _cap(text: String) -> Label:
-	var l := PopupKit.label(text, 13, Color("3b3322"))
+	var l := PopupKit.label(text, 17, Color("3b3322"))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 
@@ -389,7 +386,7 @@ func _card(parent: Control, top: Color = Color.WHITE) -> VBoxContainer:
 	sb.border_color = Color.BLACK if top == Color.WHITE else top
 	p.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 	parent.add_child(p)
 	return v
@@ -463,8 +460,8 @@ func _packs() -> void:
 	if not shop.starter_bought:
 		var p: Dictionary = shop.pack("starter")
 		var strip := _banner(content, Color("ffd400"), "STARTER DEAL", _gives(p), _towers(p), 84)
-		var ot := PopupKit.label("ONE TIME\nONLY", 14, Color.WHITE)
-		ot.custom_minimum_size = Vector2(80, 0)
+		var ot := PopupKit.label("ONE TIME\nONLY", 18, Color.WHITE)
+		ot.custom_minimum_size = Vector2(96, 0)
 		strip.add_child(ot)
 		var b := _price("money", p.price)
 		b.pressed.connect(_buy_pack.bind(p.id))
@@ -477,7 +474,7 @@ func _packs() -> void:
 		var b2 := _price("money", p2.price)
 		b2.pressed.connect(_buy_pack.bind(p2.id))
 		strip2.add_child(b2)
-		_gap(content, 12)
+		_gap(content, 20)
 	_ribbon(content, "SPRAY", "Only here, or from play", true)
 	_sizes("sundust", "dust", shop.cfg.spraySizes)
 	_gap(content, 8)
@@ -506,7 +503,7 @@ func _towers(p: Dictionary) -> Array:
 ## Three cards a row: a big picture, the amount, the price. `big` scales the picture with the size of the bundle.
 func _sizes(kind: String, icon: String, sizes: Array) -> void:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 12)
 	content.add_child(row)
 	for i in sizes.size():
 		var s: Dictionary = sizes[i]
@@ -517,7 +514,7 @@ func _sizes(kind: String, icon: String, sizes: Array) -> void:
 		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(c)
 		if String(s.bonus) != "":
-			var bn := PopupKit.label(String(s.bonus), 15, PopupKit.GOOD)
+			var bn := PopupKit.label(String(s.bonus), 19, PopupKit.GOOD)
 			bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(bn)
 		else:
@@ -571,7 +568,7 @@ func _exchange() -> void:
 		var t := _tower(o.id, 110)
 		t.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(t)
-		var nm := PopupKit.label(String(e.weapon_def(o.id).name), 17)
+		var nm := PopupKit.label(String(e.weapon_def(o.id).name), 20)
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(nm)
 		var cn := PopupKit.label("x%d cards" % int(o.amount), 24)
@@ -613,8 +610,8 @@ func _exchange() -> void:
 func _grid(cols: int) -> GridContainer:
 	var g := GridContainer.new()
 	g.columns = cols
-	g.add_theme_constant_override("h_separation", 10)
-	g.add_theme_constant_override("v_separation", 10)
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 14)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(g)
 	return g
@@ -650,7 +647,7 @@ func _bags() -> void:
 		var sb := _price("dust", _n(int(cfg.spray)), e.state.sundust >= int(cfg.spray))
 		sb.pressed.connect(func(): _bag(el, true))
 		strip.add_child(sb)
-		_gap(content, 12)
+		_gap(content, 20)
 
 
 func _bag(el: String, spray: bool) -> void:
