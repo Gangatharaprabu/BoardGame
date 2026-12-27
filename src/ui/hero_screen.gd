@@ -781,7 +781,7 @@ func _build_detail() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
 	head.add_child(left)
-	var big := ItemCell.new(Vector2(104, 104))
+	var big := ItemCell.new(Vector2(160, 160))
 	big.show_pill = false
 	big.plain = true
 	big.set_info(_info(id), d.slot)
@@ -789,7 +789,7 @@ func _build_detail() -> void:
 	left.add_child(big)
 	art_tile = big
 	level_sticker = PopupKit.LevelSticker.new(lvl, maxed)
-	level_sticker.custom_minimum_size = Vector2(104, 62)
+	level_sticker.custom_minimum_size = Vector2(160, 94)
 	left.add_child(level_sticker)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -810,10 +810,10 @@ func _build_detail() -> void:
 		count_pill = PopupKit.CountPill.new(0, 1, "scroll", true)
 		info.add_child(count_pill)
 	else:
-		info.add_child(PopupKit.label("SCROLLS FOR LEVEL %d" % (lvl + 1), 15, PopupKit.MUTED))
+		info.add_child(PopupKit.label("SCROLLS FOR LEVEL %d" % (lvl + 1), 19, PopupKit.MUTED))
 		count_pill = PopupKit.CountPill.new(have, need, "scroll")
 		info.add_child(count_pill)
-		var hv := PopupKit.label("You have %d  ·  need %d" % [have, need], 15, PopupKit.GOOD if have >= need else PopupKit.BAD)
+		var hv := PopupKit.label("You have %d  ·  need %d" % [have, need], 20, PopupKit.GOOD if have >= need else PopupKit.BAD)
 		info.add_child(hv)
 		have_label = hv
 
@@ -822,7 +822,7 @@ func _build_detail() -> void:
 	if engine.state.hero.gear.has(d.slot):
 		worn_id = engine.state.hero.gear[d.slot].id
 	if not equipped and worn_id != "":
-		box.add_child(PopupKit.label("CHANGE VS WHAT YOU WEAR NOW", 14, PopupKit.MUTED))
+		box.add_child(PopupKit.label("CHANGE VS WHAT YOU WEAR NOW", 18, PopupKit.MUTED))
 	var vis := PanelContainer.new()
 	vis.add_theme_stylebox_override("panel", PopupKit.box(Color.WHITE, 12, 3, 0))
 	box.add_child(vis)
@@ -869,7 +869,7 @@ func _build_detail() -> void:
 	btns.add_theme_constant_override("separation", 10)
 	box.add_child(btns)
 	if maxed:
-		up_btn = PopupKit.button("MAXED", "dis", 20, 64)
+		up_btn = PopupKit.button("MAXED", "dis", 28, 84)
 	else:
 		var gcost := engine.item_upgrade_cost(id)
 		up_btn = PopupKit.cost_button("UPGRADE", gcost, _can_upgrade(id), engine.state.gold >= gcost)
@@ -877,9 +877,9 @@ func _build_detail() -> void:
 	btns.add_child(up_btn)
 	var eq: Button
 	if equipped:
-		eq = PopupKit.button("UNEQUIP", "brown", 20, 64)
+		eq = PopupKit.button("UNEQUIP", "brown", 28, 84)
 	else:
-		eq = PopupKit.button("EQUIP", "lime", 22, 64)
+		eq = PopupKit.button("EQUIP", "lime", 30, 84)
 	eq.pressed.connect(_do_equip)
 	btns.add_child(eq)
 

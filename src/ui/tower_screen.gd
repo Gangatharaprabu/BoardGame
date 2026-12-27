@@ -579,7 +579,7 @@ func _build_detail() -> void:
 	var left := VBoxContainer.new()
 	left.add_theme_constant_override("separation", 6)
 	head.add_child(left)
-	var big := TowerCard.new(Vector2(104, 104))
+	var big := TowerCard.new(Vector2(160, 160))
 	big.plain = true
 	big.info = _info(id)
 	big.info["placed"] = false
@@ -587,7 +587,7 @@ func _build_detail() -> void:
 	left.add_child(big)
 	art_tile = big
 	level_sticker = PopupKit.LevelSticker.new(shown_lvl, maxed, not owned)
-	level_sticker.custom_minimum_size = Vector2(104, 62)
+	level_sticker.custom_minimum_size = Vector2(160, 94)
 	left.add_child(level_sticker)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -600,12 +600,12 @@ func _build_detail() -> void:
 	PopupKit.pill(pills, String(d.element).capitalize(), EL_COLOR[d.element], PopupKit.INK, HeroScreen.tex("el_" + String(d.element)))
 	count_pill = null
 	if not owned:
-		info.add_child(PopupKit.wrap(PopupKit.label("Not found yet. Find its card on the board.", 17, PopupKit.MUTED)))
+		info.add_child(PopupKit.wrap(PopupKit.label("Not found yet. Find its card on the board.", 22, PopupKit.MUTED)))
 	elif maxed:
 		count_pill = PopupKit.CountPill.new(0, 1, "arrow", true)
 		info.add_child(count_pill)
 	else:
-		info.add_child(PopupKit.label("CARDS FOR LEVEL %d" % (lvl + 1), 15, PopupKit.MUTED))
+		info.add_child(PopupKit.label("CARDS FOR LEVEL %d" % (lvl + 1), 19, PopupKit.MUTED))
 		count_pill = PopupKit.CountPill.new(engine.tower_cards(id), engine.tower_card_cost(id), "arrow")
 		info.add_child(count_pill)
 
@@ -640,10 +640,10 @@ func _build_detail() -> void:
 	box.add_child(btns)
 	up_btn = null
 	if not owned:
-		btns.add_child(PopupKit.button("LOCKED", "dis", 20))
+		btns.add_child(PopupKit.button("LOCKED", "dis", 28))
 		return
 	if maxed:
-		up_btn = PopupKit.button("MAXED", "dis", 20, 64)
+		up_btn = PopupKit.button("MAXED", "dis", 28, 84)
 	else:
 		var gcost := engine.tower_gold_cost(id)
 		up_btn = PopupKit.cost_button("UPGRADE", gcost, _can_upgrade(id), engine.state.gold >= gcost)
@@ -651,10 +651,10 @@ func _build_detail() -> void:
 	btns.add_child(up_btn)
 	var eq: Button
 	if engine.in_loadout(id):
-		eq = PopupKit.button("ON BOARD", "brown", 18, 64)
+		eq = PopupKit.button("ON BOARD", "brown", 24, 84)
 		eq.disabled = true
 	else:
-		eq = PopupKit.button("EQUIP", "lime", 22, 64)
+		eq = PopupKit.button("EQUIP", "lime", 30, 84)
 		eq.pressed.connect(_do_equip)
 	btns.add_child(eq)
 

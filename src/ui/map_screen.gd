@@ -393,7 +393,7 @@ func _sheet_frame(title: String, banner := PopupKit.PINK) -> VBoxContainer:
 
 
 func _sheet_sub(box: VBoxContainer, text: String) -> void:
-	var s := PopupKit.wrap(PopupKit.label(text, 16, PopupKit.MUTED))
+	var s := PopupKit.wrap(PopupKit.label(text, 21, PopupKit.MUTED))
 	box.add_child(s)
 
 
@@ -404,12 +404,12 @@ func show_region_sheet(id: String) -> void:
 	var thumb := RegionThumb.new()
 	thumb.map = self
 	thumb.region = r
-	thumb.custom_minimum_size = Vector2(0, 96)
+	thumb.custom_minimum_size = Vector2(0, 130)
 	box.add_child(thumb)
 	if profile.is_open(id):
-		box.add_child(PopupKit.label("This region is open.", 20))
+		box.add_child(PopupKit.label("This region is open.", 26))
 		return
-	box.add_child(PopupKit.label("TO OPEN THIS REGION", 14, PopupKit.MUTED))
+	box.add_child(PopupKit.label("TO OPEN THIS REGION", 18, PopupKit.MUTED))
 	var need_keys := int(world.rules.keyCost)
 	var need_lv := int(r.gateLevel)
 	var ok_k := profile.keys >= need_keys
@@ -418,12 +418,12 @@ func show_region_sheet(id: String) -> void:
 	box.add_child(_req_row("level", "Player level %d" % need_lv, "Earn XP by passing Start", profile.level, need_lv, ok_l, ""))
 	var problem := profile.open_problem(id)
 	var can := problem == ""
-	var go := PopupKit.button("UNLOCK", "lime" if can else "dis", 26, 58)
+	var go := PopupKit.button("UNLOCK", "lime" if can else "dis", 32, 78)
 	go.disabled = not can
 	go.pressed.connect(_do_open.bind(id))
 	box.add_child(go)
 	if not can:
-		var why := PopupKit.wrap(PopupKit.label(problem, 15, PopupKit.BAD))
+		var why := PopupKit.wrap(PopupKit.label(problem, 20, PopupKit.BAD))
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(why)
 
@@ -439,9 +439,9 @@ func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 0)
 	h.add_child(v)
-	v.add_child(PopupKit.label(title, 20))
-	v.add_child(PopupKit.label(sub, 13, PopupKit.MUTED))
-	var n := PopupKit.label("%d/%d" % [have, need], 22, PopupKit.GOOD if ok else PopupKit.BAD)
+	v.add_child(PopupKit.label(title, 26))
+	v.add_child(PopupKit.label(sub, 17, PopupKit.MUTED))
+	var n := PopupKit.label("%d/%d" % [have, need], 29, PopupKit.GOOD if ok else PopupKit.BAD)
 	h.add_child(n)
 	var mark := ReqIcon.new()
 	mark.kind = "ok" if ok else "no"
@@ -450,7 +450,7 @@ func _req_row(icon: String, title: String, sub: String, have: int, need: int, ok
 		var b := Button.new()
 		b.text = link
 		b.flat = true
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 19)
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, Color("8a5f12"))
 		for st in ["normal", "hover", "pressed", "focus"]:
@@ -485,7 +485,7 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	if lv.is_empty():
 		var cb := _sheet_frame("Lair %d" % (i + 1))
 		_sheet_sub(cb, "%s  ·  coming soon" % r.name)
-		cb.add_child(PopupKit.wrap(PopupKit.label("This level isn't ready yet. More levels are on the way.", 18)))
+		cb.add_child(PopupKit.wrap(PopupKit.label("This level isn't ready yet. More levels are on the way.", 23)))
 		return
 	var box := _sheet_frame(lv.node)
 	_sheet_sub(box, "%s  ·  node %d of 4" % [r.name, i + 1])
@@ -509,10 +509,10 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	var title := String(names[0]) if not names.is_empty() else "Enemy"
 	if not dm.is_empty():
 		title += ", the %s" % dm.title
-	ev.add_child(PopupKit.label(title, 20))
-	ev.add_child(PopupKit.label("%s demon  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 14, PopupKit.MUTED))
+	ev.add_child(PopupKit.label(title, 26))
+	ev.add_child(PopupKit.label("%s demon  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 18, PopupKit.MUTED))
 	# what to bring: the briefing lines, then what is new at this node
-	box.add_child(PopupKit.label("WHAT TO BRING", 14, PopupKit.MUTED))
+	box.add_child(PopupKit.label("WHAT TO BRING", 18, PopupKit.MUTED))
 	var loadout: Array = main.engine.state.loadout
 	for line in Threats.briefing(data, lv, loadout):
 		var kind := "ok" if (line.ok and not line.get("tip", false)) else ("no" if not line.ok else "info")
@@ -526,13 +526,13 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	box.add_child(btns)
-	var tb := PopupKit.button("TOWERS", "white", 22, 58)
+	var tb := PopupKit.button("TOWERS", "white", 28, 78)
 	tb.pressed.connect(func():
 		close_sheet()
 		main._show_panel("towers"))
 	btns.add_child(tb)
 	var open: bool = main.node_open(lv.id)
-	var go := PopupKit.button(("PLAY AGAIN" if main.cleared.has(lv.id) else "PLAY") if open else "LOCKED", "yel" if open else "dis", 26, 58)
+	var go := PopupKit.button(("PLAY AGAIN" if main.cleared.has(lv.id) else "PLAY") if open else "LOCKED", "yel" if open else "dis", 32, 78)
 	go.size_flags_stretch_ratio = 1.3
 	go.disabled = not open
 	go.pressed.connect(func():
@@ -540,7 +540,7 @@ func show_lair_sheet(rid: String, i: int) -> void:
 		play_level.emit(lv.id))
 	btns.add_child(go)
 	if not open:
-		var why := PopupKit.wrap(PopupKit.label("Clear the earlier node first.", 15, PopupKit.BAD))
+		var why := PopupKit.wrap(PopupKit.label("Clear the earlier node first.", 20, PopupKit.BAD))
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(why)
 
@@ -551,7 +551,7 @@ func _hint_row(kind: String, text: String) -> Control:
 	var m := ReqIcon.new()
 	m.kind = kind
 	h.add_child(m)
-	h.add_child(PopupKit.wrap(PopupKit.label(text, 15)))
+	h.add_child(PopupKit.wrap(PopupKit.label(text, 20)))
 	return holder
 
 

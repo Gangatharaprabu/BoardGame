@@ -78,8 +78,8 @@ static func pill(parent: Control, text: String, bg: Color, fg := INK, icon: Text
 	h.add_theme_constant_override("separation", 4)
 	p.add_child(h)
 	if icon != null:
-		h.add_child(icon_rect(icon, 18))
-	h.add_child(label(text, 15, fg))
+		h.add_child(icon_rect(icon, 24))
+	h.add_child(label(text, 19, fg))
 	parent.add_child(p)
 
 
@@ -103,6 +103,8 @@ class Tri extends Control:
 		up = u
 		col = c
 		custom_minimum_size = Vector2(14, 14)
+		scale = Vector2(1.35, 1.35)
+		pivot_offset = Vector2(7, 7)
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -124,7 +126,7 @@ class Meter extends Control:
 		frac = clampf(f, 0.0, 1.0)
 		gain = clampf(g, 0.0, 1.0 - frac)
 		color = c
-		custom_minimum_size = Vector2(0, 26)
+		custom_minimum_size = Vector2(0, 38)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -155,14 +157,14 @@ static func meter_row(parent: Control, icon: Texture2D, value: String, frac: flo
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	parent.add_child(h)
-	h.add_child(icon_rect(icon, 34))
+	h.add_child(icon_rect(icon, 50))
 	h.add_child(Meter.new(frac, gain_frac, color))
-	var v := label(value, 22)
-	v.custom_minimum_size = Vector2(46, 0)
+	var v := label(value, 32)
+	v.custom_minimum_size = Vector2(64, 0)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(v)
-	var n := label(note, 15, note_color)
-	n.custom_minimum_size = Vector2(40, 0)
+	var n := label(note, 21, note_color)
+	n.custom_minimum_size = Vector2(52, 0)
 	h.add_child(n)
 
 
@@ -171,18 +173,18 @@ static func chip(parent: Control, icon: Texture2D, text: String, fill := Color.W
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb := box(fill, 10, 3, 0)
-	sb.content_margin_top = 2
-	sb.content_margin_bottom = 2
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
 	p.add_theme_stylebox_override("panel", sb)
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_theme_constant_override("separation", 5)
 	p.add_child(h)
 	if icon != null:
-		h.add_child(icon_rect(icon, 30))
+		h.add_child(icon_rect(icon, 42))
 	if tri != 0:
 		h.add_child(Tri.new(tri > 0, GOOD.lightened(0.15) if tri > 0 else Color("ff5a4e")))
-	h.add_child(label(text, 19))
+	h.add_child(label(text, 27))
 	parent.add_child(p)
 	return p
 
@@ -233,7 +235,7 @@ static func style_button(b: Button, kind: String, font := 24) -> void:
 	b.add_theme_font_size_override("font_size", font)
 
 
-static func button(text: String, kind: String, font := 24, height := 56) -> Button:
+static func button(text: String, kind: String, font := 30, height := 76) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, height)
@@ -246,7 +248,7 @@ static func button(text: String, kind: String, font := 24, height := 56) -> Butt
 ## Returns the button; `price_box` metadata holds the coin row so a flight can start from it.
 static func cost_button(title: String, gold: int, enabled: bool, afford_gold := true) -> Button:
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(0, 64)
+	b.custom_minimum_size = Vector2(0, 84)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	style_button(b, "yel" if enabled else "dis")
 	var v := VBoxContainer.new()
@@ -255,7 +257,7 @@ static func cost_button(title: String, gold: int, enabled: bool, afford_gold := 
 	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(v)
-	var t := label(title, 14, INK if enabled else Color("555555"))
+	var t := label(title, 19, INK if enabled else Color("555555"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	var h := HBoxContainer.new()
@@ -263,10 +265,10 @@ static func cost_button(title: String, gold: int, enabled: bool, afford_gold := 
 	h.add_theme_constant_override("separation", 5)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(h)
-	var coin := UiKit.Icon.new("coin", 26)
+	var coin := UiKit.Icon.new("coin", 38)
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(coin)
-	h.add_child(label(str(gold), 26, INK if (afford_gold or not enabled) else BAD))
+	h.add_child(label(str(gold), 38, INK if (afford_gold or not enabled) else BAD))
 	b.set_meta("coin", coin)
 	return b
 
@@ -284,7 +286,7 @@ class CountPill extends Control:
 		need = maxi(1, n)
 		icon = i
 		maxed = m
-		custom_minimum_size = Vector2(0, 46)
+		custom_minimum_size = Vector2(0, 64)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -292,13 +294,13 @@ class CountPill extends Control:
 		return have >= need
 
 	func icon_center() -> Vector2:
-		return global_position + Vector2(24, size.y * 0.5)
+		return global_position + Vector2(32, size.y * 0.5)
 
 	func _draw() -> void:
 		var full := enough() and not maxed
 		var col := PopupKit.YEL if maxed else (PopupKit.GREEN if full else PopupKit.BLUE)
-		var x0 := 0.0 if maxed else 30.0
-		var rect := Rect2(x0, 7, size.x - x0, size.y - 14)
+		var x0 := 0.0 if maxed else 40.0
+		var rect := Rect2(x0, 8, size.x - x0, size.y - 16)
 		var bg := PopupKit.box(PopupKit.NAVY, 10, 3, 2)
 		draw_style_box(bg, rect)
 		var frac := 1.0 if maxed else clampf(float(have) / float(need), 0.0, 1.0)
@@ -310,7 +312,7 @@ class CountPill extends Control:
 			draw_style_box(fs, inner)
 		var font := get_theme_font("font", "Label")
 		var text := "MAX" if maxed else "%d/%d" % [have, need]
-		var fsz := 24
+		var fsz := 34
 		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
 		var p := Vector2(rect.position.x + (rect.size.x - tw) * 0.5, rect.position.y + rect.size.y * 0.5 + fsz * 0.34)
 		font.draw_string_outline(get_canvas_item(), p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 6, Color(0, 0, 0))
@@ -318,10 +320,11 @@ class CountPill extends Control:
 		if maxed:
 			return
 		if icon == "scroll":
-			var sz := Vector2(60, 46)
-			draw_texture_rect(PopupKit.SCROLL_TEX, Rect2(Vector2(-6, (size.y - sz.y) * 0.5), sz), false)
+			var sz := Vector2(84, 64)
+			draw_texture_rect(PopupKit.SCROLL_TEX, Rect2(Vector2(-8, (size.y - sz.y) * 0.5), sz), false)
 		else:
-			var c := Vector2(14, size.y * 0.5)
+			draw_set_transform(Vector2(20, size.y * 0.5), 0.0, Vector2(1.4, 1.4))
+			var c := Vector2.ZERO
 			var pts := PackedVector2Array([c + Vector2(0, -19), c + Vector2(18, 0), c + Vector2(7, 0), c + Vector2(7, 17), c + Vector2(-7, 17), c + Vector2(-7, 0), c + Vector2(-18, 0)])
 			var shadow := PackedVector2Array()
 			for pt in pts:
@@ -343,7 +346,7 @@ class LevelSticker extends Control:
 		level = l
 		maxed = m
 		unknown = u
-		custom_minimum_size = Vector2(84, 62)
+		custom_minimum_size = Vector2(120, 88)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_level(l: int, m := false) -> void:
@@ -355,7 +358,9 @@ class LevelSticker extends Control:
 		var col := Color("777777") if unknown else (PopupKit.YEL if maxed else PopupKit.PINK)
 		draw_style_box(PopupKit.box(col, 10, 3, 3), Rect2(Vector2.ZERO, size - Vector2(3, 3)))
 		var font := get_theme_font("font", "Label")
-		var w := size.x - 3
+		var k := size.y / 62.0
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+		var w := (size.x - 3) / k
 		var s1 := "LEVEL"
 		var sz1 := 13
 		var w1 := font.get_string_size(s1, HORIZONTAL_ALIGNMENT_LEFT, -1, sz1).x
@@ -382,7 +387,7 @@ class Sticker extends Control:
 	var dim: ColorRect
 	var _busy := false  # an animation is playing: ignore taps on the dim
 
-	func _init(title: String, banner_color := PopupKit.PINK, closable := true, width := 500.0) -> void:
+	func _init(title: String, banner_color := PopupKit.PINK, closable := true, width := 520.0) -> void:
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		dim = ColorRect.new()
@@ -399,14 +404,14 @@ class Sticker extends Control:
 		panel = PanelContainer.new()
 		panel.custom_minimum_size = Vector2(width, 0)
 		var sb := PopupKit.box(PopupKit.TAN, 18, 5, 6)
-		sb.content_margin_left = 14
-		sb.content_margin_right = 14
-		sb.content_margin_top = 38
+		sb.content_margin_left = 16
+		sb.content_margin_right = 16
+		sb.content_margin_top = 46
 		sb.content_margin_bottom = 14
 		panel.add_theme_stylebox_override("panel", sb)
 		cc.add_child(panel)
 		body = VBoxContainer.new()
-		body.add_theme_constant_override("separation", 8)
+		body.add_theme_constant_override("separation", 12)
 		panel.add_child(body)
 		banner = PanelContainer.new()
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -418,19 +423,19 @@ class Sticker extends Control:
 		banner.add_theme_stylebox_override("panel", bs)
 		banner_label = Label.new()
 		banner_label.text = title.to_upper()
-		UiKit.outline_label(banner_label, 30 if title.length() <= 12 else (26 if title.length() <= 16 else 22))
+		UiKit.outline_label(banner_label, 38 if title.length() <= 12 else (32 if title.length() <= 16 else 27))
 		banner.add_child(banner_label)
 		add_child(banner)
 		close_btn = Button.new()
 		close_btn.text = "X"
 		close_btn.focus_mode = Control.FOCUS_NONE
-		close_btn.custom_minimum_size = Vector2(46, 46)
-		close_btn.add_theme_font_size_override("font_size", 24)
+		close_btn.custom_minimum_size = Vector2(58, 58)
+		close_btn.add_theme_font_size_override("font_size", 30)
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			close_btn.add_theme_color_override(c, PopupKit.INK)
-		close_btn.add_theme_stylebox_override("normal", PopupKit.box(Color.WHITE, 23, 4, 2))
-		close_btn.add_theme_stylebox_override("hover", PopupKit.box(Color("f0f0f0"), 23, 4, 2))
-		close_btn.add_theme_stylebox_override("pressed", PopupKit.box(Color("d8d8d8"), 23, 4, 0))
+		close_btn.add_theme_stylebox_override("normal", PopupKit.box(Color.WHITE, 29, 4, 2))
+		close_btn.add_theme_stylebox_override("hover", PopupKit.box(Color("f0f0f0"), 29, 4, 2))
+		close_btn.add_theme_stylebox_override("pressed", PopupKit.box(Color("d8d8d8"), 29, 4, 0))
 		close_btn.pressed.connect(func():
 			if not _busy:
 				closed.emit())
