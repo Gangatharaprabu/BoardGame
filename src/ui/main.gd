@@ -882,7 +882,7 @@ func _dbg(msg: String) -> void:
 func _process(delta: float) -> void:
 	_process_twox()
 	if dbg_label != null:
-		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, _mem(), "\n".join(dbg_lines)]
+		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, _mem(), "\n".join(dbg_lines.slice(maxi(0, dbg_lines.size() - 9)))]
 	if rig == null or hero == null:
 		return
 	_fit_camera()
@@ -1296,16 +1296,21 @@ func _build_ui() -> void:
 
 	# a tiny readout of what the roll playback is doing, so a stall can be reported exactly
 	dbg_label = Label.new()
-	dbg_label.position = Vector2(8, 96)
-	dbg_label.add_theme_font_size_override("font_size", 12)
-	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	dbg_label.position = Vector2(6, 838)
+	dbg_label.custom_minimum_size = Vector2(528, 0)
+	dbg_label.add_theme_font_size_override("font_size", 13)
+	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+	var dbg_bg := StyleBoxFlat.new()
+	dbg_bg.bg_color = Color(0, 0, 0, 0.62)
+	dbg_bg.set_content_margin_all(5)
+	dbg_label.add_theme_stylebox_override("normal", dbg_bg)
 	dbg_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dbg_label)
 	if OS.has_feature("web"):
 		var prev := str(JavaScriptBridge.eval("localStorage.getItem('dbg') || ''"))
 		if prev != "":
 			var pl := Label.new()
-			pl.position = Vector2(8, 760)
+			pl.position = Vector2(8, 300)
 			pl.add_theme_font_size_override("font_size", 12)
 			pl.add_theme_color_override("font_color", Color(1, 0.85, 0.3, 0.8))
 			pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
