@@ -854,6 +854,9 @@ func _dbg(msg: String) -> void:
 	dbg_lines.append("%.1f %s" % [Time.get_ticks_msec() / 1000.0, msg])
 	if dbg_lines.size() > 14:
 		dbg_lines.pop_front()
+	# kept in the browser's storage, so if the page freezes the last steps are still there after a reload
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("localStorage.setItem('dbg', %s)" % JSON.stringify("\n".join(dbg_lines)))
 
 
 func _process(delta: float) -> void:
@@ -1278,6 +1281,16 @@ func _build_ui() -> void:
 	dbg_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	dbg_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dbg_label)
+	if OS.has_feature("web"):
+		var prev := str(JavaScriptBridge.eval("localStorage.getItem('dbg') || ''"))
+		if prev != "":
+			var pl := Label.new()
+			pl.position = Vector2(8, 760)
+			pl.add_theme_font_size_override("font_size", 12)
+			pl.add_theme_color_override("font_color", Color(1, 0.85, 0.3, 0.8))
+			pl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pl.text = "LAST SESSION LOG (before reload):\n" + prev
+			root.add_child(pl)
 
 	log_label = Label.new()
 	log_label.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -2666,7 +2679,9 @@ func do_roll(forced := 0) -> void:
 	_dbg("roll: playback returned")
 	busy = false
 	banner.text = ""
+	_dbg("roll: refresh")
 	refresh()
+	_dbg("roll: refresh done")
 	_check_end()
 
 
@@ -2772,6 +2787,7 @@ func _play(events: Array) -> void:
 				await _play_enemy_hit(e)
 			"enemy_defeated":
 				await _play_defeated(e)
+				_dbg("defeated returned")
 				dust_label.text = str(engine.state.sundust)
 			"enemy_stunned":
 				_say("%s is stunned and skips its attack." % engine.state.enemies[e.enemy].name)
@@ -2867,7 +2883,9 @@ func _play(events: Array) -> void:
 				banner.text = ""
 			"game_won", "game_lost":
 				pass
+	_dbg("play: events done, sync chests")
 	_sync_chests()
+	_dbg("play: boss tags")
 	_update_boss_tags()
 	_in_playback = false
 	_dbg("playback finished")
@@ -3885,6 +3903,7 @@ func _check_end() -> void:
 	end_scroll.scroll_vertical = 0
 	end_busy = false
 	_end_intro()
+	_dbg("check_end: intro started, clearing rows")
 	for c in end_rows.get_children():
 		c.queue_free()
 	for c in end_segments.get_children():
@@ -3892,15 +3911,21 @@ func _check_end() -> void:
 	end_reward_rows = []
 	if s.status == "won":
 		cleared[level_id] = true
+		_dbg("check_end: carry over")
 		last_carry = engine.carry_over()
 		var rid: String = level_info(level_id).region
+		_dbg("check_end: region check")
 		var done := region_cleared(rid)
 		end_label.text = "REGION CLEARED!" if done else "BOSS DOWN!"
 		end_label.add_theme_font_size_override("font_size", 32 if done else 40)
 		end_sub.text = ("%s is yours · won in %d rolls" % [_region_name(), s.rolls_used]) if done else "Won in %d rolls" % s.rolls_used
 		end_button.text = "BACK TO MAP" if done else "COLLECT"
 		end_map_button.visible = not done
-		_fill_reward_rows(engine.run_gains())
+		_dbg("check_end: gains")
+		var gains := engine.run_gains()
+		_dbg("check_end: rows")
+		_fill_reward_rows(gains)
+		_dbg("check_end: rows done")
 		var levels := region_levels(rid)
 		end_progress.text = "%s · %d OF %d CLEARED" % [_region_name().to_upper(), levels.filter(func(l): return cleared.has(l.id)).size(), levels.size()]
 		for l in levels:
@@ -3918,6 +3943,7 @@ func _check_end() -> void:
 				blink.tween_property(seg, "modulate:a", 1.0, 0.5)
 		end_progress.visible = true
 		end_segments.visible = true
+		_dbg("check_end: done")
 	else:
 		end_label.text = "DEFEATED"
 		end_label.add_theme_font_size_override("font_size", 40)
