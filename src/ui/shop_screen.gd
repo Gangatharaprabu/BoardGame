@@ -1,0 +1,461 @@
+class_name ShopScreen
+extends VBoxContainer
+## The Shop: three tabs. PACKS (real money, a test purchase for now), EXCHANGE (spray for gold and scrolls,
+## tower cards for gold or spray, keys) and BAGS (random cards of one element for gold or spray).
+
+const EL := ["shock", "water", "fire", "air"]
+
+
+## A fat right-pointing arrow between "what you pay" and "what you get".
+class Arrow extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(40, 30)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var pts := PackedVector2Array([c + Vector2(-14, -6), c + Vector2(2, -6), c + Vector2(2, -13), c + Vector2(16, 0), c + Vector2(2, 13), c + Vector2(2, 6), c + Vector2(-14, 6)])
+		draw_colored_polygon(pts, PopupKit.BLUE)
+		var o := pts.duplicate()
+		o.append(pts[0])
+		draw_polyline(o, Color.BLACK, 3.0, true)
+
+var main: Node
+var shop: Shop
+var tab := "packs"
+var tab_buttons := {}
+var content: VBoxContainer
+var scroll: ScrollContainer
+var _popup: PopupKit.Sticker
+
+
+func setup(m: Node) -> void:
+	main = m
+	shop = m.shop
+	add_theme_constant_override("separation", 10)
+	var bw := MarginContainer.new()
+	bw.add_theme_constant_override("margin_bottom", 4)
+	var ban := PanelContainer.new()
+	ban.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var bs := PopupKit.box(PopupKit.PINK, 6, 4, 3)
+	bs.content_margin_left = 22
+	bs.content_margin_right = 22
+	bs.content_margin_top = 2
+	bs.content_margin_bottom = 4
+	ban.add_theme_stylebox_override("panel", bs)
+	var t := Label.new()
+	t.text = "SHOP"
+	UiKit.outline_label(t, 32)
+	ban.add_child(t)
+	ban.rotation = deg_to_rad(-2.0)
+	bw.add_child(ban)
+	add_child(bw)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	add_child(tabs)
+	for k in ["packs", "exchange", "bags"]:
+		var b := Button.new()
+		b.text = k.to_upper()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 52)
+		b.pressed.connect(func():
+			tab = k
+			rebuild())
+		tabs.add_child(b)
+		tab_buttons[k] = b
+	scroll = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	content = VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 8)
+	scroll.add_child(content)
+
+
+func rebuild() -> void:
+	if main == null or main.engine == null:
+		return
+	for k in tab_buttons:
+		PopupKit.style_button(tab_buttons[k], "yel" if k == tab else "white", 20)
+	for c in content.get_children():
+		c.queue_free()
+	match tab:
+		"packs":
+			_packs()
+		"exchange":
+			_exchange()
+		"bags":
+			_bags()
+
+
+# ------------------------------------------------------------------ small pieces
+
+func _hd(text: String, sub := "") -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(PopupKit.label(text, 20, Color("3b3322")))
+	if sub != "":
+		h.add_child(PopupKit.label(sub, 14, PopupKit.MUTED))
+	content.add_child(h)
+
+
+func _icon(kind: String, px := 30) -> Control:
+	if kind == "card":
+		return PopupKit.icon_rect(load("res://assets/ui/icon_card.png"), px)
+	return UiKit.Icon.new(kind, px)
+
+
+func _amount(kind: String, text: String, px := 28, fs := 22) -> Control:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(_icon(kind, px))
+	h.add_child(PopupKit.label(text, fs))
+	return h
+
+
+func _chip(kind: String, text: String) -> Control:
+	var p := PanelContainer.new()
+	var sb := PopupKit.box(Color.WHITE, 8, 2, 0)
+	sb.content_margin_left = 6
+	sb.content_margin_right = 6
+	p.add_theme_stylebox_override("panel", sb)
+	p.add_child(_amount(kind, text, 22, 17))
+	return p
+
+
+func _tower(id: String, px: float) -> Control:
+	var d: Dictionary = main.engine.weapon_def(id)
+	var c := TowerScreen.TowerCard.new(Vector2(px, px))
+	c.plain = true
+	c.tint = TowerScreen.EL_COLOR[d.element].darkened(0.1)
+	c.info = {"id": id, "element": d.element, "tier": int(d.get("tier", 1)), "level": 1, "max": 5, "cards": 0, "need": 1,
+		"can_up": false, "placed": false, "blue": false}
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+## A price button. kind: "money" (text price), "coin" (gold), "dust" (spray). `ok` false greys it.
+func _price(kind: String, value: String, ok := true, afford := true, width := 0.0) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(width, 60)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL if width == 0.0 else Control.SIZE_SHRINK_END
+	PopupKit.style_button(b, "dis" if not ok else ("lime" if kind == "money" else ("cyan" if kind == "dust" else "yel")), 24)
+	if kind == "money":
+		b.text = value
+		return b
+	var h := HBoxContainer.new()
+	h.set_anchors_preset(Control.PRESET_FULL_RECT)
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 4)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(h)
+	h.add_child(_icon(kind, 30))
+	h.add_child(PopupKit.label(value, 24, PopupKit.INK if (afford or not ok) else PopupKit.BAD))
+	return b
+
+
+func _card(parent: Control, top: Color = Color.WHITE) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := PopupKit.box(Color.WHITE, 12, 3, 0)
+	sb.border_width_top = 9
+	sb.border_color = Color.BLACK if top == Color.WHITE else top
+	p.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	parent.add_child(p)
+	return v
+
+
+func _centered(parent: Control, c: Control) -> void:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 4)
+	h.add_child(c)
+	parent.add_child(h)
+
+
+func _chips_row(parent: Control, p: Dictionary) -> void:
+	var f := HFlowContainer.new()
+	f.alignment = FlowContainer.ALIGNMENT_CENTER
+	f.add_theme_constant_override("h_separation", 4)
+	f.add_theme_constant_override("v_separation", 4)
+	if int(p.get("gold", 0)) > 0:
+		f.add_child(_chip("coin", _n(int(p.gold))))
+	if int(p.get("sundust", 0)) > 0:
+		f.add_child(_chip("dust", _n(int(p.sundust))))
+	if int(p.get("scrolls", 0)) > 0:
+		f.add_child(_chip("scroll", str(int(p.scrolls))))
+	var cards := 0
+	for id in p.get("cards", {}):
+		cards += int(p.cards[id])
+	if cards > 0:
+		f.add_child(_chip("card", "x%d" % cards))
+	parent.add_child(f)
+
+
+static func _n(v: int) -> String:
+	var s := str(v)
+	var out := ""
+	for i in s.length():
+		if i > 0 and (s.length() - i) % 3 == 0:
+			out += ","
+		out += s[i]
+	return out
+
+
+# ------------------------------------------------------------------ PACKS
+
+func _packs() -> void:
+	content.add_child(PopupKit.wrap(PopupKit.label("Test mode: packs are free for now. Real payments come later.", 15, PopupKit.MUTED)))
+	if not shop.starter_bought:
+		_hd("STARTER DEAL", "one time only")
+		var p: Dictionary = shop.pack("starter")
+		var v := _card(content, Color("ffd400"))
+		var tw := HBoxContainer.new()
+		tw.alignment = BoxContainer.ALIGNMENT_CENTER
+		tw.add_theme_constant_override("separation", 6)
+		for id in p.cards:
+			tw.add_child(_tower(id, 76))
+		v.add_child(tw)
+		_chips_row(v, p)
+		var b := _price("money", p.price)
+		b.pressed.connect(_buy_pack.bind(p.id))
+		v.add_child(b)
+	_hd("ELEMENT PACKS", "gold, spray and cards of one element")
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	content.add_child(g)
+	for el in EL:
+		var p2: Dictionary = shop.pack("pack_" + el)
+		var v2 := _card(g, TowerScreen.EL_COLOR[el])
+		var th := HBoxContainer.new()
+		th.alignment = BoxContainer.ALIGNMENT_CENTER
+		th.add_theme_constant_override("separation", 6)
+		th.add_child(PopupKit.icon_rect(HeroScreen.tex("el_" + el), 28))
+		th.add_child(PopupKit.label(String(p2.name).to_upper(), 19))
+		v2.add_child(th)
+		var tr := HBoxContainer.new()
+		tr.alignment = BoxContainer.ALIGNMENT_CENTER
+		tr.add_theme_constant_override("separation", 4)
+		for id in p2.cards:
+			tr.add_child(_tower(id, 54))
+		v2.add_child(tr)
+		_chips_row(v2, p2)
+		var b2 := _price("money", p2.price)
+		b2.pressed.connect(_buy_pack.bind(p2.id))
+		v2.add_child(b2)
+	_hd("SPRAY", "only here, or from play")
+	_sizes("sundust", "dust", shop.cfg.spraySizes)
+	_hd("SCROLLS", "for gear upgrades")
+	_sizes("scrolls", "scroll", shop.cfg.scrollSizes)
+
+
+func _sizes(kind: String, icon: String, sizes: Array) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	content.add_child(row)
+	for s in sizes:
+		var v := _card(row)
+		var c := CenterContainer.new()
+		c.add_child(_amount(icon, _n(int(s.amount)), 34, 24))
+		v.add_child(c)
+		if String(s.bonus) != "":
+			var bn := PopupKit.label(String(s.bonus) + " bonus", 14, PopupKit.GOOD)
+			bn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(bn)
+		else:
+			var sp := Control.new()
+			sp.custom_minimum_size = Vector2(0, 19)
+			v.add_child(sp)
+		var b := _price("money", s.price)
+		b.custom_minimum_size = Vector2(0, 52)
+		b.pressed.connect(func():
+			_apply(shop.buy_currency_pack(main.engine, kind, s.id), false))
+		v.add_child(b)
+
+
+func _buy_pack(id: String) -> void:
+	_apply(shop.buy_pack(main.engine, id), true)
+
+
+# ------------------------------------------------------------------ EXCHANGE
+
+func _exchange() -> void:
+	var e: GameEngine = main.engine
+	_hd("GOLD", "spend spray, get gold")
+	for x in shop.cfg.goldForSpray:
+		_swap("dust", _n(int(x.spray)), "coin", _n(int(x.gold)), e.state.sundust >= int(x.spray),
+			func(): _apply(shop.exchange_gold(e, x.id), false))
+	_hd("SCROLLS", "spend spray, get scrolls")
+	for x in shop.cfg.scrollsForSpray:
+		_swap("dust", _n(int(x.spray)), "scroll", str(int(x.scrolls)), e.state.sundust >= int(x.spray),
+			func(): _apply(shop.exchange_scrolls(e, x.id), false))
+	_hd("TOWER CARDS", "pay gold or spray, new offers every day")
+	var day: int = main.shop_day()
+	for o in shop.card_offers(day):
+		var h := PopupKit.row(content)
+		h.add_child(_tower(o.id, 64))
+		var v := VBoxContainer.new()
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.add_theme_constant_override("separation", 0)
+		h.add_child(v)
+		v.add_child(PopupKit.label("x%d cards" % int(o.amount), 22))
+		v.add_child(PopupKit.label(String(e.weapon_def(o.id).name), 15, PopupKit.MUTED))
+		var gb := _price("coin", _n(int(o.gold)), not o.bought and e.state.gold >= int(o.gold), true, 118.0)
+		gb.custom_minimum_size = Vector2(118, 56)
+		gb.pressed.connect(func(): _apply(shop.buy_offer(e, day, o.id, false), true))
+		var sb := _price("dust", _n(int(o.spray)), not o.bought and e.state.sundust >= int(o.spray), true, 92.0)
+		sb.custom_minimum_size = Vector2(92, 56)
+		sb.pressed.connect(func(): _apply(shop.buy_offer(e, day, o.id, true), true))
+		if o.bought:
+			gb.text = "SOLD"
+			sb.visible = false
+			for c in gb.get_children():
+				c.queue_free()
+		h.add_child(gb)
+		h.add_child(sb)
+	_hd("KEYS", "open map regions")
+	var prof: PlayerProfile = main.profile
+	content.add_child(PopupKit.label("Your keys: %d" % prof.keys, 20))
+	for i in prof.offers().size():
+		var o2: Dictionary = prof.offers()[i]
+		var why := prof.offer_problem(i, e.state.gold)
+		var h2 := PopupKit.row(content)
+		var v2 := VBoxContainer.new()
+		v2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v2.add_theme_constant_override("separation", 0)
+		h2.add_child(v2)
+		v2.add_child(PopupKit.label("%d key%s" % [o2.keys, "" if int(o2.keys) == 1 else "s"], 22))
+		v2.add_child(PopupKit.label("Ready to buy" if why == "" else why, 14, PopupKit.MUTED if why == "" else PopupKit.BAD))
+		var kb := _price("coin", _n(int(o2.gold)), why == "", true, 130.0)
+		kb.pressed.connect(func():
+			main._buy_keys(i)
+			rebuild())
+		h2.add_child(kb)
+
+
+func _swap(from_kind: String, from_text: String, to_kind: String, to_text: String, ok: bool, act: Callable) -> void:
+	var h := PopupKit.row(content)
+	var l := _amount(from_kind, from_text, 32, 24)
+	l.custom_minimum_size = Vector2(110, 0)
+	h.add_child(l)
+	var ar := Arrow.new()
+	ar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(ar)
+	var r := _amount(to_kind, to_text, 32, 24)
+	h.add_child(r)
+	var b := Button.new()
+	b.text = "BUY"
+	b.custom_minimum_size = Vector2(96, 52)
+	PopupKit.style_button(b, "yel" if ok else "dis", 22)
+	b.pressed.connect(act)
+	h.add_child(b)
+
+
+# ------------------------------------------------------------------ BAGS
+
+func _bags() -> void:
+	var e: GameEngine = main.engine
+	_hd("ELEMENT BAGS", "random cards, every tower of the element")
+	var cfg: Dictionary = shop.cfg.bag
+	for el in EL:
+		var v := _card(content, TowerScreen.EL_COLOR[el])
+		var th := HBoxContainer.new()
+		th.add_theme_constant_override("separation", 8)
+		th.add_child(PopupKit.icon_rect(HeroScreen.tex("el_" + el), 30))
+		th.add_child(PopupKit.label("%s BAG" % el.to_upper(), 22))
+		v.add_child(th)
+		var mid := HBoxContainer.new()
+		mid.add_theme_constant_override("separation", 6)
+		v.add_child(mid)
+		for id in shop.bag_weights(el):
+			mid.add_child(_tower(id, 64))
+		var tx := VBoxContainer.new()
+		tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tx.add_theme_constant_override("separation", 0)
+		mid.add_child(tx)
+		tx.add_child(_amount("card", "%d to %d" % [int(cfg.min), int(cfg.max)], 28, 22))
+		tx.add_child(PopupKit.label("rarer towers get fewer", 14, PopupKit.MUTED))
+		var bt := HBoxContainer.new()
+		bt.add_theme_constant_override("separation", 8)
+		v.add_child(bt)
+		var gb := _price("coin", _n(int(cfg.gold)), e.state.gold >= int(cfg.gold))
+		gb.pressed.connect(func(): _bag(el, false))
+		bt.add_child(gb)
+		var sb := _price("dust", _n(int(cfg.spray)), e.state.sundust >= int(cfg.spray))
+		sb.pressed.connect(func(): _bag(el, true))
+		bt.add_child(sb)
+
+
+func _bag(el: String, spray: bool) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	_apply(shop.open_bag(main.engine, el, spray, rng), true, el.to_upper() + " BAG")
+
+
+# ------------------------------------------------------------------ result
+
+## Keeps saved carries in step with the wallet, refreshes every screen and shows what was bought.
+func _apply(res: Dictionary, popup: bool, title := "YOU GOT") -> void:
+	if not res.ok:
+		main.toast(String(res.error))
+		return
+	main.shop_applied(res)
+	rebuild()
+	if popup:
+		_show_result(res, title)
+	else:
+		var g: Dictionary = res.gain
+		var parts := []
+		for k in ["gold", "scrolls", "sundust"]:
+			if int(g.get(k, 0)) > 0:
+				parts.append("+%s %s" % [_n(int(g[k])), {"gold": "gold", "scrolls": "scrolls", "sundust": "spray"}[k]])
+		main.toast("Got " + ", ".join(parts))
+
+
+func _show_result(res: Dictionary, title: String) -> void:
+	if _popup != null and is_instance_valid(_popup):
+		_popup.queue_free()
+	var pop := PopupKit.Sticker.new(title)
+	_popup = pop
+	main.ui_root.add_child(pop)
+	pop.closed.connect(pop.queue_free)
+	var g: Dictionary = res.gain
+	var f := HFlowContainer.new()
+	f.alignment = FlowContainer.ALIGNMENT_CENTER
+	f.add_theme_constant_override("h_separation", 10)
+	for k in [["gold", "coin"], ["sundust", "dust"], ["scrolls", "scroll"]]:
+		if int(g.get(k[0], 0)) > 0:
+			var c := _amount(k[1], "+" + _n(int(g[k[0]])), 40, 30)
+			f.add_child(c)
+	if f.get_child_count() > 0:
+		pop.body.add_child(f)
+	var grid := HFlowContainer.new()
+	grid.alignment = FlowContainer.ALIGNMENT_CENTER
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	pop.body.add_child(grid)
+	for c in g.get("cards", []):
+		var cell := PanelContainer.new()
+		cell.add_theme_stylebox_override("panel", PopupKit.box(Color.WHITE, 12, 3, 0))
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		v.add_child(_tower(c.id, 96))
+		var n := PopupKit.label("x%d" % int(c.n), 30)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(n)
+		if bool(c.found):
+			var nw := PopupKit.label("NEW!", 18, PopupKit.PINK)
+			nw.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(nw)
+		cell.add_child(v)
+		grid.add_child(cell)
+	var ok := PopupKit.button("COLLECT", "lime", 32, 76)
+	ok.pressed.connect(pop.queue_free)
+	pop.body.add_child(ok)

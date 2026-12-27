@@ -5,7 +5,7 @@ extends RefCounted
 ## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
 
 const RING := 20
-const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers"]
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop"]
 const LOADOUT_SIZE := 4
 
 var data: Dictionary

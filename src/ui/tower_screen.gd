@@ -96,6 +96,8 @@ class TowerCard extends Control:
 		draw_style_box(sb, body)
 		var hi := StyleBoxFlat.new()
 		hi.bg_color = Color((pal.a as Color).r, (pal.a as Color).g, (pal.a as Color).b, 0.62)
+		if plain and tint.a > 0.0:
+			hi.bg_color = Color(1, 1, 1, 0.16)  # a soft shine in the same hue
 		hi.set_corner_radius_all(maxi(2, rad - 3))
 		draw_style_box(hi, Rect2(Vector2(bw, bw), Vector2(w - bw * 2.0, tile_h * 0.52)))
 

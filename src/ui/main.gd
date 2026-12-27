@@ -107,8 +107,9 @@ var map_screen: MapScreen
 var profile: PlayerProfile
 var world: Dictionary
 var top_bars: Array = []
-var shop_key_label: Label
-var shop_offers: VBoxContainer
+var shop: Shop
+var ui_root: Control
+var shop_screen: ShopScreen
 var toast_label: Label
 var toast_tween: Tween
 var end_panel: PanelContainer
@@ -1258,6 +1259,7 @@ func _build_ui() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
+	ui_root = root
 
 	# top: three currencies, the node and roll counter, hero and enemy life side by side
 	var top := VBoxContainer.new()
@@ -1597,44 +1599,14 @@ func _build_panels(root: Control) -> void:
 	tower_screen.setup(self)
 	tower_screen.acted.connect(_report_prepare)
 
-	# the Shop screen: a placeholder until the store is designed
+	# the Shop screen: packs, exchanges and bags
 	shop_panel = _parchment_panel()
+	shop_panel.offset_bottom = -170
 	root.add_child(shop_panel)
-	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 14)
-	shop_panel.add_child(sv)
-	var st_banner := PanelContainer.new()
-	st_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var stbs := PopupKit.box(PopupKit.PINK, 6, 4, 3)
-	stbs.content_margin_left = 22
-	stbs.content_margin_right = 22
-	stbs.content_margin_top = 2
-	stbs.content_margin_bottom = 4
-	st_banner.add_theme_stylebox_override("panel", stbs)
-	var st := Label.new()
-	st.text = "SHOP"
-	UiKit.outline_label(st, 32)
-	st_banner.add_child(st)
-	st_banner.rotation = deg_to_rad(-2.0)
-	var st_wrap := MarginContainer.new()
-	st_wrap.add_theme_constant_override("margin_bottom", 6)
-	st_wrap.add_child(st_banner)
-	sv.add_child(st_wrap)
-	var kc := PopupKit.wrap(PopupKit.label("Keys open the gates on the Map. Each pack needs a minimum player level.", 17, PopupKit.MUTED))
-	sv.add_child(kc)
-	shop_key_label = Label.new()
-	shop_key_label.add_theme_font_size_override("font_size", 24)
-	shop_key_label.add_theme_color_override("font_color", UiKit.INK)
-	sv.add_child(shop_key_label)
-	shop_offers = VBoxContainer.new()
-	shop_offers.add_theme_constant_override("separation", 8)
-	sv.add_child(shop_offers)
-	var sn := Label.new()
-	sn.text = "Pick, ticket and spray paint packs are coming soon."
-	sn.add_theme_font_size_override("font_size", 18)
-	sn.add_theme_color_override("font_color", PopupKit.MUTED)
-	sn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sv.add_child(sn)
+	shop = Shop.new(data)
+	shop_screen = ShopScreen.new()
+	shop_panel.add_child(shop_screen)
+	shop_screen.setup(self)
 
 	# the Map screen: the world, its regions, gates and levels
 	map_screen = MapScreen.new()
@@ -1668,27 +1640,30 @@ func toast(text: String) -> void:
 
 
 func _refresh_shop() -> void:
-	shop_key_label.text = "Your keys: %d" % profile.keys
-	for c in shop_offers.get_children():
-		c.queue_free()
-	for i in profile.offers().size():
-		var o: Dictionary = profile.offers()[i]
-		var why := profile.offer_problem(i, engine.state.gold)
-		var ok := why == ""
-		var r := PopupKit.row(shop_offers)
-		r.get_parent().modulate = Color.WHITE if ok else Color(1, 1, 1, 0.65)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_theme_constant_override("separation", 0)
-		r.add_child(v)
-		v.add_child(PopupKit.label("%d key%s" % [o.keys, "" if int(o.keys) == 1 else "s"], 22))
-		v.add_child(PopupKit.wrap(PopupKit.label("Ready to buy" if ok else why, 14, PopupKit.MUTED if ok else PopupKit.BAD)))
-		var b := PopupKit.cost_button("BUY", int(o.gold), ok)
-		b.custom_minimum_size = Vector2(120, 58)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_END
-		b.disabled = not ok
-		b.pressed.connect(_buy_keys.bind(i))
-		r.add_child(b)
+	if shop_screen != null and shop_panel.visible:
+		shop_screen.rebuild()
+
+
+## Days since 1970: the Shop's card offers change with it.
+func shop_day() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+## After a Shop purchase: the wallet already changed in the engine; keep the saved starting points of this and
+## the next level in step so a retry doesn't undo it, then refresh every screen.
+func shop_applied(res: Dictionary) -> void:
+	var seen := []
+	for d in [last_carry, level_carry]:
+		if d.is_empty() or seen.any(func(x): return is_same(x, d)):
+			continue
+		seen.append(d)
+		for k in ["gold", "scrolls", "sundust"]:
+			if d.has(k):
+				d[k] = maxi(0, int(d[k]) + int(res.gain.get(k, 0)) - int(res.spent.get(k, 0)))
+		if d.has("towers"):
+			for c in res.gain.get("cards", []):
+				Shop.add_cards_to(d.towers, c.id, int(c.n))
+	refresh()
 
 
 func _buy_keys(i: int) -> void:
@@ -4615,8 +4590,13 @@ func _shot_setup(name: String) -> void:
 			_show_panel("hero")
 			await get_tree().create_timer(1.0).timeout
 			hero_screen._open_detail("g_b2" if name == "hero_a" else "g_h5")
-		"shop":
+		"shop", "shop_packs", "shop_exchange", "shop_bags", "shop_result":
+			engine.state.sundust = 400
 			_show_panel("shop")
+			shop_screen.tab = {"shop_exchange": "exchange", "shop_bags": "bags"}.get(name, "packs")
+			shop_screen.rebuild()
+			if name == "shop_result":
+				shop_screen._apply(shop.open_bag(engine, "shock", false, RandomNumberGenerator.new()) if engine.state.gold >= 4000 else shop.buy_pack(engine, "pack_shock"), true, "SHOCK PACK")
 		"reroll":
 			_show_panel("board")
 			await get_tree().create_timer(0.5).timeout

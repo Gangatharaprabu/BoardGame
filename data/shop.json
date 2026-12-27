@@ -1,0 +1,32 @@
+{
+ "_note": "Shop. Placeholder numbers, to be balanced. Spray (sundust) is the premium currency: apart from what play gives, it only comes from packs (real money; a test purchase for now). Gold and scrolls can be bought with spray. Tower cards cost gold or spray. Bags cost gold or spray.",
+ "iapTestMode": true,
+ "packs": [
+  {"id": "starter", "name": "Starter Deal", "once": true, "price": "$4.99", "gold": 10000, "sundust": 500, "scrolls": 5, "cards": {"w_water": 10, "w_air": 10, "w_shock": 10, "w_fire": 10}},
+  {"id": "pack_shock", "name": "Shock Pack", "element": "shock", "price": "$2.99", "gold": 3000, "sundust": 150, "scrolls": 0, "cards": {"w_shock": 8, "w_tesla": 5, "w_shock2": 2}},
+  {"id": "pack_water", "name": "Water Pack", "element": "water", "price": "$2.99", "gold": 3000, "sundust": 150, "scrolls": 0, "cards": {"w_water": 8, "w_frost": 5, "w_water2": 2}},
+  {"id": "pack_fire", "name": "Fire Pack", "element": "fire", "price": "$2.99", "gold": 3000, "sundust": 150, "scrolls": 0, "cards": {"w_fire": 8, "w_torch": 5, "w_fire2": 2}},
+  {"id": "pack_air", "name": "Air Pack", "element": "air", "price": "$2.99", "gold": 3000, "sundust": 150, "scrolls": 0, "cards": {"w_air": 8, "w_fan": 5, "w_air2": 2}}
+ ],
+ "spraySizes": [
+  {"id": "spray_s", "amount": 300, "price": "$1.99", "bonus": ""},
+  {"id": "spray_m", "amount": 1000, "price": "$4.99", "bonus": "+10%"},
+  {"id": "spray_l", "amount": 2500, "price": "$9.99", "bonus": "+25%"}
+ ],
+ "scrollSizes": [
+  {"id": "scroll_s", "amount": 5, "price": "$1.99", "bonus": ""},
+  {"id": "scroll_m", "amount": 15, "price": "$4.99", "bonus": "+20%"},
+  {"id": "scroll_l", "amount": 40, "price": "$9.99", "bonus": "+35%"}
+ ],
+ "goldForSpray": [
+  {"id": "gold_s", "spray": 20, "gold": 2000},
+  {"id": "gold_m", "spray": 100, "gold": 11000},
+  {"id": "gold_l", "spray": 500, "gold": 60000}
+ ],
+ "scrollsForSpray": [
+  {"id": "scr_s", "spray": 30, "scrolls": 1},
+  {"id": "scr_m", "spray": 140, "scrolls": 5}
+ ],
+ "cardOffer": {"amount": 5, "gold": 1500, "spray": 40, "tier2Gold": 3000, "tier2Spray": 80},
+ "bag": {"min": 12, "max": 20, "gold": 4000, "spray": 100, "weightBase": 4, "weightTier2": 2}
+}

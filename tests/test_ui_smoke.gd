@@ -59,5 +59,27 @@ func _init() -> void:
 		for i in 4:
 			main.map_screen.show_lair_sheet(r, i)
 			await process_frame
+	# the Shop: every tab builds, and a pack, an exchange, a card offer and a bag all go through
+	main._show_panel("shop")
+	var sh: ShopScreen = main.shop_screen
+	main.engine.state.gold = 9000
+	main.engine.state.sundust = 400
+	for tab in ["packs", "exchange", "bags"]:
+		sh.tab = tab
+		sh.rebuild()
+		await process_frame
+	var g0: int = main.engine.state.gold
+	sh._buy_pack("pack_fire")
+	await process_frame
+	assert(main.engine.state.gold == g0 + 3000)
+	sh._show_result({"gain": {"gold": 5, "cards": [{"id": "w_fire", "n": 3, "found": true}]}, "spent": {}}, "TEST")
+	await process_frame
+	var sp0: int = main.engine.state.sundust
+	sh._apply(main.shop.exchange_gold(main.engine, "gold_s"), false)
+	assert(main.engine.state.sundust == sp0 - 20)
+	sh._bag("water", false)
+	await process_frame
+	assert(main.engine.state.gold < g0 + 3000 + 2000)
+	main._show_panel("board")
 	print("UI smoke test done, rolls played: ", played)
 	quit()
