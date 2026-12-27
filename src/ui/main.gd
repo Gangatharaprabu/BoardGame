@@ -1310,6 +1310,21 @@ func _build_ui() -> void:
 	dbg_label.add_theme_stylebox_override("normal", dbg_bg)
 	dbg_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(dbg_label)
+
+	# cheat: jump straight into node 2 with 1000 gold
+	var cheat := Button.new()
+	cheat.text = "CHEAT: NODE 2 + 1000"
+	cheat.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	cheat.offset_left = 6
+	cheat.offset_bottom = -410
+	cheat.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	cheat.add_theme_font_size_override("font_size", 14)
+	cheat.add_theme_color_override("font_color", Color("0e0e12"))
+	cheat.add_theme_stylebox_override("normal", UiKit.style(Color("ffd400"), Color("0e0e12"), 8, 3))
+	cheat.add_theme_stylebox_override("hover", UiKit.style(Color("ffd400"), Color("0e0e12"), 8, 3))
+	cheat.add_theme_stylebox_override("pressed", UiKit.style(Color("ffe86b"), Color("0e0e12"), 8, 3))
+	cheat.pressed.connect(_cheat_node2)
+	root.add_child(cheat)
 	if OS.has_feature("web"):
 		var prev := str(JavaScriptBridge.eval("localStorage.getItem('dbg') || ''"))
 		if prev != "":
@@ -4448,3 +4463,15 @@ func _autoplay() -> void:
 	print("AUTOPLAY: fight ended status=", engine.state.status, " popup=", end_panel.visible)
 	await get_tree().create_timer(4.0).timeout
 	print("AUTOPLAY: popup visible=", end_panel.visible)
+
+
+## Cheat button: starts node 2 right now with 1000 gold, from any screen.
+func _cheat_node2() -> void:
+	if busy:
+		return
+	_start_level("level_02", {})
+	_show_panel("board")
+	await get_tree().process_frame
+	engine.state.gold = 1000
+	refresh()
+	_say("Cheat: node 2 with 1000 gold.")
