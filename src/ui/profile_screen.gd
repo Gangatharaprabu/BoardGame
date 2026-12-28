@@ -111,10 +111,7 @@ func rebuild(focus_current := false) -> void:
 	for c in page.get_children():
 		page.remove_child(c)
 		c.queue_free()
-	_ribbon("PLAYER", Color("ff2d95"), 27)
-	_header()
-	_level_card()
-	_bonus_card()
+	_id_card()
 	_ribbon("LEVEL PATH", Color("2f5fb8"), 25)
 	var sub := PopupKit.label("Each level: a gift to collect and +%d%% attack and life" % int(round(float(profile.rules.bonusPerLevel) * 100.0)), 18, Color("e8e2c8"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -172,118 +169,256 @@ func _panel(fill: Color, border := Color.BLACK) -> VBoxContainer:
 	return v
 
 
-func _header() -> void:
-	var v := _panel(Color("e8dfc3"))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 14)
-	v.add_child(h)
+## The Player ID card: name, level, XP, the two hero bonuses and the next reward, in one sticker card.
+func _id_card() -> void:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cs := PopupKit.box(Color("1d1e26"), 22, 5, 6)
+	cs.content_margin_left = 0
+	cs.content_margin_right = 0
+	cs.content_margin_top = 0
+	cs.content_margin_bottom = 0
+	card.add_theme_stylebox_override("panel", cs)
+	page.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 0)
+	card.add_child(col)
+	# the pink title strip
+	var strip := PanelContainer.new()
+	var ss := StyleBoxFlat.new()
+	ss.bg_color = PopupKit.PINK
+	ss.corner_radius_top_left = 17
+	ss.corner_radius_top_right = 17
+	ss.border_width_bottom = 5
+	ss.border_color = PopupKit.INK
+	ss.content_margin_left = 16
+	ss.content_margin_right = 16
+	ss.content_margin_top = 6
+	ss.content_margin_bottom = 6
+	strip.add_theme_stylebox_override("panel", ss)
+	col.add_child(strip)
+	var sh := HBoxContainer.new()
+	strip.add_child(sh)
+	var st := Label.new()
+	st.text = "PLAYER ID"
+	UiKit.outline_label(st, 26)
+	st.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh.add_child(st)
+	var brand := PopupKit.label("RIOT DICE", 15, PopupKit.INK)
+	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	sh.add_child(brand)
+	var pad := MarginContainer.new()
+	for m in ["margin_left", "margin_right"]:
+		pad.add_theme_constant_override(m, 18)
+	pad.add_theme_constant_override("margin_top", 18)
+	pad.add_theme_constant_override("margin_bottom", 20)
+	col.add_child(pad)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	pad.add_child(v)
+	# portrait sticker and name
+	var r1 := HBoxContainer.new()
+	r1.add_theme_constant_override("separation", 16)
+	v.add_child(r1)
 	var av := PanelContainer.new()
-	var asb := PopupKit.box(PopupKit.YEL, 18, 4, 0)
-	asb.content_margin_left = 4
-	asb.content_margin_right = 4
-	asb.content_margin_top = 4
-	asb.content_margin_bottom = 4
+	var asb := PopupKit.box(PopupKit.YEL, 20, 5, 4)
+	asb.content_margin_left = 0
+	asb.content_margin_right = 0
+	asb.content_margin_top = 0
+	asb.content_margin_bottom = 0
 	av.add_theme_stylebox_override("panel", asb)
+	av.custom_minimum_size = Vector2(116, 116)
+	av.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	av.clip_contents = true
+	av.pivot_offset = Vector2(58, 58)
+	av.rotation_degrees = -4.0
 	var tr := TextureRect.new()
 	tr.texture = load("res://assets/ui/avatar_hero.png")
-	tr.custom_minimum_size = Vector2(92, 92)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	av.add_child(tr)
-	h.add_child(av)
-	var r := VBoxContainer.new()
-	r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	r.add_theme_constant_override("separation", 6)
-	h.add_child(r)
-	r.add_child(PopupKit.label("YOUR NAME", 17, Color("6b5f3a")))
-	var nb := PanelContainer.new()
-	var nsb := PopupKit.box(Color.WHITE, 12, 4, 0)
-	nsb.content_margin_left = 12
-	nsb.content_margin_right = 6
-	nb.add_theme_stylebox_override("panel", nsb)
-	r.add_child(nb)
+	r1.add_child(av)
+	var rn := VBoxContainer.new()
+	rn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	rn.add_theme_constant_override("separation", 6)
+	r1.add_child(rn)
+	rn.add_child(PopupKit.label("YOUR NAME", 15, Color("c9ccd8")))
 	var nh := HBoxContainer.new()
-	nb.add_child(nh)
-	var nm := PopupKit.label(profile.player_name, 32)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nh.add_theme_constant_override("separation", 10)
+	rn.add_child(nh)
+	var nb := PanelContainer.new()
+	nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var nsb := PopupKit.box(Color("f1ebd9"), 12, 4, 0)
+	nsb.content_margin_left = 12
+	nsb.content_margin_right = 8
+	nb.add_theme_stylebox_override("panel", nsb)
+	var nm := PopupKit.label(profile.player_name, 30)
 	nm.clip_text = true
-	nh.add_child(nm)
+	nb.add_child(nm)
+	nh.add_child(nb)
 	var pen := Button.new()
 	pen.text = "EDIT"
-	pen.custom_minimum_size = Vector2(88, 52)
-	PopupKit.style_button(pen, "yel", 22)
+	pen.custom_minimum_size = Vector2(84, 52)
+	PopupKit.style_button(pen, "yel", 20)
 	pen.pressed.connect(edit_name)
 	nh.add_child(pen)
-
-
-func _level_card() -> void:
-	var v := _panel(Color.WHITE)
-	var h := HBoxContainer.new()
-	v.add_child(h)
-	var l := PopupKit.label("LEVEL %d" % profile.level, 38)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	h.add_child(PopupKit.label("Next: level %d" % (profile.level + 1), 20, Color("6b5f3a")))
-	v.add_child(_xp_bar(48, 26))
+	# level splat and the XP bar
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 16)
+	v.add_child(r2)
+	var sp := LevelSplat.new()
+	sp.level = profile.level
+	sp.custom_minimum_size = Vector2(118, 118)
+	r2.add_child(sp)
+	var xv := VBoxContainer.new()
+	xv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	xv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	xv.add_theme_constant_override("separation", 8)
+	r2.add_child(xv)
+	xv.add_child(_xp_bar(42, 19))
 	var laps := int(ceil(float(profile.xp_needed() - profile.xp) / float(main.world.rules.xpPerStart)))
-	var hint := PopupKit.label("Pass Start to earn %d XP  -  %d lap%s to go" % [int(main.world.rules.xpPerStart), laps, "" if laps == 1 else "s"], 18, Color("6b5f3a"))
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(hint)
+	var hint := PopupKit.label("Pass Start to earn %d XP · %d lap%s to go" % [int(main.world.rules.xpPerStart), laps, "" if laps == 1 else "s"], 16, Color("e9ecf2"))
+	PopupKit.wrap(hint)
+	xv.add_child(hint)
+	# the two hero bonuses as tilted tags
+	var r3 := HBoxContainer.new()
+	r3.add_theme_constant_override("separation", 16)
+	v.add_child(r3)
+	var pct := int(round(profile.bonus() * 100.0))
+	var tilts := [-1.5, 1.5]
+	var i := 0
+	for x in [["i_attack", "ATTACK", PopupKit.YEL], ["i_life", "LIFE", Color("ff7ab8")]]:
+		var tag := PanelContainer.new()
+		tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tsb := PopupKit.box(x[2], 16, 5, 4)
+		tsb.content_margin_left = 12
+		tsb.content_margin_right = 10
+		tsb.content_margin_top = 6
+		tsb.content_margin_bottom = 8
+		tag.add_theme_stylebox_override("panel", tsb)
+		var th := HBoxContainer.new()
+		th.add_theme_constant_override("separation", 10)
+		tag.add_child(th)
+		th.add_child(PopupKit.icon_rect(HeroScreen.tex(x[0]), 46))
+		var tv := VBoxContainer.new()
+		tv.add_theme_constant_override("separation", 0)
+		th.add_child(tv)
+		tv.add_child(PopupKit.label(x[1], 14, PopupKit.INK))
+		var tn := Label.new()
+		tn.text = "+%d%%" % pct
+		UiKit.outline_label(tn, 32)
+		tv.add_child(tn)
+		tag.resized.connect(func(): tag.pivot_offset = tag.size * 0.5)
+		tag.rotation_degrees = tilts[i]
+		r3.add_child(tag)
+		i += 1
+	# the next reward
+	var nxt := profile.reward_for(profile.level + 1)
+	var nr := PanelContainer.new()
+	var nrs := PopupKit.box(Color(0.71, 0.95, 0.06, 0.12), 14, 4, 0)
+	nrs.border_color = PopupKit.LIME
+	nrs.content_margin_left = 12
+	nrs.content_margin_right = 12
+	nr.add_theme_stylebox_override("panel", nrs)
+	v.add_child(nr)
+	var nrh := HBoxContainer.new()
+	nrh.add_theme_constant_override("separation", 10)
+	nr.add_child(nrh)
+	var nl := PopupKit.label(("AT LEVEL %d: +%d%% ATTACK AND LIFE%s" % [profile.level + 1, int(round(profile.bonus(profile.level + 1) * 100.0)), (" AND " + _gift_text(nxt)) if not nxt.is_empty() else ""]).to_upper(), 16, Color("e9ecf2"))
+	PopupKit.wrap(nl)
+	nrh.add_child(nl)
+	if int(nxt.get("sundust", 0)) > 0:
+		nrh.add_child(PopupKit.icon_rect(load("res://assets/ui/icon_sundust.png"), 34))
 
 
+## A lime paint splat with the level number on it.
+class LevelSplat extends Control:
+	var level := 1
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		var v := VBoxContainer.new()
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.offset_top = 6
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", -6)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(v)
+		var cap := PopupKit.label("LEVEL", 13, PopupKit.INK)
+		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(cap)
+		var n := Label.new()
+		n.text = str(level)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		UiKit.outline_label(n, 48)
+		n.add_theme_constant_override("outline_size", 10)
+		v.add_child(n)
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := minf(size.x, size.y) * 0.5
+		var pts := PackedVector2Array()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		for k in 20:
+			var a := PI * k / 10.0
+			var rr := r * (1.0 if k % 2 == 0 else rng.randf_range(0.66, 0.8))
+			pts.append(c + Vector2(cos(a), sin(a)) * rr)
+		draw_colored_polygon(pts, Color("b4f20f"))
+		var loop := pts.duplicate()
+		loop.append(pts[0])
+		draw_polyline(loop, Color("0e0e12"), 5.0, true)
+
+
+## The sticker XP bar: thick outline, hard shadow, ten segments, the number inside.
 func _xp_bar(h: int, fs: int) -> Control:
+	var root := Control.new()
+	root.custom_minimum_size = Vector2(0, h)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shade := Panel.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.offset_left = 4
+	shade.offset_top = 4
+	var shs := StyleBoxFlat.new()
+	shs.bg_color = PopupKit.INK
+	shs.set_corner_radius_all(13)
+	shade.add_theme_stylebox_override("panel", shs)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
 	var b := ProgressBar.new()
 	b.show_percentage = false
-	b.custom_minimum_size = Vector2(0, h)
+	b.set_anchors_preset(Control.PRESET_FULL_RECT)
+	b.offset_right = -4
+	b.offset_bottom = -4
 	b.max_value = profile.xp_needed()
 	b.value = profile.xp
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bg := PopupKit.box(Color("2a2118"), 10, 3, 0)
-	var fl := PopupKit.box(Color("19b4e8"), 8, 0, 0)
+	var bg := PopupKit.box(Color("26272f"), 13, 5, 0)
+	var fl := StyleBoxFlat.new()
+	fl.bg_color = Color("19e3ff")
+	fl.set_corner_radius_all(8)
 	b.add_theme_stylebox_override("background", bg)
 	b.add_theme_stylebox_override("fill", fl)
+	root.add_child(b)
+	var segs := UiKit.SegLines.new()
+	segs.set_anchors_preset(Control.PRESET_FULL_RECT)
+	segs.offset_left = 5
+	segs.offset_top = 5
+	segs.offset_right = -5
+	segs.offset_bottom = -5
+	b.add_child(segs)
 	var t := Label.new()
 	t.text = "%d / %d XP" % [profile.xp, profile.xp_needed()]
 	t.set_anchors_preset(Control.PRESET_FULL_RECT)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	UiKit.outline_label(t, fs)
+	t.add_theme_constant_override("outline_size", 7)
 	b.add_child(t)
-	return b
-
-
-func _bonus_card() -> void:
-	var v := _panel(Color("e4f6d0"), Color("2f8f4a"))
-	var cap := PopupKit.label("YOUR HERO BONUS", 18, Color("1c7a3a"))
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(cap)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	v.add_child(row)
-	var pct := int(round(profile.bonus() * 100.0))
-	for x in [["i_attack", "ATTACK"], ["i_life", "LIFE"]]:
-		var tile := PanelContainer.new()
-		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tile.add_theme_stylebox_override("panel", PopupKit.box(Color.WHITE, 12, 3, 0))
-		var tv := VBoxContainer.new()
-		tv.add_theme_constant_override("separation", 4)
-		tile.add_child(tv)
-		var ic := PopupKit.icon_rect(HeroScreen.tex(x[0]), 64)
-		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		tv.add_child(ic)
-		var n := PopupKit.label("+%d%%" % pct, 40, PopupKit.GOOD)
-		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tv.add_child(n)
-		var c := PopupKit.label(x[1], 18, Color("555555"))
-		c.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tv.add_child(c)
-		row.add_child(tile)
-	var nxt := profile.reward_for(profile.level + 1)
-	var nl := PopupKit.label("At level %d: +%d%% attack and life%s" % [profile.level + 1, int(round(profile.bonus(profile.level + 1) * 100.0)), (" and " + _gift_text(nxt)) if not nxt.is_empty() else ""], 18, Color("2d4a35"))
-	nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(nl)
+	return root
 
 
 func _gift_text(g: Dictionary) -> String:
