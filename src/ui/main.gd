@@ -2390,7 +2390,7 @@ func _shield_bubble(i: int, on: bool) -> void:
 		skin.material_override = mt
 		b.add_child(skin)
 		# the outline and the rim are flat rings that always face the camera
-		for ring in [[1.78, 1.58, Color("0e0e12"), 1], [1.62, 1.5, Color("ff7ab8"), 2]]:
+		for ring in [[1.74, 1.67, Color("0e0e12"), 1]]:
 			var mi := MeshInstance3D.new()
 			mi.mesh = _ring_mesh(float(ring[0]), float(ring[1]))
 			mi.material_override = _billboard_mat(ring[2], int(ring[3]))
