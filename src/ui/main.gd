@@ -2184,6 +2184,10 @@ func refresh() -> void:
 	_update_weak_tag()
 
 	for i in enemy_nodes.size():
+		# while a roll plays back the state is already at its end: a boss the roll kills (a chest's free attack, say)
+		# must stay on screen until its own defeat animation, not vanish before the attack that kills it
+		if _in_playback and s.enemies[i].life <= 0:
+			continue
 		enemy_nodes[i].node.visible = s.enemies[i].life > 0 and not s.enemies[i].get("burrowed", false)
 	_update_boss_tags()
 
@@ -3485,8 +3489,8 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	if big:
 		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
 	vfx.hit_flash(en.mesh, 2.5)
-	if not last_fire.get("thrown", false):
-		vfx.body_splats(en.node, vfx.paint_of(elem), 4 if big else 3)
+	# every hit leaves paint on the enemy that then runs down it, thrown weapons included
+	vfx.body_splats(en.node, vfx.paint_of(elem), 4 if big else 3)
 	var crit: bool = e.get("crit", false)
 	if crit:
 		# a critical hit: bigger gold number, a CRITICAL tag, extra sparks, ring and shake
@@ -4723,6 +4727,13 @@ func _shot_setup(name: String) -> void:
 			m2.set_zoom(0.62)
 			m2.center = m2.hero_spot() + Vector2(0, 60)
 			m2._apply_camera()
+		"hit_paint":
+			# a thrown weapon's hit on the boss: paint should land on the body and run down it
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			last_fire = {"element": "water", "double": false, "weapon": "w_water", "prev": "", "thrown": true}
+			anim_speed = 0.5  # slow, so the paint is still on the body when the picture is taken
+			_play_enemy_hit({"enemy": 0, "damage": 12, "life": 40.0, "effect": "", "crit": false, "immune": ""})
 		"tower_a":
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout
