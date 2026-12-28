@@ -4708,6 +4708,21 @@ func _shot_setup(name: String) -> void:
 			elif name == "lair_b":
 				cleared["level_01"] = true
 				m.show_lair_sheet("meadow", 1)
+		"map_cleared":
+			# level 1 cleared and a second region open: the hero moves on and every playable node blinks
+			_show_panel("map")
+			await get_tree().create_timer(1.0).timeout
+			cleared["level_01"] = true
+			if not profile.unlocked.has("north"):
+				profile.unlocked.append("north")
+			_show_panel("towers")
+			await get_tree().create_timer(0.3).timeout
+			_show_panel("map")
+			await get_tree().create_timer(2.2).timeout
+			var m2: MapScreen = map_screen
+			m2.set_zoom(0.62)
+			m2.center = m2.hero_spot() + Vector2(0, 60)
+			m2._apply_camera()
 		"tower_a":
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout

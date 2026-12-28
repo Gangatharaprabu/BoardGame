@@ -38,6 +38,9 @@ var sheet: Control
 var hits: Array = []  # tappable things found while drawing: {kind, pos, radius, id}
 var _t := 0.0
 var _state_key := ""
+var _seen := {}   # nodes the player has already seen as playable
+var _fresh := {}  # nodes that became playable since the map was last shown
+var _seen_init := false
 var _drag_from := Vector2.ZERO
 var _drag_moved := 0.0
 var _dragging := false
@@ -232,12 +235,44 @@ func animate_to(target_center: Vector2, target_zoom: float, secs := 0.6) -> void
 
 ## Where the hero is on the map: the lair of the level you are on, or the start town.
 func hero_spot() -> Vector2:
-	var l: Dictionary = main.level_info(main.level_id)
+	var l: Dictionary = main.level_info(focus_level())
 	if not l.is_empty() and region_by_id.has(l.region) and profile.is_open(l.region):
 		var r: Dictionary = region_by_id[l.region]
 		if int(l.index) < r.lairs.size():
 			return r.lairs[int(l.index)]
 	return region_by_id[world.rules.startRegion].town
+
+
+## The node the hero stands on. Once the level you played is cleared, the hero moves on to the next one to play.
+func focus_level() -> String:
+	var cur: String = main.level_id
+	if not main.cleared.has(cur):
+		return cur
+	var l: Dictionary = main.level_info(cur)
+	if not l.is_empty():
+		var ls: Array = main.region_levels(l.region)
+		var i := int(l.index) + 1
+		if i < ls.size() and main.node_open(ls[i].id) and not main.cleared.has(ls[i].id):
+			return ls[i].id
+	for r in regions:
+		if profile.is_open(r.id):
+			for lv in main.region_levels(r.id):
+				if main.node_open(lv.id) and not main.cleared.has(lv.id):
+					return lv.id
+	return cur
+
+
+## Every node that can be played right now.
+func playable_ids() -> Array:
+	var out := []
+	for r in regions:
+		if not profile.is_open(r.id):
+			continue
+		for i in r.lairs.size():
+			var st := lair_state(r.id, i)
+			if st == "cur" or st == "todo":
+				out.append(level_at(r.id, i).id)
+	return out
 
 
 func locate_hero() -> void:
@@ -250,6 +285,18 @@ func on_show() -> void:
 	_on_resized()
 	refresh(true)
 	topbar.set_profile(profile)
+	# nodes that opened since the last visit blink harder, and the map swings to the hero's new spot
+	_fresh.clear()
+	var ids := playable_ids()
+	for id in ids:
+		if _seen_init and not _seen.has(id):
+			_fresh[id] = true
+		_seen[id] = true
+	_seen_init = true
+	if not _fresh.is_empty():
+		await get_tree().create_timer(0.5).timeout
+		if is_visible_in_tree():
+			animate_to(hero_spot(), maxf(zoom, 0.7))
 
 
 # ------------------------------------------------------------------ state
@@ -287,7 +334,7 @@ func lair_state(rid: String, i: int) -> String:
 		return "done"
 	if not main.node_open(l.id):
 		return "soon"
-	if l.id == main.level_id:
+	if l.id == focus_level():
 		return "cur"
 	return "todo"
 
@@ -698,10 +745,16 @@ class MapOverlay extends Control:
 					"done":
 						_done(lp, s)
 					"cur":
-						_skull(lp, s * 1.15, Color("ffe066"))
+						_skull(lp, s * (1.15 + 0.05 * sin(t * TAU / 0.9)), Color("ffe066"))
 						_bracket(lp, s, t)
+						if m._fresh.has(m.level_at(r.id, i).id):
+							_bracket(lp, s * 1.35, t + 0.4)
 					"todo":
-						_skull(lp, s, Color("ffe066"))
+						# a playable node: it blinks and a PLAY tag bounces over it
+						_skull(lp, s * (1.0 + 0.06 * sin(t * TAU / 0.9 + float(i))), Color("ffe066"))
+						_bracket(lp, s * 0.85, t + float(i) * 0.3)
+						var fresh: bool = m._fresh.has(m.level_at(r.id, i).id)
+						_play_tag(lp, s, t + float(i) * 0.25, "NEW!" if fresh else "PLAY", Color("b6ff2e") if fresh else Color("ff2d95"))
 					_:
 						_skull(lp, s * 0.9, Color("b8ad86"))
 				m.hits.append({"kind": "lair", "id": r.id, "index": i, "pos": lp, "radius": 30.0 * s})
@@ -775,6 +828,31 @@ class MapOverlay extends Control:
 		draw_circle(c, 17.0 * s, Color("5fe3c0"))
 		draw_circle(c, 14.0 * s, Color("2c6b5c"))
 		draw_polyline(PackedVector2Array([c + Vector2(-6, 0) * s, c + Vector2(-2, 5) * s, c + Vector2(7, -6) * s]), Color("d9fff3"), 3.6 * s, true)
+
+	## A sticker label that bounces over a playable node.
+	func _play_tag(c: Vector2, s: float, t: float, txt: String, col: Color) -> void:
+		var bob := -absf(sin(t * TAU / 1.1)) * 8.0 * s
+		var w := 62.0 * s
+		var h := 28.0 * s
+		var top := c + Vector2(-w * 0.5, -(58.0 * s) - h + bob)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = col
+		sb.border_color = MapScreen.DARK
+		sb.set_border_width_all(int(roundf(3.0 * s)))
+		sb.set_corner_radius_all(int(roundf(9.0 * s)))
+		sb.shadow_color = MapScreen.DARK
+		sb.shadow_size = 1
+		sb.shadow_offset = Vector2(3, 3) * s
+		sb.draw(get_canvas_item(), Rect2(top, Vector2(w, h)))
+		var tip := c + Vector2(0, -(58.0 * s) + bob + 7.0 * s)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(-7, -8) * s, tip + Vector2(7, -8) * s, tip]), col)
+		draw_polyline(PackedVector2Array([tip + Vector2(-7, -8) * s, tip, tip + Vector2(7, -8) * s]), MapScreen.DARK, 3.0 * s, true)
+		var f: Font = map._font
+		var fsz := int(15.0 * s)
+		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz).x
+		var tp := top + Vector2((w - tw) * 0.5, h * 0.5 + fsz * 0.36)
+		draw_string_outline(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, 5, MapScreen.DARK)
+		draw_string(f, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsz, Color.WHITE)
 
 	func _bracket(c: Vector2, s: float, t: float) -> void:
 		# the pulse: two rings spreading out and fading, and the corners blinking
