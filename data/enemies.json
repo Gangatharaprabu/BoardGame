@@ -3,13 +3,13 @@
   "levels": [
     {
       "id": "level_01",
-      "name": "The Water Demon",
+      "name": "Spark Pup",
       "roundLimit": 20,
       "enemies": [
         "d_meadow"
       ],
-      "node": "Misty Ford",
-      "narrative": "A small storm-imp wakes in the meadow. It throws sparks at the path ahead.",
+      "node": "Overgrown Gate",
+      "narrative": "A small sparking robot wakes at the old gate. It throws sparks down the path.",
       "region": "meadow",
       "index": 0,
       "threats": [],
@@ -17,7 +17,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 1,
-        "title": "Pup",
+        "title": "Spark Pup",
         "scale": 0.9,
         "powers": {},
         "boss": false
@@ -26,13 +26,13 @@
     },
     {
       "id": "level_02",
-      "name": "Fire and Water",
+      "name": "Spiked",
       "roundLimit": 24,
       "enemies": [
         "d_meadow"
       ],
-      "node": "Ember Ruins",
-      "narrative": "Horns have grown. It hurls boulders at your towers and calls imps that nibble them.",
+      "node": "Collapsed Garage",
+      "narrative": "Its spikes have grown. It hurls boulders at your towers and calls gremlins that chew them.",
       "region": "meadow",
       "index": 1,
       "threats": [
@@ -54,7 +54,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 2,
-        "title": "Horned",
+        "title": "Spiked",
         "scale": 1.0,
         "powers": {},
         "boss": false
@@ -68,13 +68,13 @@
     },
     {
       "id": "level_03",
-      "name": "The Demon Trio",
+      "name": "Plated Guard",
       "roundLimit": 34,
       "enemies": [
         "d_meadow"
       ],
-      "node": "Storm Sanctum",
-      "narrative": "A stone breastplate and a shield bearer protect it. Break the guard first.",
+      "node": "Generator Room",
+      "narrative": "A steel breastplate and a riot shield rig protect it. Break the guard first.",
       "region": "meadow",
       "index": 2,
       "threats": [
@@ -107,7 +107,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 3,
-        "title": "Armoured",
+        "title": "Plated",
         "scale": 1.12,
         "powers": {},
         "boss": false
@@ -122,13 +122,13 @@
       "id": "level_04",
       "region": "meadow",
       "index": 3,
-      "name": "Boulder Pass",
+      "name": "Overload",
       "roundLimit": 52,
       "enemies": [
         "d_meadow"
       ],
-      "node": "Boulder Pass",
-      "narrative": "The storm lord is full grown. A makara gnaws your towers while imps swarm.",
+      "node": "Rooftop Pylon",
+      "narrative": "Voltmaw is fully charged. A rust chomper gnaws your towers while gremlins swarm.",
       "threats": [
         "swarmers",
         "boulders",
@@ -170,7 +170,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 4,
-        "title": "Storm Lord",
+        "title": "Overload",
         "scale": 1.3,
         "powers": {},
         "boss": true
@@ -185,13 +185,13 @@
       "id": "north_1",
       "region": "north",
       "index": 0,
-      "name": "Frozen Pass",
+      "name": "Cold Snap",
       "roundLimit": 34,
       "enemies": [
         "d_north"
       ],
-      "node": "Frozen Pass",
-      "narrative": "Hima's breath freezes the path. A frozen tile means no gold on your next step.",
+      "node": "Loading Dock",
+      "narrative": "Frostbite's breath freezes the path. A frozen tile means no gold on your next step.",
       "threats": [
         "frost"
       ],
@@ -203,7 +203,7 @@
       ],
       "demon": {
         "stage": 1,
-        "title": "Cold",
+        "title": "Chilled",
         "scale": 0.9,
         "powers": {},
         "boss": false
@@ -216,13 +216,13 @@
       "id": "north_2",
       "region": "north",
       "index": 1,
-      "name": "Icy Ledge",
+      "name": "Padded Cell",
       "roundLimit": 38,
       "enemies": [
         "d_north"
       ],
-      "node": "Icy Ledge",
-      "narrative": "A fur mantle and a yeti guard. Nothing hurts Hima while the guard stands.",
+      "node": "Cold Store",
+      "narrative": "A padded coat and a guard bot. Nothing hurts Frostbite while the guard stands.",
       "threats": [
         "frost",
         "shields"
@@ -246,7 +246,7 @@
       "damageScale": 1.1,
       "demon": {
         "stage": 2,
-        "title": "Furred",
+        "title": "Padded",
         "scale": 1.0,
         "powers": {},
         "boss": false
@@ -259,12 +259,12 @@
       "id": "north_3",
       "region": "north",
       "index": 2,
-      "name": "Crystal Cave",
+      "name": "Ice Plate",
       "roundLimit": 40,
       "enemies": [
         "d_north"
       ],
-      "node": "Crystal Cave",
+      "node": "Chiller Hall",
       "narrative": "An ice plate grows on its chest. Water towers do nothing until it cracks.",
       "threats": [
         "frost",
@@ -307,13 +307,13 @@
       "id": "north_4",
       "region": "north",
       "index": 3,
-      "name": "Hima Rakshasa",
+      "name": "Cryo Titan",
       "roundLimit": 52,
       "enemies": [
         "d_north"
       ],
-      "node": "Snow Throne",
-      "narrative": "Hima is a titan now, in three plates of ice. Crack them all.",
+      "node": "Deep Freezer",
+      "narrative": "Frostbite is a titan now, in three plates of ice. Crack them all.",
       "threats": [
         "frost",
         "shields",
@@ -338,7 +338,7 @@
       "damageScale": 1.2,
       "demon": {
         "stage": 4,
-        "title": "Ice Titan",
+        "title": "Cryo Titan",
         "scale": 1.3,
         "powers": {
           "plates": {
@@ -355,13 +355,13 @@
       "id": "east_1",
       "region": "east",
       "index": 0,
-      "name": "Dune Road",
+      "name": "Slag Pup",
       "roundLimit": 38,
       "enemies": [
         "d_east"
       ],
-      "node": "Dune Road",
-      "narrative": "The naga hatchling spits embers. Land in one and you burn for two rolls.",
+      "node": "Scrap Alley",
+      "narrative": "The slag pup spits embers. Land in one and you burn for two rolls.",
       "threats": [
         "scorch"
       ],
@@ -373,7 +373,7 @@
       ],
       "demon": {
         "stage": 1,
-        "title": "Hatchling",
+        "title": "Slag Pup",
         "scale": 0.9,
         "powers": {},
         "boss": false
@@ -386,13 +386,13 @@
       "id": "east_2",
       "region": "east",
       "index": 1,
-      "name": "Scorched Fields",
+      "name": "Burrower",
       "roundLimit": 40,
       "enemies": [
         "d_east"
       ],
-      "node": "Scorched Fields",
-      "narrative": "It dives under the sand every other roll and cannot be hurt there.",
+      "node": "Crusher Pit",
+      "narrative": "It dives under the scrap every other roll and cannot be hurt there.",
       "threats": [
         "scorch",
         "burrow"
@@ -420,12 +420,12 @@
       "id": "east_3",
       "region": "east",
       "index": 2,
-      "name": "Cactus Gate",
+      "name": "Wrecking Ball",
       "roundLimit": 52,
       "enemies": [
         "d_east"
       ],
-      "node": "Cactus Gate",
+      "node": "Junk Gate",
       "narrative": "It surfaces with a red ring on one tower, and slams it the roll after.",
       "threats": [
         "scorch",
@@ -457,13 +457,13 @@
       "id": "east_4",
       "region": "east",
       "index": 3,
-      "name": "Sand Naga",
+      "name": "Worm King",
       "roundLimit": 56,
       "enemies": [
         "d_east"
       ],
-      "node": "Serpent Dune",
-      "narrative": "The king has bombers and a stone guardian on the path.",
+      "node": "Slag Heap",
+      "narrative": "The Worm King has pipe bombers and a concrete blocker on the path.",
       "threats": [
         "scorch",
         "burrow",
@@ -500,7 +500,7 @@
       "damageScale": 0.7,
       "demon": {
         "stage": 4,
-        "title": "Naga King",
+        "title": "Worm King",
         "scale": 1.3,
         "powers": {
           "burrow": true,
@@ -519,13 +519,13 @@
       "id": "south_1",
       "region": "south",
       "index": 0,
-      "name": "Root Path",
+      "name": "Drone Dive",
       "roundLimit": 42,
       "enemies": [
         "d_south"
       ],
-      "node": "Root Path",
-      "narrative": "Hawks circle the haunted wood and dive at your towers. Only Air and Shock towers hit them.",
+      "node": "Signal Box",
+      "narrative": "Drones circle the signal box and dive at your towers. Only Air and Shock towers hit them.",
       "threats": [
         "flyers"
       ],
@@ -546,7 +546,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 1,
-        "title": "Haunt",
+        "title": "Smoke",
         "scale": 0.9,
         "powers": {},
         "boss": false
@@ -559,13 +559,13 @@
       "id": "south_2",
       "region": "south",
       "index": 1,
-      "name": "Mushroom Glade",
+      "name": "Hover",
       "roundLimit": 60,
       "enemies": [
         "d_south"
       ],
-      "node": "Mushroom Glade",
-      "narrative": "The Vetala floats. Ground towers cannot reach it until Air and Shock towers bring it down.",
+      "node": "Freight Yard",
+      "narrative": "The Smog Wraith hovers. Ground towers cannot reach it until Air and Shock towers bring it down.",
       "threats": [
         "flyers",
         "airborne"
@@ -587,7 +587,7 @@
       "hazardKinds": [],
       "demon": {
         "stage": 2,
-        "title": "Floating",
+        "title": "Hover",
         "scale": 1.0,
         "powers": {
           "airborne": {
@@ -605,13 +605,13 @@
       "id": "south_3",
       "region": "south",
       "index": 2,
-      "name": "Spore Hollow",
+      "name": "Weld Medic",
       "roundLimit": 70,
       "enemies": [
         "d_south"
       ],
-      "node": "Spore Hollow",
-      "narrative": "A lotus healer mends it every roll. Silence the healer.",
+      "node": "Repair Shed",
+      "narrative": "A weld medic patches it every roll. Silence the medic.",
       "threats": [
         "flyers",
         "airborne",
@@ -644,7 +644,7 @@
       "damageScale": 1.15,
       "demon": {
         "stage": 3,
-        "title": "Mender",
+        "title": "Patched",
         "scale": 1.12,
         "powers": {
           "airborne": {
@@ -662,13 +662,13 @@
       "id": "south_4",
       "region": "south",
       "index": 3,
-      "name": "Vetala",
+      "name": "Smog Wraith",
       "roundLimit": 80,
       "enemies": [
         "d_south"
       ],
-      "node": "Haunted Banyan",
-      "narrative": "Poison clouds drift onto your towers. When it crashes, hit it with everything.",
+      "node": "Terminal 13",
+      "narrative": "Poison smog drifts onto your towers. When it crashes, hit it with everything.",
       "threats": [
         "flyers",
         "airborne",
@@ -704,7 +704,7 @@
       "damageScale": 1.1,
       "demon": {
         "stage": 4,
-        "title": "Wind Wraith",
+        "title": "Wraith",
         "scale": 1.3,
         "powers": {
           "airborne": {
@@ -722,13 +722,13 @@
       "id": "west_1",
       "region": "west",
       "index": 0,
-      "name": "Rusted Gate",
+      "name": "Rust Breath",
       "roundLimit": 44,
       "enemies": [
         "d_west"
       ],
-      "node": "Rusted Gate",
-      "narrative": "Lohasura's breath rusts towers. Land beside a rusting tower to scrape it off.",
+      "node": "Foundry Gate",
+      "narrative": "The Foreman's breath rusts towers. Land beside a rusting tower to scrape it off.",
       "threats": [
         "rust"
       ],
@@ -753,13 +753,13 @@
       "id": "west_2",
       "region": "west",
       "index": 1,
-      "name": "The Forge",
+      "name": "Minion Press",
       "roundLimit": 54,
       "enemies": [
         "d_west"
       ],
       "node": "The Forge",
-      "narrative": "The forge spits waves of minions.",
+      "narrative": "The press spits waves of minions.",
       "threats": [
         "rust",
         "waves"
@@ -787,7 +787,7 @@
       "damageScale": 1.35,
       "demon": {
         "stage": 2,
-        "title": "Forge",
+        "title": "Press",
         "scale": 1.0,
         "powers": {},
         "boss": false
@@ -800,12 +800,12 @@
       "id": "west_3",
       "region": "west",
       "index": 2,
-      "name": "Storm Ridge",
+      "name": "Shifter",
       "roundLimit": 56,
       "enemies": [
         "d_west"
       ],
-      "node": "Storm Ridge",
+      "node": "Cooling Towers",
       "narrative": "Its element changes every few rolls. Bring two.",
       "threats": [
         "rust",
@@ -835,7 +835,7 @@
       "damageScale": 1.4,
       "demon": {
         "stage": 3,
-        "title": "Cycling",
+        "title": "Shifter",
         "scale": 1.12,
         "powers": {
           "cycle": true,
@@ -851,12 +851,12 @@
       "id": "west_4",
       "region": "west",
       "index": 3,
-      "name": "Lohasura",
+      "name": "The Foreman",
       "roundLimit": 62,
       "enemies": [
         "d_west"
       ],
-      "node": "Iron Throne",
+      "node": "Control Room",
       "narrative": "Three phases: armour, a cycling element, then an enraged double attack.",
       "threats": [
         "rust",
@@ -886,7 +886,7 @@
       "damageScale": 1.5,
       "demon": {
         "stage": 4,
-        "title": "Colossus",
+        "title": "Iron Foreman",
         "scale": 1.3,
         "powers": {
           "phases": true,
@@ -907,8 +907,8 @@
         "e_fire",
         "e_water"
       ],
-      "node": "Ember Ruins",
-      "narrative": "Fire and water demons share the ruined temple and feed on each other's rage. Strike the one the elements favour.",
+      "node": "Ember Garage",
+      "narrative": "Fire and water bots share the ruined garage and feed on each other's rage. Strike the one the elements favour.",
       "region": "lab",
       "index": 0,
       "threats": [
@@ -929,15 +929,15 @@
     },
     {
       "id": "lab_three",
-      "name": "The Demon Trio",
+      "name": "The Bot Trio",
       "roundLimit": 34,
       "enemies": [
         "e_fire",
         "e_water",
         "e_storm"
       ],
-      "node": "Storm Sanctum",
-      "narrative": "The three demons gather at the sanctum. Only a hero with a full set of gear and a lucky streak will leave it standing.",
+      "node": "Generator Room",
+      "narrative": "The three bots gather in the generator room. Only a hero with a full set of gear and a lucky streak will leave it standing.",
       "region": "lab",
       "index": 0,
       "threats": [
@@ -962,7 +962,7 @@
   "enemies": [
     {
       "id": "e_fire",
-      "name": "Fire Demon",
+      "name": "Flame Bot",
       "element": "fire",
       "life": 60,
       "attack": {
@@ -977,7 +977,7 @@
     },
     {
       "id": "e_water",
-      "name": "Water Demon",
+      "name": "Leak Bot",
       "element": "water",
       "life": 60,
       "attack": {
@@ -993,7 +993,7 @@
     },
     {
       "id": "e_storm",
-      "name": "Storm Demon",
+      "name": "Spark Bot",
       "element": "shock",
       "life": 70,
       "attack": {
@@ -1009,7 +1009,7 @@
     },
     {
       "id": "e_frost_mini",
-      "name": "Frost Rakshasa",
+      "name": "Frost Grunt",
       "element": "water",
       "life": 70,
       "boss": true,
@@ -1031,7 +1031,7 @@
     },
     {
       "id": "e_ice_titan",
-      "name": "Hima Rakshasa",
+      "name": "Cryo Titan",
       "element": "water",
       "life": 140,
       "boss": true,
@@ -1055,7 +1055,7 @@
     },
     {
       "id": "e_dune_brute",
-      "name": "Dune Rakshasa",
+      "name": "Slag Brute",
       "element": "fire",
       "life": 80,
       "boss": false,
@@ -1077,7 +1077,7 @@
     },
     {
       "id": "e_sand_naga",
-      "name": "Sand Naga",
+      "name": "Slagworm",
       "element": "fire",
       "life": 130,
       "boss": true,
@@ -1099,7 +1099,7 @@
     },
     {
       "id": "e_vetala",
-      "name": "Vetala",
+      "name": "Smog Wraith",
       "element": "air",
       "life": 100,
       "boss": true,
@@ -1122,7 +1122,7 @@
     },
     {
       "id": "e_storm_cycle",
-      "name": "Storm Warden",
+      "name": "Pylon Warden",
       "element": "shock",
       "life": 90,
       "boss": true,
@@ -1143,7 +1143,7 @@
     },
     {
       "id": "e_lohasura",
-      "name": "Lohasura",
+      "name": "The Foreman",
       "element": "shock",
       "life": 180,
       "boss": true,
@@ -1165,7 +1165,7 @@
     },
     {
       "id": "d_meadow",
-      "name": "Meghnad",
+      "name": "Voltmaw",
       "element": "shock",
       "life": 60,
       "attack": {
@@ -1181,7 +1181,7 @@
     },
     {
       "id": "d_north",
-      "name": "Hima",
+      "name": "Frostbite",
       "element": "water",
       "life": 60,
       "attack": {
@@ -1197,7 +1197,7 @@
     },
     {
       "id": "d_east",
-      "name": "Sand Naga",
+      "name": "Slagworm",
       "element": "fire",
       "life": 60,
       "attack": {
@@ -1212,7 +1212,7 @@
     },
     {
       "id": "d_south",
-      "name": "Vetala",
+      "name": "Smog Wraith",
       "element": "air",
       "life": 60,
       "attack": {
@@ -1228,7 +1228,7 @@
     },
     {
       "id": "d_west",
-      "name": "Lohasura",
+      "name": "The Foreman",
       "element": "shock",
       "life": 60,
       "attack": {
@@ -1245,60 +1245,60 @@
   ],
   "minions": {
     "swarmer": {
-      "name": "Rakshasa imp",
+      "name": "Scrap Gremlin",
       "life": 12,
       "gold": 3,
       "chipChance": 0.12,
       "lifespan": 6
     },
     "biter": {
-      "name": "Makara",
+      "name": "Rust Chomper",
       "life": 30,
       "gold": 12
     },
     "blocker": {
-      "name": "Yaksha guardian",
+      "name": "Concrete Blocker",
       "life": 60,
       "gold": 15,
       "hitDamage": 10
     },
     "bomber": {
-      "name": "Clay-pot bomber",
+      "name": "Pipe Bomber",
       "life": 20,
       "gold": 10,
       "fuse": 2,
       "blast": 2
     },
     "healer": {
-      "name": "Lotus healer",
+      "name": "Weld Medic",
       "life": 25,
       "gold": 12,
       "healPct": 0.03
     },
     "shielder": {
-      "name": "Asura shield bearer",
+      "name": "Riot Shield Rig",
       "life": 40,
       "gold": 15
     },
     "flyer": {
-      "name": "Shyena hawk",
+      "name": "Scrap Drone",
       "life": 24,
       "gold": 12
     }
   },
   "threatInfo": {
-    "swarmers": "Imp swarms nibble your towers. Sweeper towers clear them.",
+    "swarmers": "Gremlin swarms nibble your towers. Sweeper towers clear them.",
     "boulders": "Boulders smash your towers. Tap a broken tower to repair it.",
-    "biters": "Makara gnaw one tower until it breaks. Snipers and Strikers stop them.",
-    "shields": "A shield bearer makes the demon untouchable. Snipers and Breakers crack it.",
+    "biters": "Rust chompers gnaw one tower until it breaks. Snipers and Strikers stop them.",
+    "shields": "A riot shield rig makes the boss untouchable. Snipers and Breakers crack it.",
     "frost": "Frozen tiles: land on one and your next step earns no gold.",
     "plates": "Armour plates block an element until broken. Breakers crack them fast.",
-    "bombers": "Clay-pot bombers blow up a tower after two rolls. Snipers and Sweepers stop them.",
+    "bombers": "Pipe bombers blow up a tower after two rolls. Snipers and Sweepers stop them.",
     "scorch": "Scorched tiles burn you for two more rolls.",
     "blockers": "A guardian stands on the path and hurts you as you pass. Strikers smash it.",
     "charge": "A charged strike lands on a tower the roll after the warning.",
-    "flyers": "Hawks dive at your towers. Only Air and Shock towers can hit them.",
-    "healers": "A healer mends the demon every roll. Snipers silence it.",
+    "flyers": "Drones dive at your towers. Only Air and Shock towers can hit them.",
+    "healers": "A weld medic mends the boss every roll. Snipers silence it.",
     "poison": "Poison clouds land on a tower tile ahead. Land on it next roll to cleanse it, or the tower takes 1 damage.",
     "rust": "Rust lands on a tower tile ahead. Land on it next roll to scrape it off, or the tower takes 1 damage.",
     "waves": "Mixed waves of minions pour in.",

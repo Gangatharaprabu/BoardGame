@@ -3486,9 +3486,9 @@ func _shake(node: Node3D) -> void:
 
 const ARENA_KINDS := ["swarmer", "healer", "shielder"]
 const MINION_INFO := {
-	"swarmer": ["IMP", "nibbles your towers"], "biter": ["MAKARA", "gnaws one tower"], "blocker": ["GUARDIAN", "blocks the path"],
-	"bomber": ["BOMBER", "will blow up a tower"], "healer": ["HEALER", "heals the demon"], "shielder": ["SHIELD BEARER", "protects the demon"],
-	"flyer": ["HAWK", "dives on towers"]}
+	"swarmer": ["GREMLIN", "nibbles your towers"], "biter": ["CHOMPER", "gnaws one tower"], "blocker": ["BLOCKER", "blocks the path"],
+	"bomber": ["BOMBER", "will blow up a tower"], "healer": ["MEDIC", "heals the boss"], "shielder": ["SHIELD RIG", "protects the boss"],
+	"flyer": ["DRONE", "dives on towers"]}
 
 
 func _minion_home(kind: String, tile: int, pad: int) -> Vector3:

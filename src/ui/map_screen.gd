@@ -510,7 +510,7 @@ func show_lair_sheet(rid: String, i: int) -> void:
 	if not dm.is_empty():
 		title += ", the %s" % dm.title
 	ev.add_child(PopupKit.label(title, 26))
-	ev.add_child(PopupKit.label("%s demon  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 18, PopupKit.MUTED))
+	ev.add_child(PopupKit.label("%s boss  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 18, PopupKit.MUTED))
 	# what to bring: the briefing lines, then what is new at this node
 	box.add_child(PopupKit.label("WHAT TO BRING", 18, PopupKit.MUTED))
 	var loadout: Array = main.engine.state.loadout

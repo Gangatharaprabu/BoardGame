@@ -587,14 +587,14 @@ static func _start_charge(e: GameEngine, en: Dictionary, idx: int, ev: Array) ->
 
 const BRIEF := {
 	"plates": ["breaker", "Armour plates: a Breaker cracks them 3x faster."],
-	"shields": ["sniper", "A shield guard protects the demon: Snipers and Breakers take it out."],
-	"flyers": ["air", "Hawks dive on your towers: only Air and Shock towers can hit them."],
-	"airborne": ["air", "The demon floats: Air and Shock towers bring it down."],
-	"swarmers": ["sweeper", "Imp swarms: a Sweeper hits them all at once."],
+	"shields": ["sniper", "A shield rig protects the boss: Snipers and Breakers take it out."],
+	"flyers": ["air", "Drones dive on your towers: only Air and Shock towers can hit them."],
+	"airborne": ["air", "The boss hovers: Air and Shock towers bring it down."],
+	"swarmers": ["sweeper", "Gremlin swarms: a Sweeper hits them all at once."],
 	"waves": ["sweeper", "Waves of minions: Sweepers earn their place."],
-	"healers": ["sniper", "A healer mends the demon: a Sniper silences it."],
-	"biters": ["sniper", "A makara gnaws one tower: a Sniper finds it first."],
-	"bombers": ["sniper", "Clay-pot bombers: shoot them before the fuse ends."],
+	"healers": ["sniper", "A weld medic mends the boss: a Sniper silences it."],
+	"biters": ["sniper", "A rust chomper gnaws one tower: a Sniper finds it first."],
+	"bombers": ["sniper", "Pipe bombers: shoot them before the fuse ends."],
 	"blockers": ["striker", "A guardian on the path: a Striker smashes it."],
 	"cycle": ["two", "The element keeps changing: carry two different elements."],
 }

@@ -139,7 +139,7 @@
    "role": "controller",
    "effect": {
     "kind": "freeze",
-    "note": "Slows the demon (one hazard fewer next roll) and freezes minions in place.",
+    "note": "Slows the boss (one hazard fewer next roll) and freezes minions in place.",
     "slow": [
      1,
      1,
@@ -169,7 +169,7 @@
    "antiAir": true,
    "effect": {
     "kind": "stun",
-    "note": "A chance to stun the demon for a roll, and stuns minions.",
+    "note": "A chance to stun the boss for a roll, and stuns minions.",
     "bossChance": [
      0.25,
      0.3,

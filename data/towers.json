@@ -48,10 +48,10 @@
    "note": "Sets enemies on fire: damage keeps ticking."
   },
   "controller": {
-   "note": "Slows the demon and freezes minions."
+   "note": "Slows the boss and freezes minions."
   },
   "stunner": {
-   "note": "Stuns the demon and minions."
+   "note": "Stuns the boss and minions."
   },
   "pusher": {
    "note": "Delays charged strikes, shoves minions, strips shields."
