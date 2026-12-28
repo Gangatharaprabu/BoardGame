@@ -443,9 +443,7 @@
         "scale": 1.12,
         "powers": {
           "burrow": true,
-          "charge": {
-            "damage": 2
-          }
+          "charge": {}
         },
         "boss": true
       },
@@ -504,9 +502,7 @@
         "scale": 1.3,
         "powers": {
           "burrow": true,
-          "charge": {
-            "damage": 2
-          }
+          "charge": {}
         },
         "boss": true
       },
@@ -1061,8 +1057,7 @@
       "boss": false,
       "powers": {
         "charge": {
-          "every": 3,
-          "damage": 2
+          "every": 3
         }
       },
       "attack": {
@@ -1083,9 +1078,7 @@
       "boss": true,
       "powers": {
         "burrow": true,
-        "charge": {
-          "damage": 2
-        }
+        "charge": {}
       },
       "attack": {
         "tilesPerRoll": 2,

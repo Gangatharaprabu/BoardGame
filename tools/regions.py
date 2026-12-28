@@ -39,8 +39,8 @@ NODES = {
  "east": [
   ("Hatchling", ["scorch"], [], ["scorch"], {}, None, "The naga hatchling spits embers. Land in one and you burn for two rolls."),
   ("Burrower", ["scorch", "burrow"], [], ["scorch"], {"burrow": True}, None, "It dives under the sand every other roll and cannot be hurt there."),
-  ("Charger", ["scorch", "burrow", "charge"], [], ["scorch"], {"burrow": True, "charge": {"damage": 2}}, None, "It surfaces with a red ring on one tower, and slams it the roll after."),
-  ("Naga King", ["scorch", "burrow", "charge", "bombers", "blockers"], [{"kind": "bomber", "first": 3, "every": 6, "count": [1, 1], "maxAlive": 1}, {"kind": "blocker", "first": 1, "every": 10, "count": [1, 1], "maxAlive": 1}], ["scorch"], {"burrow": True, "charge": {"damage": 2}}, None, "The king has bombers and a stone guardian on the path.")],
+  ("Charger", ["scorch", "burrow", "charge"], [], ["scorch"], {"burrow": True, "charge": {}}, None, "It surfaces with a red ring on one tower, and slams it the roll after."),
+  ("Naga King", ["scorch", "burrow", "charge", "bombers", "blockers"], [{"kind": "bomber", "first": 3, "every": 6, "count": [1, 1], "maxAlive": 1}, {"kind": "blocker", "first": 1, "every": 10, "count": [1, 1], "maxAlive": 1}], ["scorch"], {"burrow": True, "charge": {}}, None, "The king has bombers and a stone guardian on the path.")],
  "south": [
   ("Haunt", ["flyers"], [{"kind": "flyer", "first": 2, "every": 6, "count": [1, 2], "maxAlive": 2}], [], {}, None, "Hawks circle the haunted wood and dive at your towers. Only Air and Shock towers hit them."),
   ("Floating", ["flyers", "airborne"], [{"kind": "flyer", "first": 2, "every": 7, "count": [1, 1], "maxAlive": 1}], [], {"airborne": {"altitude": 14, "groundRolls": 5}}, None, "The Vetala floats. Ground towers cannot reach it until Air and Shock towers bring it down."),

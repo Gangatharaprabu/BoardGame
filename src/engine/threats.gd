@@ -573,7 +573,7 @@ static func tower_attack(e: GameEngine, en: Dictionary, idx: int, ev: Array) -> 
 		en.charge = {}
 		ev.append({"type": "charge_hit", "enemy": idx, "tile": tile})
 		if s.pads.has(tile):
-			damage_pad(e, tile, int(pw.get("charge", {}).get("damage", 2)), "charge", ev)
+			damage_pad(e, tile, 1, "charge", ev)
 		return true
 	if has_threat(e, "boulders") and e.rng.randf() < float(s.level_cfg.boulderChance):
 		var t := random_live_pad(e)
