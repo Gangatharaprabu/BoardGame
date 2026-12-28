@@ -1288,8 +1288,8 @@
   },
   "threatInfo": {
     "swarmers": "Gremlin swarms nibble your towers. Sweeper towers clear them.",
-    "boulders": "Boulders smash your towers. Tap a broken tower to repair it.",
-    "biters": "Rust chompers gnaw one tower until it breaks. Snipers and Strikers stop them.",
+    "boulders": "Boulders jam your towers. Tap a jammed tower to repair it, or the next hit destroys it.",
+    "biters": "Rust chompers jam a tower, and a second bite destroys it. Snipers and Strikers stop them.",
     "shields": "A riot shield rig makes the boss untouchable. Snipers and Breakers crack it.",
     "frost": "Frozen tiles: land on one and your next step earns no gold.",
     "plates": "Armour plates block an element until broken. Breakers crack them fast.",

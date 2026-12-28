@@ -2341,7 +2341,27 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 		p.area.add_child(ht)
 		p["hp_tag"] = ht
 	var broken: bool = pad.get("broken", false)
+	var wrecked: bool = pad.get("destroyed", false)
 	var hurt: bool = Threats.pad_needs_repair(engine, t)
+	if wrecked and not p.has("rubble"):
+		# a destroyed pad: the tower is gone for good, a heap of scrap stays
+		p.weapon.visible = false
+		var heap := Node3D.new()
+		p.area.add_child(heap)
+		for k in 5:
+			var chunk := MeshInstance3D.new()
+			var cm := BoxMesh.new()
+			cm.size = Vector3(0.45, 0.28, 0.4) * (0.6 + 0.2 * k)
+			chunk.mesh = cm
+			chunk.material_override = Models.mat([Color("2c2f36"), Color("8a8f9c"), Color("e9e4d2"), Color("ffe03a"), Color("2c2f36")][k], 0.0, 0.8)
+			chunk.position = Vector3(cos(k * 1.9) * 0.35, 0.2 + 0.07 * k, sin(k * 1.9) * 0.3)
+			chunk.rotation = Vector3(0.3 * k, k * 1.3, 0.2 * k)
+			heap.add_child(chunk)
+		p["rubble"] = heap
+	elif not wrecked and p.has("rubble"):
+		p.rubble.queue_free()
+		p.erase("rubble")
+		p.weapon.visible = true
 	# a damaged tower leans more the more it is hurt; a broken one slumps and smokes
 	var miss := 1.0 - float(pad.hp) / maxf(1.0, float(pad.max_hp))
 	var tilt := 24.0 if broken else (5.0 + 13.0 * miss if hurt else 0.0)
@@ -2361,59 +2381,91 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 			p.erase("smoke")
 		if smoke_key > 0:
 			p["smoke"] = vfx.dust(p.area.position + Vector3(0, 1.1, 0), 0.5 if smoke_key == 1 else 0.9, Color("6a6560"), 4 if smoke_key == 1 else 8, true)
-	p.hp_tag.visible = hurt
+	p.hp_tag.visible = hurt and not wrecked
 	var frac: float = float(pad.hp) / maxf(1.0, float(pad.max_hp))
 	_pips(p.hp_tag, int(pad.hp), int(pad.max_hp), Color("ff6b6b") if frac <= 0.34 else (Color("ffd27a") if frac < 1.0 else Color("7dff9a")), Color("3a3a3a"), 0.08, 0.22)
 	var plate: StandardMaterial3D = p.badge_plate.material_override
-	plate.albedo_color = Color("d9542a") if hurt else Color("3aa845")
-	if hurt:
+	plate.albedo_color = Color("4a4d55") if wrecked else (Color("d9542a") if hurt else Color("3aa845"))
+	if wrecked:
+		p.badge_text.text = "X"
+		p.badge_arrow.visible = false
+	elif hurt:
 		p.badge_text.text = str(Threats.repair_cost(engine, t))
 		p.badge_arrow.visible = false
 
 
-## Shield A: a pink sticker bubble round the demon while a shield rig protects it. Black outline, a bright pink rim,
-## a faint pink skin, a white highlight. It pulses slowly. Pink matches the shield rigs' platform, and it is not an element colour.
+## Riot plates: four pink riot shields circle the demon while a shield rig protects it. Each plate is a pink slab with a
+## black outline, a white handle strip and a rivet, like the plates the Shield Rigs carry. Pink is not an element colour.
 func _shield_bubble(i: int, on: bool) -> void:
 	var en: Dictionary = enemy_nodes[i]
 	if on and not en.has("bubble"):
 		var b := Node3D.new()
-		b.position = Vector3(0, 1.5, 0)
+		b.position = Vector3(0, 1.2, 0)
 		en.node.add_child(b)
-		var skin := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 1.7
-		sm.height = 3.4
-		skin.mesh = sm
-		var mt := Models.unshaded(Color("ff7ab8"))
-		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mt.albedo_color.a = 0.22
-		skin.material_override = mt
-		b.add_child(skin)
-		# the outline and the rim are flat rings that always face the camera
-		for ring in [[1.74, 1.67, Color("0e0e12"), 1]]:
-			var mi := MeshInstance3D.new()
-			mi.mesh = _ring_mesh(float(ring[0]), float(ring[1]))
-			mi.material_override = _billboard_mat(ring[2], int(ring[3]))
-			mi.material_override.no_depth_test = false
-			b.add_child(mi)
-		var hi := MeshInstance3D.new()
-		hi.mesh = _ring_mesh(1.3, 1.22, 2.3, 3.2)   # the white highlight: an arc on the upper left
-		hi.material_override = _billboard_mat(Color(1, 1, 1, 0.9), 3)
-		hi.material_override.no_depth_test = false
-		b.add_child(hi)
+		for k in 4:
+			var holder := Node3D.new()
+			holder.rotation.y = k * PI * 0.5
+			b.add_child(holder)
+			var plate := Node3D.new()
+			plate.position = Vector3(0, 0, 1.75)
+			holder.add_child(plate)
+			var out := MeshInstance3D.new()
+			var om := BoxMesh.new()
+			om.size = Vector3(0.9, 1.2, 0.2)
+			out.mesh = om
+			var omat := Models.unshaded(Color("0e0e12"))
+			omat.cull_mode = BaseMaterial3D.CULL_FRONT
+			out.material_override = omat
+			plate.add_child(out)
+			var slab := MeshInstance3D.new()
+			var sm := BoxMesh.new()
+			sm.size = Vector3(0.74, 1.04, 0.14)
+			slab.mesh = sm
+			slab.material_override = Models.unshaded(Color("ff7ab8"))
+			plate.add_child(slab)
+			var strip := MeshInstance3D.new()
+			var stm := BoxMesh.new()
+			stm.size = Vector3(0.12, 0.6, 0.02)
+			strip.mesh = stm
+			strip.material_override = Models.unshaded(Color("ffffff"))
+			strip.position = Vector3(-0.2, -0.05, 0.08)
+			plate.add_child(strip)
+			var rivet := MeshInstance3D.new()
+			var rm := SphereMesh.new()
+			rm.radius = 0.07
+			rm.height = 0.14
+			rivet.mesh = rm
+			rivet.material_override = Models.unshaded(Color("0e0e12"))
+			rivet.position = Vector3(0.18, 0.28, 0.08)
+			plate.add_child(rivet)
+			# the plates bob a little, each out of step with the next
+			var bob := plate.create_tween().set_loops()
+			bob.tween_property(plate, "position:y", 0.12, (0.8 + 0.1 * k) / anim_speed).set_trans(Tween.TRANS_SINE)
+			bob.tween_property(plate, "position:y", -0.12, (0.8 + 0.1 * k) / anim_speed).set_trans(Tween.TRANS_SINE)
 		en["bubble"] = b
 		b.scale = Vector3.ONE * 0.2
 		var bt := b.create_tween()
 		bt.tween_property(b, "scale", Vector3.ONE, 0.45 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		bt.tween_callback(func():
-			var pulse := b.create_tween().set_loops()
-			pulse.tween_property(b, "scale", Vector3.ONE * 1.035, 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
-			pulse.tween_property(b, "scale", Vector3.ONE, 0.9 / anim_speed).set_trans(Tween.TRANS_SINE))
-		vfx.sparkles(en.node.position + Vector3(0, 1.5, 0), Color("ff7ab8"), 6, 1.4, 0.26)
+			var spin := b.create_tween().set_loops()
+			spin.tween_property(b, "rotation:y", b.rotation.y + TAU, 7.0 / anim_speed))
+		vfx.sparkles(en.node.position + Vector3(0, 1.3, 0), Color("ff7ab8"), 6, 1.4, 0.26)
 	elif not on and en.has("bubble"):
 		vfx.burst(en.node.position + Vector3(0, 1.4, 0), "water", 1.6)
+		for k in 8:
+			vfx.junk(en.node.position + Vector3(0, 1.3, 0), 3, 1.0, [Color("ff7ab8"), Color("0e0e12"), Color("ffffff")])
 		en.bubble.queue_free()
 		en.erase("bubble")
+
+
+## A hit on the plates: they swell and snap back.
+func _plates_clang(i: int) -> void:
+	if not enemy_nodes.has(i) or not enemy_nodes[i].has("bubble"):
+		return
+	var b: Node3D = enemy_nodes[i].bubble
+	var tw := create_tween()
+	tw.tween_property(b, "scale", Vector3.ONE * 1.18, 0.07 / anim_speed)
+	tw.tween_property(b, "scale", Vector3.ONE, 0.16 / anim_speed).set_trans(Tween.TRANS_BACK)
 
 
 ## A flat ring (or an arc of one, between two angles in radians) in the XY plane.
@@ -3135,16 +3187,23 @@ func _play(events: Array) -> void:
 				if enemy_nodes.has(e.enemy):
 					vfx.float_text(enemy_nodes[e.enemy].node.position + Vector3(0, 2.4, 0), "SLOWED", Color("6fd0ff"), 44)
 			"pad_damaged":
-				_pad_hurt(e.tile, "-%d" % int(e.amount))
+				_pad_hurt(e.tile, "")
 				refresh()
 			"pad_broken":
 				_pad_broke(e.tile)
 				refresh()
+			"pad_destroyed":
+				_pad_destroyed(e.tile)
+				refresh()
 			"pad_skipped":
-				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "TOWER BROKEN", Color("ff6b6b"), 40)
-				_comic(tile_pos(e.tile) + Vector3(0, 3.0, 0), _comic_word("jam"), Color("9aa3ad"))
-				vfx.dust(tile_pos(e.tile) + Vector3(0, 0.8, 0), 1.2, Color("5b5f66"), 8)
-				_say("That tower is broken. Tap it to repair.")
+				if bool(e.get("destroyed", false)):
+					vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "DESTROYED", Color("ff6b6b"), 40)
+					_say("That pad was destroyed. Nothing can be built on it this level.")
+				else:
+					vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "JAMMED", Color("ff6b6b"), 40)
+					_comic(tile_pos(e.tile) + Vector3(0, 3.0, 0), _comic_word("jam"), Color("9aa3ad"))
+					vfx.dust(tile_pos(e.tile) + Vector3(0, 0.8, 0), 1.2, Color("5b5f66"), 8)
+					_say("That tower is jammed and cannot shoot. Tap it to repair it, or the next attack destroys it.")
 			"pad_repaired":
 				refresh()
 			"boulder_strike":
@@ -3747,6 +3806,8 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		vfx.float_text(ip, "IMMUNE", Color("c8d0e0"), 56)
 		vfx.float_text(ip + Vector3(0, 0.9, 0), str(why.get(e.immune, "")), Color("9aa0b5"), 30)
 		vfx.sparkles(ip, Color("e8ecf5"), 6, 0.9, 0.3)
+		if str(e.immune) == "shield":
+			_plates_clang(int(e.enemy))
 		_comic(ip + Vector3(0.9, 0.9, 0), _comic_word(str(e.immune)) if COMIC_WORDS.has(str(e.immune)) else _comic_word("element"), Color("ff7ab8") if e.immune == "shield" else Color("9aa3ad"), Color.WHITE)
 		await _wait(0.5)
 		return
@@ -4165,7 +4226,20 @@ func _pad_broke(tile: int) -> void:
 	vfx.junk(pp + Vector3(0, 0.8, 0), 7, 0.8, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2"), Color("8a8f9c")])
 	vfx.dust(pp + Vector3(0, 1.4, 0), 1.0, Color("6a6560"), 6)
 	vfx.camera_shake(cam, 0.25, 0.25)
-	_say("A tower broke! Tap it to repair it.")
+	_comic(pp + Vector3(0, 2.4, 0), _comic_word("jam"), Color("9aa3ad"))
+	_say("A tower jammed! It cannot shoot. Repair it, or the next attack destroys it.")
+
+
+func _pad_destroyed(tile: int) -> void:
+	if not pads.has(tile):
+		return
+	var pp: Vector3 = pads[tile].area.position
+	vfx.dust(pp + Vector3(0, 0.4, 0), 2.6, Color("b9a78a"), 16)
+	vfx.junk(pp + Vector3(0, 0.8, 0), 12, 1.1, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2"), Color("8a8f9c")])
+	vfx.burst(pp + Vector3(0, 1.0, 0), "fire", 1.6)
+	vfx.camera_shake(cam, 0.45, 0.4)
+	_comic(pp + Vector3(0, 2.4, 0), "KRAKOOM!", Color("ff8a2a"), Color.WHITE, 1.15)
+	_say("A tower was destroyed! That pad is gone for this level.")
 
 
 func _minion_fuse(e: Dictionary) -> void:
@@ -5090,6 +5164,27 @@ func _shot_setup(name: String) -> void:
 			for uid in minion_nodes:
 				_minion_travel(minion_nodes[uid].node, Vector3(0.5, PLAT_TOP, -2.0), 3.0, 0.35)
 			await get_tree().create_timer(0.2).timeout
+		"plates", "wreck":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			for t in GameEngine.pad_tiles():
+				press_pad(t)
+			if name == "plates":
+				var evs4 := []
+				Threats.spawn_minion(engine, "shielder", evs4)
+				for x in evs4:
+					if x.type == "minion_spawned":
+						await _spawn_minion_node(x)
+				refresh()
+			else:
+				var tl: Array = GameEngine.pad_tiles()
+				engine.state.rolls_used = 1
+				Threats.damage_pad(engine, tl[1], 1, "t", [])
+				Threats.damage_pad(engine, tl[2], 1, "t", [])
+				engine.state.rolls_used = 2
+				Threats.damage_pad(engine, tl[2], 1, "t", [])
+				refresh()
+			await get_tree().create_timer(0.3).timeout
 		"all_minions":
 			_show_panel("board")
 			await get_tree().create_timer(0.5).timeout

@@ -346,7 +346,7 @@ func unequip_tower(slot: int) -> Array:
 	state.loadout[slot] = ""
 	var tiles := pad_tiles()
 	for j in [slot, slot + LOADOUT_SIZE]:
-		state.pads[tiles[j]] = Threats.new_pad(self, "")
+		state.pads[tiles[j]] = Threats.rebuilt_pad(self, tiles[j], "")
 	return [{"type": "tower_unequipped", "id": id, "slot": slot}]
 
 
@@ -389,7 +389,7 @@ func equip_tower(id: String, slot: int) -> Array:
 			continue
 		var tiles := pad_tiles()
 		for j in [k, k + LOADOUT_SIZE]:
-			state.pads[tiles[j]] = Threats.new_pad(self, state.loadout[k])
+			state.pads[tiles[j]] = Threats.rebuilt_pad(self, tiles[j], state.loadout[k])
 	return [{"type": "tower_equipped", "id": id, "slot": slot, "replaced": other if from < 0 else ""}]
 
 
@@ -413,6 +413,8 @@ func unlock_pad(tile: int, force := false) -> Array:
 	if state.status != "playing" or not state.pads.has(tile):
 		return [_err("No pad there")]
 	var pad: Dictionary = state.pads[tile]
+	if pad.get("destroyed", false):
+		return [_err("This pad was destroyed")]
 	if pad.weapon == "":
 		return [_err("Choose a tower for this slot in the Towers tab")]
 	if pad.unlocked:
@@ -432,6 +434,8 @@ func upgrade_pad(tile: int) -> Array:
 	var pad: Dictionary = state.pads[tile]
 	if not pad.unlocked:
 		return [_err("Unlock it first")]
+	if pad.get("destroyed", false):
+		return [_err("This pad was destroyed")]
 	if pad.level >= pad_max_level(tile):
 		return [_err("Max level")]
 	var cost := pad_upgrade_cost(tile)
@@ -738,7 +742,7 @@ func _land(tile: int, ev: Array) -> void:
 	if kind == "step" and state.pads.has(tile):
 		var pad: Dictionary = state.pads[tile]
 		if pad.unlocked and pad.get("broken", false):
-			ev.append({"type": "pad_skipped", "tile": tile})
+			ev.append({"type": "pad_skipped", "tile": tile, "destroyed": bool(pad.get("destroyed", false))})
 			state.last_weapon_element = ""
 			return
 		if pad.unlocked:

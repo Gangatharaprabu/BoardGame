@@ -99,12 +99,29 @@ func test_pad_damage_and_repair() -> void:
 	var hp := int(data.board.padHp)
 	check(e.state.pads[1].hp == hp and not e.state.pads[1].get("broken", false), "pads start with full health")
 	var ev := []
+	e.state.rolls_used = 1
 	Threats.damage_pad(e, 1, 1, "test", ev)
-	check(e.state.pads[1].hp == hp - 1 and types(ev, "pad_damaged").size() == 1, "a hit costs one health")
+	check(e.state.pads[1].broken and types(ev, "pad_broken").size() == 1 and types(ev, "pad_damaged").size() == 1, "one attack jams a tower")
 	Threats.damage_pad(e, 1, 5, "test", ev)
-	check(e.state.pads[1].broken and types(ev, "pad_broken").size() == 1, "a tower at zero health is broken")
+	check(not e.state.pads[1].get("destroyed", false) and types(ev, "pad_destroyed").is_empty(), "a second attack in the same turn does nothing")
 	Threats.damage_pad(e, 4, 1, "test", ev)
-	check(types(ev, "pad_damaged").size() == 2, "a locked pad cannot be hurt")
+	check(types(ev, "pad_damaged").size() == 1, "a locked pad cannot be hurt")
+	e.state.rolls_used = 2
+	Threats.damage_pad(e, 1, 1, "test", ev)
+	check(e.state.pads[1].destroyed and types(ev, "pad_destroyed").size() == 1, "an attack on a still-jammed tower on a later turn destroys the pad")
+	check(not Threats.pad_needs_repair(e, 1) and e.repair_pad(1)[0].type == "error", "a destroyed pad cannot be repaired")
+	check(e.upgrade_pad(1)[0].type == "error" and e.unlock_pad(1)[0].type == "error", "a destroyed pad cannot be built on or upgraded")
+	check(not Threats.attackable_pads(e).has(1) and not Threats.live_pads(e).has(1), "attackers leave a destroyed pad alone")
+	var keep := Threats.rebuilt_pad(e, 1, "w_fire")
+	check(keep.get("destroyed", false), "swapping towers does not rebuild a destroyed pad")
+	# start over for the repair checks below
+	e = arena("level_01", {1: "w_water"})
+	e.state.rolls_used = 1
+	Threats.damage_pad(e, 1, 1, "test", [])
+	check(not Threats.attackable_pads(e).has(1), "a tower already attacked this turn is not picked again")
+	e.state.rolls_used = 2
+	check(Threats.attackable_pads(e).has(1), "a jammed tower can still be attacked on a later turn")
+	ev = []
 	# a broken tower does not fire
 	e.state.hero.pos = 0
 	var land := e.roll(1)
@@ -307,11 +324,10 @@ func test_minion_behaviour() -> void:
 	var b := Threats.spawn_minion(e, "biter", ev)
 	b.pad = 1
 	var broke := false
-	var bites := int(data.board.padHp)
-	for i in bites:
+	for i in 2:
 		broke = not types(e.roll(1), "pad_broken").is_empty() or broke
 		e.state.hero.pos = 10
-	check(broke and e.state.pads[1].broken, "a biter breaks a tower after %d bites" % bites)
+	check(broke and e.state.pads[1].destroyed, "a biter jams a tower on its first bite and destroys it on the next")
 	# bomber explodes after its fuse
 	var f := arena("east_1", {1: "w_water", 4: "w_shock"})
 	f.state.level_cfg.minions = []
@@ -321,7 +337,7 @@ func test_minion_behaviour() -> void:
 	check(not types(e1, "minion_fuse").is_empty() and f.state.pads[4].hp == int(data.board.padHp), "the bomber counts down first")
 	f.state.hero.pos = 10
 	var e2 := f.roll(1)
-	check(not types(e2, "minion_exploded").is_empty() and f.state.pads[4].hp == int(data.board.padHp) - 2, "then explodes for two damage")
+	check(not types(e2, "minion_exploded").is_empty() and f.state.pads[4].broken and not f.state.pads[4].get("destroyed", false), "then explodes and jams the tower")
 	check(Threats.alive_minions(f, "bomber").is_empty(), "an exploded bomber is gone")
 	# flyers dive every second roll
 	var g := arena("south_1", {1: "w_water", 4: "w_shock"})
@@ -643,7 +659,7 @@ func test_burrow_and_charge() -> void:
 	hn.charge = {"tile": 4, "roll": 0}
 	h.state.hero.pos = 10
 	var hv := h.roll(1)
-	check(not types(hv, "charge_hit").is_empty() and h.state.pads[4].hp == int(data.board.padHp) - 2, "the charged strike hits the tower for two")
+	check(not types(hv, "charge_hit").is_empty() and h.state.pads[4].broken, "the charged strike jams the tower")
 	# a plain demon with a charge power winds up every few rolls
 	var c := arena("east_3", {1: "w_water"})
 	c.state.level_cfg.minions = []

@@ -77,14 +77,48 @@ static func live_pads(e: GameEngine) -> Array:
 	return out
 
 
-static func damage_pad(e: GameEngine, tile: int, amount: int, source: String, ev: Array) -> void:
+## A pad that was wrecked for good this level: nothing can be placed on it any more.
+static func pad_destroyed(e: GameEngine, tile: int) -> bool:
+	return e.state.pads.has(tile) and bool(e.state.pads[tile].get("destroyed", false))
+
+
+## Pads an attacker may pick: any built tower (jammed or not) that was not already attacked this turn.
+static func attackable_pads(e: GameEngine) -> Array:
+	var out := []
+	for t in e.state.pads:
+		var p: Dictionary = e.state.pads[t]
+		if p.unlocked and not p.get("destroyed", false) and int(p.get("hit_roll", -1)) != int(e.state.rolls_used):
+			out.append(t)
+	return out
+
+
+## When a slot is rebuilt (towers swapped in the loadout) a destroyed pad stays destroyed.
+static func rebuilt_pad(e: GameEngine, tile: int, weapon: String) -> Dictionary:
+	var old: Dictionary = e.state.pads.get(tile, {})
+	if old.get("destroyed", false):
+		return old
+	return new_pad(e, weapon)
+
+
+## Any attack on a tower. The first one jams it (it cannot shoot until it is repaired). A second one, on a later turn,
+## while it is still jammed, destroys the pad for good. A tower can only be attacked once per turn, whoever attacks:
+## a second attacker in the same turn does nothing. `amount` is kept for older callers and is ignored.
+static func damage_pad(e: GameEngine, tile: int, _amount: int, source: String, ev: Array) -> void:
 	var p: Dictionary = e.state.pads[tile]
-	if not p.unlocked or p.get("broken", false):
+	if not p.unlocked or p.get("destroyed", false):
 		return
-	p.hp = maxi(0, int(p.hp) - amount)
-	ev.append({"type": "pad_damaged", "tile": tile, "hp": p.hp, "max_hp": p.max_hp, "amount": amount, "source": source})
-	if p.hp <= 0:
+	if int(p.get("hit_roll", -1)) == int(e.state.rolls_used):
+		return
+	p["hit_roll"] = int(e.state.rolls_used)
+	if p.get("broken", false):
+		p.hp = 0
+		p["destroyed"] = true
+		ev.append({"type": "pad_damaged", "tile": tile, "hp": 0, "max_hp": p.max_hp, "amount": 1, "source": source})
+		ev.append({"type": "pad_destroyed", "tile": tile, "source": source})
+	else:
+		p.hp = maxi(0, int(p.max_hp) - 1)
 		p.broken = true
+		ev.append({"type": "pad_damaged", "tile": tile, "hp": p.hp, "max_hp": p.max_hp, "amount": 1, "source": source})
 		ev.append({"type": "pad_broken", "tile": tile, "source": source})
 
 
@@ -97,7 +131,7 @@ static func pad_needs_repair(e: GameEngine, tile: int) -> bool:
 	if not e.state.pads.has(tile):
 		return false
 	var p: Dictionary = e.state.pads[tile]
-	return p.unlocked and (p.get("broken", false) or int(p.hp) < int(p.max_hp))
+	return p.unlocked and not p.get("destroyed", false) and (p.get("broken", false) or int(p.hp) < int(p.max_hp))
 
 
 static func repair_pad(e: GameEngine, tile: int) -> Array:
@@ -165,7 +199,7 @@ static func spawn_wave(e: GameEngine, ev: Array) -> void:
 
 
 static func random_live_pad(e: GameEngine) -> int:
-	var pads := live_pads(e)
+	var pads := attackable_pads(e)
 	if pads.is_empty():
 		return -1
 	return pads[e.rng.randi_range(0, pads.size() - 1)]
@@ -197,7 +231,7 @@ static func minions_act(e: GameEngine, ev: Array) -> void:
 						ev.append({"type": "minion_attack", "uid": m.uid, "tile": t})
 						damage_pad(e, t, 1, "swarmer", ev)
 			"biter":
-				if m.pad < 0 or not live_pads(e).has(m.pad):
+				if m.pad < 0 or not attackable_pads(e).has(m.pad):
 					m.pad = random_live_pad(e)
 				if m.pad >= 0:
 					ev.append({"type": "minion_attack", "uid": m.uid, "tile": m.pad})
@@ -207,7 +241,7 @@ static func minions_act(e: GameEngine, ev: Array) -> void:
 				if m.fuse > 0:
 					ev.append({"type": "minion_fuse", "uid": m.uid, "fuse": m.fuse})
 				else:
-					if m.pad < 0 or not live_pads(e).has(m.pad):
+					if m.pad < 0 or not attackable_pads(e).has(m.pad):
 						m.pad = random_live_pad(e)
 					m.life = 0
 					ev.append({"type": "minion_exploded", "uid": m.uid, "tile": m.pad})
