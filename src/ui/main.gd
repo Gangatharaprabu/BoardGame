@@ -989,6 +989,26 @@ func _bar(parent: Control, fill: Color) -> Dictionary:
 	return {"bar": b, "label": l}
 
 
+## Puts a round badge on the outer end of a life bar (right end for the hero, left end for the enemy).
+func _stick_on_end(n: Control, right_end: bool, w: float, nudge: float) -> void:
+	n.anchor_top = 0.5
+	n.anchor_bottom = 0.5
+	var half := w * 0.5
+	var lift := -2.0 + nudge
+	n.offset_top = -half + lift
+	n.offset_bottom = half + lift
+	if right_end:
+		n.anchor_left = 1.0
+		n.anchor_right = 1.0
+		n.offset_left = 6.0 - half + nudge
+		n.offset_right = 6.0 + half + nudge
+	else:
+		n.anchor_left = 0.0
+		n.anchor_right = 0.0
+		n.offset_left = -6.0 - half + nudge
+		n.offset_right = -6.0 + half + nudge
+
+
 ## A portrait that overlaps one end of a dark rounded pill with a life bar and the numbers under it.
 func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_kind: String, fill: Color) -> Dictionary:
 	var root := Control.new()
@@ -996,44 +1016,56 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(root)
-	var pill := PanelContainer.new()
-	pill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	pill.offset_top = 12
-	pill.offset_bottom = -12
-	if avatar_left:
-		pill.offset_left = 40
-	else:
-		pill.offset_right = -40
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.13, 0.33, 0.42, 0.88)
-	sb.set_corner_radius_all(32)
-	sb.content_margin_left = 54.0 if avatar_left else 16.0
-	sb.content_margin_right = 16.0 if avatar_left else 54.0
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 6
-	pill.add_theme_stylebox_override("panel", sb)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(pill)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.add_child(v)
-	# two bars stacked: the "ghost" behind trails down slowly after a hit so the lost life is visible
+	# punk sticker life bar: thick black outline, hard shadow, ten segments, the number inside
+	var side := 94.0
+	var far := 36.0
+	var frame := Control.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.offset_top = 24
+	frame.offset_bottom = -24
+	frame.offset_left = side if avatar_left else far
+	frame.offset_right = -far if avatar_left else -side
+	root.add_child(frame)
+	var tilt := -1.5 if avatar_left else 1.5
+	var shade := Panel.new()
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.offset_left = 4
+	shade.offset_top = 4
+	shade.offset_right = 4
+	shade.offset_bottom = 4
+	var shs := StyleBoxFlat.new()
+	shs.bg_color = Color("0e0e12")
+	shs.set_corner_radius_all(12)
+	shade.add_theme_stylebox_override("panel", shs)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(shade)
+	var back := Panel.new()
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bks := StyleBoxFlat.new()
+	bks.bg_color = Color("26272f")
+	bks.set_corner_radius_all(12)
+	back.add_theme_stylebox_override("panel", bks)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(back)
+	# the "ghost" behind trails down slowly after a hit so the lost life is visible
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(0, 16)
+	holder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.offset_left = 4
+	holder.offset_top = 4
+	holder.offset_right = -4
+	holder.offset_bottom = -4
+	holder.clip_contents = true
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(holder)
+	frame.add_child(holder)
 	var ghost := ProgressBar.new()
 	ghost.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ghost.show_percentage = false
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.35)
-	bg.set_corner_radius_all(8)
-	ghost.add_theme_stylebox_override("background", bg)
+	ghost.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	var gf := StyleBoxFlat.new()
 	gf.bg_color = Color("fff1c9")
-	gf.set_corner_radius_all(8)
 	ghost.add_theme_stylebox_override("fill", gf)
+	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(ghost)
 	var b := ProgressBar.new()
 	b.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1041,20 +1073,50 @@ func _status_pill(parent: Control, avatar_path: String, avatar_left: bool, icon_
 	b.add_theme_stylebox_override("background", StyleBoxEmpty.new())
 	var fl := StyleBoxFlat.new()
 	fl.bg_color = fill
-	fl.set_corner_radius_all(8)
-	fl.border_width_bottom = 3
-	fl.border_color = fill.darkened(0.3)
 	b.add_theme_stylebox_override("fill", fl)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(b)
-	var h := HBoxContainer.new()
-	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 6)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(h)
-	h.add_child(UiKit.Icon.new(icon_kind, 24))
+	var segs := UiKit.SegLines.new()
+	segs.set_anchors_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(segs)
+	var rim := Panel.new()
+	rim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var rms := StyleBoxFlat.new()
+	rms.draw_center = false
+	rms.set_corner_radius_all(12)
+	rms.set_border_width_all(5)
+	rms.border_color = Color("0e0e12")
+	rim.add_theme_stylebox_override("panel", rms)
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(rim)
 	var l := Label.new()
-	UiKit.outline_label(l, 21)
-	h.add_child(l)
+	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiKit.outline_label(l, 18)
+	l.add_theme_constant_override("outline_size", 7)
+	frame.add_child(l)
+	frame.pivot_offset = Vector2(60, 20)
+	frame.rotation_degrees = tilt
+	# the icon badge on the outer end, stuck on the bar's end
+	var badge_col := Color("ff2d95") if avatar_left else Color("7a2bff")
+	var ic := UiKit.Icon.new(icon_kind, 22)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for spec: Array in [[Color("0e0e12"), 3.0, 0, 20], [badge_col, 0.0, 4, 20]]:
+		var disc := Panel.new()
+		var ds := StyleBoxFlat.new()
+		ds.bg_color = spec[0]
+		ds.set_corner_radius_all(20)
+		if spec[2] > 0:
+			ds.set_border_width_all(spec[2])
+			ds.border_color = Color("0e0e12")
+		disc.add_theme_stylebox_override("panel", ds)
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(disc)
+		_stick_on_end(disc, avatar_left, 40.0, float(spec[1]))
+	frame.add_child(ic)
+	_stick_on_end(ic, avatar_left, 22.0, 0.0)
 	# a round portrait in a gold ring
 	var av := Control.new()
 	av.custom_minimum_size = Vector2(84, 82)
@@ -1293,12 +1355,12 @@ func _build_ui() -> void:
 	status.add_theme_constant_override("separation", 10)
 	status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(status)
-	var hb := _status_pill(status, "res://assets/ui/avatar_hero.png", true, "heart", Color("4cc24a"))
+	var hb := _status_pill(status, "res://assets/ui/avatar_hero.png", true, "heart", Color("b4f20f"))
 	hero_bar = hb.bar
 	hero_bar_label = hb.label
 	hero_ghost = hb.ghost
 	hero_status = hb.root
-	var eb := _status_pill(status, "res://assets/ui/avatar_enemy.png", false, "skull", Color("e5524a"))
+	var eb := _status_pill(status, "res://assets/ui/avatar_enemy.png", false, "skull", Color("ff4d5e"))
 	enemy_bar = eb.bar
 	enemy_bar_label = eb.label
 	enemy_ghost = eb.ghost

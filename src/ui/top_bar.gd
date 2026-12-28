@@ -219,15 +219,20 @@ class GiftDot extends Control:
 		draw_circle(size * 0.5 + Vector2(-2, -2), 2.5, Color(1, 1, 1, 0.7))
 
 
-## A black disc with a pink ring and the punk hero's portrait.
+## The Riot Dice die icon (a rounded square with its own outline and shadow). Redrawn small once, so it stays sharp.
 class Medallion extends Control:
+	static var _tex: ImageTexture
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	static func _icon() -> ImageTexture:
+		if _tex == null:
+			var img: Image = (load("res://assets/ui/app_icon.png") as Texture2D).get_image()
+			img.convert(Image.FORMAT_RGBA8)
+			img.resize(112, 112, Image.INTERPOLATE_LANCZOS)
+			_tex = ImageTexture.create_from_image(img)
+		return _tex
+
 	func _draw() -> void:
-		var c := Vector2(size.x * 0.5, 26.0)
-		draw_circle(c, 27.0, Color("000000"))
-		draw_circle(c, 24.5, Color("ff2d95"))
-		draw_circle(c, 21.0, Color("1d1f26"))
-		var r := 21.0
-		draw_texture_rect(TopBar._circle_texture(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)
+		draw_texture_rect(_icon(), Rect2(Vector2(size.x * 0.5 - 28.0, -1.0), Vector2(56, 56)), false)

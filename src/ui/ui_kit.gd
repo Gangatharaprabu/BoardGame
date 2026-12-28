@@ -143,6 +143,17 @@ static func outline_label(l: Label, size: int, color := Color.WHITE) -> void:
 	l.add_theme_constant_override("outline_size", maxi(4, size / 5))
 
 
+## Ten segments over a life bar: thin black dividers at every tenth.
+class SegLines extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		for i in range(1, 10):
+			var x := size.x * i / 10.0
+			draw_rect(Rect2(x - 1.0, 0, 2.0, size.y), Color("0e0e12"))
+
+
 ## An icon. The ones in ICONS_3D are small 3D models rendered once on a transparent background;
 ## the rest ("plus") are drawn as vectors.
 class Icon extends Control:
