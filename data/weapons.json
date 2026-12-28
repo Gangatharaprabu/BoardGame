@@ -1,19 +1,14 @@
 {
- "_note": "Placeholder values. damage = base + perLevel x (level - 1). upgradeCost = base x growth^(level - 1).",
+ "_note": "Placeholder values. damage = base + perLevel x (level - 1). Gold prices for building and upgrading towers on pads are set by the board, in board.json regionCosts.",
  "weapons": [
   {
    "id": "w_water",
    "name": "Water Cannon",
    "element": "water",
-   "unlockCost": 50,
    "maxLevel": 5,
    "damage": {
     "base": 20,
     "perLevel": 10
-   },
-   "upgradeCost": {
-    "base": 40,
-    "growth": 1.6
    },
    "role": "striker"
   },
@@ -21,15 +16,10 @@
    "id": "w_air",
    "name": "Gale Bow",
    "element": "air",
-   "unlockCost": 50,
    "maxLevel": 5,
    "damage": {
     "base": 20,
     "perLevel": 10
-   },
-   "upgradeCost": {
-    "base": 40,
-    "growth": 1.6
    },
    "role": "sniper",
    "antiAir": true
@@ -38,15 +28,10 @@
    "id": "w_shock",
    "name": "Storm Spear",
    "element": "shock",
-   "unlockCost": 50,
    "maxLevel": 5,
    "damage": {
     "base": 20,
     "perLevel": 10
-   },
-   "upgradeCost": {
-    "base": 40,
-    "growth": 1.6
    },
    "role": "sniper",
    "antiAir": true
@@ -55,15 +40,10 @@
    "id": "w_fire",
    "name": "Flame Brazier",
    "element": "fire",
-   "unlockCost": 50,
    "maxLevel": 5,
    "damage": {
     "base": 20,
     "perLevel": 10
-   },
-   "upgradeCost": {
-    "base": 40,
-    "growth": 1.6
    },
    "role": "striker"
   },
@@ -72,15 +52,10 @@
    "name": "Tidal Cannon",
    "element": "water",
    "tier": 2,
-   "unlockCost": 120,
    "maxLevel": 5,
    "damage": {
     "base": 36,
     "perLevel": 16
-   },
-   "upgradeCost": {
-    "base": 70,
-    "growth": 1.6
    },
    "role": "sweeper"
   },
@@ -89,15 +64,10 @@
    "name": "Cyclone Bow",
    "element": "air",
    "tier": 2,
-   "unlockCost": 120,
    "maxLevel": 5,
    "damage": {
     "base": 36,
     "perLevel": 16
-   },
-   "upgradeCost": {
-    "base": 70,
-    "growth": 1.6
    },
    "role": "sweeper",
    "antiAir": true
@@ -107,15 +77,10 @@
    "name": "Thunder Spear",
    "element": "shock",
    "tier": 2,
-   "unlockCost": 120,
    "maxLevel": 5,
    "damage": {
     "base": 36,
     "perLevel": 16
-   },
-   "upgradeCost": {
-    "base": 70,
-    "growth": 1.6
    },
    "role": "striker",
    "antiAir": true
@@ -125,15 +90,10 @@
    "name": "Inferno Brazier",
    "element": "fire",
    "tier": 2,
-   "unlockCost": 120,
    "maxLevel": 5,
    "damage": {
     "base": 36,
     "perLevel": 16
-   },
-   "upgradeCost": {
-    "base": 70,
-    "growth": 1.6
    },
    "role": "breaker"
   },
@@ -141,15 +101,10 @@
    "id": "w_torch",
    "name": "Torch Pit",
    "element": "fire",
-   "unlockCost": 80,
    "maxLevel": 5,
    "damage": {
     "base": 14,
     "perLevel": 7
-   },
-   "upgradeCost": {
-    "base": 50,
-    "growth": 1.6
    },
    "role": "burner",
    "effect": {
@@ -176,15 +131,10 @@
    "id": "w_frost",
    "name": "Frost Pump",
    "element": "water",
-   "unlockCost": 80,
    "maxLevel": 5,
    "damage": {
     "base": 14,
     "perLevel": 7
-   },
-   "upgradeCost": {
-    "base": 50,
-    "growth": 1.6
    },
    "role": "controller",
    "effect": {
@@ -210,15 +160,10 @@
    "id": "w_tesla",
    "name": "Tesla Coil",
    "element": "shock",
-   "unlockCost": 80,
    "maxLevel": 5,
    "damage": {
     "base": 14,
     "perLevel": 7
-   },
-   "upgradeCost": {
-    "base": 50,
-    "growth": 1.6
    },
    "role": "stunner",
    "antiAir": true,
@@ -245,15 +190,10 @@
    "id": "w_fan",
    "name": "Fan Cannon",
    "element": "air",
-   "unlockCost": 80,
    "maxLevel": 5,
    "damage": {
     "base": 14,
     "perLevel": 7
-   },
-   "upgradeCost": {
-    "base": 50,
-    "growth": 1.6
    },
    "role": "pusher",
    "antiAir": true,

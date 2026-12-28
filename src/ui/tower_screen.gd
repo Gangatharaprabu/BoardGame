@@ -638,7 +638,6 @@ func _build_detail() -> void:
 	if pred != "":
 		var pct2 := int(round((1.0 - float(mult.weak)) * 100.0))
 		PopupKit.info_row(vv, HeroScreen.tex("el_" + pred), EL_COLOR[pred].lightened(0.35), "HITS WEAKER", "%s enemies" % pred.capitalize(), "deals %d%% less damage" % pct2, "-%d%%" % pct2, -1)
-	PopupKit.info_row(vv, load("res://assets/ui/icon_coin.png"), Color.WHITE, "BUILD COST ON A PAD", "%d gold" % engine.tower_unlock_gold(id), "one time, per pad", "")
 
 	# buttons: gold only on Upgrade, and it is off until the cards are enough
 	var btns := HBoxContainer.new()
