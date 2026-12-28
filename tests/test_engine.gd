@@ -24,6 +24,7 @@ func _init() -> void:
 	data = GameEngine.load_data()
 	test_board()
 	test_gold_and_movement()
+	test_unequip()
 	test_pads()
 	test_weapon_fire_and_damage()
 	test_double_activation()
@@ -67,6 +68,24 @@ func test_gold_and_movement() -> void:
 	e.state.hero.pos = 18
 	e.roll(4)  # 19 step, 0 start, 1 step, 2 step
 	check(e.state.hero.pos == 2, "ring wraps around")
+
+
+func test_unequip() -> void:
+	var e := fresh()
+	var first: String = e.state.loadout[1]
+	check(e.loadout_full() and e.begin_roll() > 0, "a full board can roll")
+	var ev: Array = e.unequip_tower(1)
+	check(ev[0].type == "tower_unequipped" and e.state.loadout[1] == "" and not e.loadout_full(), "unequip empties the slot")
+	var tiles := GameEngine.pad_tiles()
+	check(e.state.pads[tiles[1]].weapon == "" and e.state.pads[tiles[5]].weapon == "", "both pads of the slot are emptied")
+	check(e.roll().is_empty() and e.begin_roll() == 0, "no rolling with an empty slot")
+	check(e.unlock_pad(tiles[1])[0].type == "error", "an empty pad cannot be built")
+	check(e.unequip_tower(1).is_empty(), "unequipping an empty slot does nothing")
+	e.equip_tower(first, 1)
+	check(e.loadout_full() and e.state.pads[tiles[1]].weapon == first, "equipping fills it again")
+	e.unequip_tower(0)
+	e.equip_tower(e.state.loadout[2], 0)
+	check(e.state.loadout[2] == "" and e.state.loadout[0] != "", "moving a tower leaves the slot it came from empty")
 
 
 func test_pads() -> void:

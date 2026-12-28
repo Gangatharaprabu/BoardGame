@@ -41,25 +41,58 @@ static func icon_of(id: String) -> Texture2D:
 ## One tower drawn as a card: a tinted tile with the art, a level banner, and the cards bar under it.
 class TowerCard extends Control:
 	signal pressed
+	signal drag_begin(card)
 	var info := {}
 	var tint := Color(0, 0, 0, 0)  # popup: the tile takes the element colour
 	var plain := false  # just the tile, no banner or bar (the big one in the detail sheet)
 	var selected := false
 	var _down := Vector2.ZERO
+	var draggable := false  # can be picked up and dropped on a slot
+	var immediate := false  # a slot: moving the finger picks it up; a list card needs a short hold, so the list can still scroll
+	var _pressing := false
+	var _hold_id := 0
 
 	func _init(min_size := Vector2(100, 160)) -> void:
 		custom_minimum_size = min_size
 		mouse_filter = Control.MOUSE_FILTER_PASS
 
 	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseMotion and _pressing and ev.position.distance_to(_down) > 14.0:
+			_hold_id += 1
+			if immediate and draggable:
+				_pressing = false
+				drag_begin.emit(self)
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				_down = ev.position
-			elif ev.position.distance_to(_down) < 14.0:
-				pressed.emit()
+				_pressing = true
+				_hold_id += 1
+				if draggable and not immediate:
+					var mine := _hold_id
+					get_tree().create_timer(0.3).timeout.connect(func():
+						if _pressing and mine == _hold_id:
+							_pressing = false
+							drag_begin.emit(self))
+			else:
+				_pressing = false
+				_hold_id += 1
+				if ev.position.distance_to(_down) < 14.0:
+					pressed.emit()
 
 	func _draw() -> void:
 		if info.is_empty():
+			return
+		if info.get("empty", false):
+			var eb := StyleBoxFlat.new()
+			eb.bg_color = Color("1d2024")
+			eb.border_color = PopupKit.LIME if info.get("pulse", false) else Color("6b6f78")
+			eb.set_border_width_all(4)
+			eb.set_corner_radius_all(int(minf(size.x, size.y) * 0.13))
+			draw_style_box(eb, Rect2(Vector2.ZERO, size - Vector2(0, 4)))
+			var ef := get_theme_default_font()
+			var plus := "+"
+			draw_string(ef, Vector2(0, size.y * 0.5), plus, HORIZONTAL_ALIGNMENT_CENTER, size.x, 54, eb.border_color)
+			draw_string(ef, Vector2(0, size.y * 0.5 + 34), "EMPTY", HORIZONTAL_ALIGNMENT_CENTER, size.x, 22, Color("9aa0aa"))
 			return
 		var f := get_theme_default_font()
 		var w := size.x
@@ -315,7 +348,7 @@ func _build() -> void:
 	var bt := _label("On the board: pick 4", 24)
 	bt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bh.add_child(bt)
-	sub_label = _label("Your 4 active towers", 17, MUTED)
+	sub_label = _label("Drag to equip or unequip", 17, MUTED)
 	bh.add_child(sub_label)
 	sub_button = Button.new()  # shown while a tower waits for a slot: tap to cancel
 	sub_button.flat = true
@@ -340,6 +373,9 @@ func _build() -> void:
 		var card := TowerCard.new(Vector2(0, 176))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.pressed.connect(_on_slot_pressed.bind(i))
+		card.draggable = true
+		card.immediate = true
+		card.drag_begin.connect(_begin_drag)
 		slots.add_child(card)
 		slot_cards.append(card)
 
@@ -482,10 +518,11 @@ func refresh() -> void:
 	for i in GameEngine.LOADOUT_SIZE:
 		var id: String = s.loadout[i]
 		var card: TowerCard = slot_cards[i]
-		var inf := _info(id, true)
-		inf["pulse"] = swap_id != ""
+		var inf := {"empty": true} if id == "" else _info(id, true)
+		inf["pulse"] = swap_id != "" or _drag_id != ""
 		card.info = inf
-		card.selected = detail_open and selected_id == id
+		card.draggable = id != ""
+		card.selected = detail_open and id != "" and selected_id == id
 		card.queue_redraw()
 	if swap_id != "":
 		sub_label.visible = false
@@ -524,6 +561,8 @@ func refresh() -> void:
 		card.info = _info(w.id)
 		card.selected = detail_open and selected_id == w.id
 		card.pressed.connect(_open_detail.bind(w.id))
+		card.draggable = engine.tower_level(w.id) > 0
+		card.drag_begin.connect(_begin_drag)
 		grid.add_child(card)
 	if detail_open and not _hold:
 		_build_detail()
@@ -543,6 +582,9 @@ func _on_slot_pressed(i: int) -> void:
 		swap_id = ""
 		acted.emit(engine.equip_tower(id, i))
 		refresh()
+		return
+	if engine.state.loadout[i] == "":
+		main.toast("Empty slot: hold a tower below and drag it here, or tap a tower and press EQUIP")
 		return
 	_open_detail(engine.state.loadout[i])
 
@@ -656,8 +698,8 @@ func _build_detail() -> void:
 	btns.add_child(up_btn)
 	var eq: Button
 	if engine.in_loadout(id):
-		eq = PopupKit.button("ON BOARD", "brown", 24, 84)
-		eq.disabled = true
+		eq = PopupKit.button("UNEQUIP", "brown", 28, 84)
+		eq.pressed.connect(_do_unequip)
 	else:
 		eq = PopupKit.button("EQUIP", "lime", 30, 84)
 		eq.pressed.connect(_do_equip)
@@ -748,6 +790,73 @@ func _do_upgrade() -> void:
 func _bump(kind: String) -> void:
 	for tb in main.top_bars:
 		tb.bump(kind)
+
+
+func _do_unequip() -> void:
+	if main.busy:
+		return
+	var slot: int = engine.state.loadout.find(selected_id)
+	detail_open = false
+	acted.emit(engine.unequip_tower(slot))
+	refresh()
+
+
+# ------------------------------------------------------------------ drag and drop
+
+var _drag_id := ""
+var _drag_from := -1
+var _ghost: TowerCard
+
+
+## Picks a tower up: from a slot (drop it on another slot to swap, or off the slots to unequip) or from the list.
+func _begin_drag(card: TowerCard) -> void:
+	if main.busy or _drag_id != "" or card.info.is_empty() or card.info.get("empty", false):
+		return
+	_drag_id = String(card.info.id)
+	_drag_from = slot_cards.find(card)
+	detail_open = false
+	swap_id = ""
+	_ghost = TowerCard.new(Vector2(110, 150))
+	_ghost.info = card.info.duplicate()
+	_ghost.info["blue"] = false
+	_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ghost.size = Vector2(110, 150)
+	_ghost.modulate = Color(1, 1, 1, 0.92)
+	_ghost.scale = Vector2(1.12, 1.12)
+	_ghost.pivot_offset = Vector2(55, 75)
+	add_child(_ghost)
+	_ghost.global_position = get_global_mouse_position() - Vector2(55, 75)
+	refresh()
+
+
+func _input(ev: InputEvent) -> void:
+	if _drag_id == "":
+		return
+	if ev is InputEventMouseMotion:
+		_ghost.global_position = ev.global_position - Vector2(55, 75)
+		get_viewport().set_input_as_handled()
+	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+		get_viewport().set_input_as_handled()
+		_drop(ev.global_position)
+
+
+func _drop(pos: Vector2) -> void:
+	var id := _drag_id
+	var from := _drag_from
+	_drag_id = ""
+	_drag_from = -1
+	if _ghost != null:
+		_ghost.queue_free()
+		_ghost = null
+	var target := -1
+	for i in slot_cards.size():
+		if (slot_cards[i] as Control).get_global_rect().has_point(pos):
+			target = i
+	if target >= 0:
+		acted.emit(engine.equip_tower(id, target))
+	elif from >= 0:
+		acted.emit(engine.unequip_tower(from))
+	refresh()
 
 
 func _do_equip() -> void:

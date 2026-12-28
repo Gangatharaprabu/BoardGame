@@ -40,6 +40,17 @@ func _init() -> void:
 				ts._set_el("fire")
 				ts._set_el("all")
 				ts._close_detail()
+				var mover: String = main.engine.state.loadout[2]
+				ts._begin_drag(ts.slot_cards[2])
+				ts._drop(Vector2(-500, -500))
+				assert(main.engine.state.loadout[2] == "" and not main.engine.loadout_full())
+				main.refresh()
+				main._on_roll_pressed()
+				ts._begin_drag(ts.grid.get_child(0))
+				ts._drop(ts.slot_cards[2].get_global_rect().get_center())
+				main.engine.equip_tower(mover, 2)
+				assert(main.engine.loadout_full())
+				main.refresh()
 				main._show_panel("board")
 			main.do_roll()
 			while main.busy:

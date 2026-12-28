@@ -289,6 +289,8 @@ func pad_upgrade_cost(tile: int) -> int:
 
 
 func pad_max_level(tile: int) -> int:
+	if state.pads[tile].weapon == "":
+		return 0
 	var w := weapon_def(state.pads[tile].weapon)
 	return mini(int(w.maxLevel), tower_level(w.id))
 
@@ -327,7 +329,25 @@ func tower_gold_cost(id: String) -> int:
 
 
 func in_loadout(id: String) -> bool:
-	return state.loadout.has(id)
+	return id != "" and state.loadout.has(id)
+
+
+## The board needs all four towers: an empty slot ("") means the player took one off and has not chosen another.
+func loadout_full() -> bool:
+	return not state.loadout.has("")
+
+
+func unequip_tower(slot: int) -> Array:
+	if state.status != "playing" or slot < 0 or slot >= LOADOUT_SIZE:
+		return [_err("Can't do that")]
+	var id: String = state.loadout[slot]
+	if id == "":
+		return []
+	state.loadout[slot] = ""
+	var tiles := pad_tiles()
+	for j in [slot, slot + LOADOUT_SIZE]:
+		state.pads[tiles[j]] = Threats.new_pad(self, "")
+	return [{"type": "tower_unequipped", "id": id, "slot": slot}]
 
 
 func upgrade_tower(id: String) -> Array:
@@ -393,6 +413,8 @@ func unlock_pad(tile: int, force := false) -> Array:
 	if state.status != "playing" or not state.pads.has(tile):
 		return [_err("No pad there")]
 	var pad: Dictionary = state.pads[tile]
+	if pad.weapon == "":
+		return [_err("Choose a tower for this slot in the Towers tab")]
 	if pad.unlocked:
 		return [_err("Already unlocked")]
 	var cost := pad_unlock_cost(tile)
@@ -487,7 +509,7 @@ func _draw_die() -> int:
 
 ## The value the next roll will use. The player may pay sundust to throw again before the hero moves.
 func begin_roll() -> int:
-	if state.status != "playing":
+	if state.status != "playing" or not loadout_full():
 		return 0
 	if int(state.get("pending_roll", 0)) <= 0:
 		state.pending_roll = _draw_die()
@@ -517,7 +539,7 @@ func reroll() -> Array:
 
 func roll(forced: int = 0) -> Array:
 	var ev: Array = []
-	if state.status != "playing":
+	if state.status != "playing" or not loadout_full():
 		return ev
 	var hero: Dictionary = state.hero
 

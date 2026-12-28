@@ -2017,6 +2017,20 @@ func refresh() -> void:
 
 	for t in pads:
 		var pad: Dictionary = s.pads[t]
+		if pad.weapon == "":  # its tower was taken off in the Towers tab
+			var pe: Dictionary = pads[t]
+			if pe.weapon != null:
+				pe.weapon.queue_free()
+				pe.weapon = null
+			pe.weapon_id = ""
+			pe["look"] = ""
+			pe.base.material_override = Models.mat(Color("2a2d36"), 0.0, 0.8)
+			pe.rim.visible = false
+			pe.price.visible = false
+			pe.lock.visible = false
+			pe.brackets.visible = true
+			pe.badge.visible = false
+			continue
 		var w := engine.weapon_def(pad.weapon)
 		var col: Color = ELEMENT_COLORS[w.element]
 		var p: Dictionary = pads[t]
@@ -2684,6 +2698,8 @@ func _report_prepare(ev: Array) -> void:
 				_say("%s upgraded to level %d. Its pads can now go up to level %d." % [engine.weapon_def(e.id).name, e.level, e.level])
 			"tower_equipped":
 				_say("%s is on the board. Tap its pads to unlock them." % engine.weapon_def(e.id).name)
+			"tower_unequipped":
+				_say("%s is off the board. Pick another tower before you roll." % engine.weapon_def(e.id).name)
 			"gear_upgraded":
 				_say("%s upgraded to level %d." % [engine.gear_def(e.id).name, e.level])
 			"gear_equipped":
@@ -2699,7 +2715,28 @@ func _on_roll_pressed() -> void:
 	if panel != "board":
 		_show_panel("board")
 		return
+	if not engine.loadout_full():
+		_need_towers_popup()
+		return
 	do_roll()
+
+
+## The board needs four towers. Rolling with a slot empty opens this, with a button to the Towers tab.
+func _need_towers_popup() -> void:
+	var pop := PopupKit.Sticker.new("PICK YOUR TOWERS")
+	ui_root.add_child(pop)
+	pop.closed.connect(pop.queue_free)
+	var n := 0
+	for id in engine.state.loadout:
+		if id != "":
+			n += 1
+	pop.body.add_child(PopupKit.wrap(PopupKit.label("You have %d of 4 towers on the board. Choose %d more in the Towers tab before you roll." % [n, 4 - n], 24)))
+	var go := PopupKit.button("GO TO TOWERS", "lime", 30, 76)
+	go.pressed.connect(func():
+		pop.queue_free()
+		_show_panel("towers")
+		tower_screen.refresh())
+	pop.body.add_child(go)
 
 
 func do_roll(forced := 0) -> void:
@@ -4562,6 +4599,10 @@ func _shot_setup(name: String) -> void:
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout
 			tower_screen._open_detail("w_water2")
+		"tower_tab":
+			_show_panel("towers")
+			await get_tree().create_timer(1.0).timeout
+			tower_screen.refresh()
 		"tower_b":
 			_show_panel("towers")
 			await get_tree().create_timer(1.0).timeout
