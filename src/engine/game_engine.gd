@@ -267,17 +267,29 @@ func is_equipped(gear_id: String) -> bool:
 # ---------------------------------------------------------------- costs
 
 ## Each tower you have already built makes the next one dearer, so you cannot afford everything at once.
+## The price table of the current level's region (see board.json regionCosts); empty when the region has none.
+func region_costs() -> Dictionary:
+	var rc: Dictionary = data.board.get("regionCosts", {})
+	return rc.get(str(level_def(str(state.level)).get("region", "")), {})
+
+
 func pad_unlock_cost(tile: int) -> int:
 	var built := 0
 	for t in state.pads:
 		if state.pads[t].unlocked:
 			built += 1
+	var rc := region_costs()
+	if not rc.is_empty():
+		return int(round(float(rc.padBase) * (1.0 + float(rc.padGrowth) * built)))
 	var growth := float(data.board.get("unlockGrowth", 0.0))
 	return int(round(float(weapon_def(state.pads[tile].weapon).unlockCost) * (1.0 + growth * built)))
 
 
 func pad_upgrade_cost(tile: int) -> int:
 	var pad: Dictionary = state.pads[tile]
+	var rc := region_costs()
+	if not rc.is_empty():
+		return _cost({"base": rc.upgradeBase, "growth": rc.upgradeGrowth}, pad.level)
 	return _cost(weapon_def(pad.weapon).upgradeCost, pad.level)
 
 
@@ -320,6 +332,9 @@ func tower_gold_cost(id: String) -> int:
 
 
 func tower_unlock_gold(id: String) -> int:
+	var rc := region_costs()
+	if not rc.is_empty():
+		return int(rc.padBase)
 	return int(weapon_def(id).unlockCost)
 
 

@@ -74,5 +74,38 @@
   "padHazardRolls": 5,
   "unlockGrowth": 0.2,
   "rerollBase": 2,
-  "rerollStep": 1
+  "rerollStep": 1,
+  "regionCosts": {
+    "_note": "Pad and upgrade prices per region. A pad costs padBase * (1 + padGrowth * pads already built). An upgrade costs upgradeBase * upgradeGrowth^(level-1). The tower type does not change the price. Levels of a region not listed here use the old per-weapon prices.",
+    "meadow": {
+      "padBase": 40,
+      "padGrowth": 0.1,
+      "upgradeBase": 30,
+      "upgradeGrowth": 1.4
+    },
+    "north": {
+      "padBase": 60,
+      "padGrowth": 0.15,
+      "upgradeBase": 45,
+      "upgradeGrowth": 1.5
+    },
+    "east": {
+      "padBase": 80,
+      "padGrowth": 0.2,
+      "upgradeBase": 60,
+      "upgradeGrowth": 1.6
+    },
+    "south": {
+      "padBase": 100,
+      "padGrowth": 0.25,
+      "upgradeBase": 80,
+      "upgradeGrowth": 1.7
+    },
+    "west": {
+      "padBase": 120,
+      "padGrowth": 0.3,
+      "upgradeBase": 100,
+      "upgradeGrowth": 1.8
+    }
+  }
 }

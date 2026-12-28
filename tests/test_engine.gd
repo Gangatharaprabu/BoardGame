@@ -72,7 +72,7 @@ func test_gold_and_movement() -> void:
 func test_pads() -> void:
 	var e := fresh()
 	check(e.unlock_pad(1)[0].type == "pad_unlocked", "unlock with enough gold from anywhere on the board")
-	check(e.state.gold == int(data.board.startGold) - 50, "unlock spends gold")
+	check(e.state.gold == int(data.board.startGold) - int(e.region_costs().padBase), "unlock spends gold")
 	check(e.unlock_pad(1, true)[0].type == "error", "cannot unlock twice")
 	check(e.unlock_pad(4, true)[0].type == "error", "not enough gold for a second unlock")
 	check(e.unlock_pad(5, true)[0].type == "error", "no pad on a corner")
