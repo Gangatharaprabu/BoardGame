@@ -55,8 +55,13 @@ shim = """<meta name="claude:search" content="A playable 3D prototype of a fanta
 })();
 		</script>"""
 html = open(os.path.join(raw, "index.html")).read()
-html = html.replace("<title>BoardGame</title>", "<title>BoardGame</title>\n\t\t" + shim, 1)
+html = html.replace("<title>Riot Dice</title>", "<title>Riot Dice</title>\n\t\t" + shim, 1)
 html = html.replace('"ensureCrossOriginIsolationHeaders":true', '"ensureCrossOriginIsolationHeaders":false')
+# Riot Dice loading page: dark ground, the logo, a paint-pink progress bar (no Godot branding)
+html = html.replace("</style>", """#status { background-color: #15161b; }
+#status-splash { max-width: 78%; max-height: 62%; margin: auto; object-fit: contain; }
+#status-progress { accent-color: #ff2d95; height: 14px; bottom: 12%; width: 56%; }
+</style>""", 1)
 open(os.path.join(out, "index.html"), "w").write(html)
 shutil.rmtree(raw)
 print("Web build written to", out)
