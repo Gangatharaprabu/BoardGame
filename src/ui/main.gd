@@ -3190,10 +3190,10 @@ func _play(events: Array) -> void:
 				_pad_hurt(e.tile, "")
 				refresh()
 			"pad_broken":
-				_pad_broke(e.tile)
+				_pad_broke(e.tile, str(e.get("source", "")))
 				refresh()
 			"pad_destroyed":
-				_pad_destroyed(e.tile)
+				_pad_destroyed(e.tile, str(e.get("source", "")))
 				refresh()
 			"pad_skipped":
 				if bool(e.get("destroyed", false)):
@@ -4218,7 +4218,11 @@ func _pad_hurt(tile: int, text: String) -> void:
 	vfx.camera_shake(cam, 0.15, 0.2)
 
 
-func _pad_broke(tile: int) -> void:
+## Attacks that already pop their own comic word (CHOMP!, SWOOP!, BOOM!, KRAKOOM!) so the jam adds only smoke, no second word.
+const SELF_WORDED := ["swarmer", "biter", "bomber", "flyer", "boulder"]
+
+
+func _pad_broke(tile: int, source := "") -> void:
 	if not pads.has(tile):
 		return
 	var pp: Vector3 = pads[tile].area.position
@@ -4226,11 +4230,12 @@ func _pad_broke(tile: int) -> void:
 	vfx.junk(pp + Vector3(0, 0.8, 0), 7, 0.8, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2"), Color("8a8f9c")])
 	vfx.dust(pp + Vector3(0, 1.4, 0), 1.0, Color("6a6560"), 6)
 	vfx.camera_shake(cam, 0.25, 0.25)
-	_comic(pp + Vector3(0, 2.4, 0), _comic_word("jam"), Color("9aa3ad"))
+	if not SELF_WORDED.has(source):
+		_comic(pp + Vector3(0, 2.4, 0), _comic_word("jam"), Color("9aa3ad"))
 	_say("A tower jammed! It cannot shoot. Repair it, or the next attack destroys it.")
 
 
-func _pad_destroyed(tile: int) -> void:
+func _pad_destroyed(tile: int, source := "") -> void:
 	if not pads.has(tile):
 		return
 	var pp: Vector3 = pads[tile].area.position
@@ -4238,7 +4243,8 @@ func _pad_destroyed(tile: int) -> void:
 	vfx.junk(pp + Vector3(0, 0.8, 0), 12, 1.1, [Color("ffe03a"), Color("2c2f36"), Color("e9e4d2"), Color("8a8f9c")])
 	vfx.burst(pp + Vector3(0, 1.0, 0), "fire", 1.6)
 	vfx.camera_shake(cam, 0.45, 0.4)
-	_comic(pp + Vector3(0, 2.4, 0), "KRAKOOM!", Color("ff8a2a"), Color.WHITE, 1.15)
+	if not SELF_WORDED.has(source):
+		_comic(pp + Vector3(0, 2.4, 0), "KRAKOOM!", Color("ff8a2a"), Color.WHITE, 1.15)
 	_say("A tower was destroyed! That pad is gone for this level.")
 
 
