@@ -137,6 +137,10 @@ var end_reward_rows: Array = []
 
 
 func _ready() -> void:
+	if OS.has_feature("viewer"):
+		# an export built for the tower look viewer (custom feature tag "viewer"): show only the viewer
+		add_child(load("res://src/ui/tower_viewer.gd").new())
+		return
 	data = GameEngine.load_data()
 	engine_multiplier_tiles = (data.board.multiplierTiles as Array).map(func(t): return int(t))
 	world = JSON.parse_string(FileAccess.open("res://data/world.json", FileAccess.READ).get_as_text())
