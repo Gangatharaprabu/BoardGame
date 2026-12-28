@@ -2495,9 +2495,8 @@ func _update_boss_tags() -> void:
 		var hud: Node3D = enemy_nodes[i].hud
 		for c in hud.get_children():
 			c.queue_free()
-		var shielded := false
-		for uid in minion_nodes:
-			shielded = shielded or minion_nodes[uid].kind == "shielder"
+		# the plates are up while a shield rig is alive and its shield has not been ripped off (Fan Cannon)
+		var shielded := not Threats._shielders(engine).is_empty()
 		_shield_bubble(i, shielded and en.life > 0)
 		if en.life <= 0:
 			continue
@@ -3177,6 +3176,8 @@ func _play(events: Array) -> void:
 				_play_healed(e)
 			"status":
 				_play_status(e)
+				if str(e.get("status", "")) == "strip":
+					_update_boss_tags()
 				await _wait(0.12)
 			"burn_tick":
 				_play_burn_tick(e)
