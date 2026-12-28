@@ -677,12 +677,19 @@ const MINION_PLATFORMS := [["support", "gnaw"], ["strike", "block"]]
 
 
 ## A round, black-outlined stone platform with a raised rim.
-func _platform(at: Vector3, radius: float, top: Color, rim: Color) -> void:
+func _platform(at: Vector3, radius: float, top: Color, rim: Color) -> Node3D:
+	var root := Node3D.new()
+	root.position = Vector3(at.x, 0, at.z)
+	add_child(root)
 	var h := PLAT_TOP + 0.12
 	var cy := (PLAT_TOP - 0.12) * 0.5
-	Models.add(self, Models.cyl(radius + 0.14, radius + 0.14, h, 40), Models.mat(Color("0e0e12")), Vector3(at.x, cy - 0.02, at.z))
-	Models.add(self, Models.cyl(radius, radius, h + 0.02, 40), Models.mat(rim, 0.0, 0.9), Vector3(at.x, cy, at.z))
-	Models.add(self, Models.cyl(radius - 0.2, radius - 0.2, h + 0.05, 40), Models.mat(top, 0.0, 0.9), Vector3(at.x, cy, at.z))
+	Models.add(root, Models.cyl(radius + 0.14, radius + 0.14, h, 40), Models.mat(Color("0e0e12")), Vector3(0, cy - 0.02, 0))
+	Models.add(root, Models.cyl(radius, radius, h + 0.02, 40), Models.mat(rim, 0.0, 0.9), Vector3(0, cy, 0))
+	Models.add(root, Models.cyl(radius - 0.2, radius - 0.2, h + 0.05, 40), Models.mat(top, 0.0, 0.9), Vector3(0, cy, 0))
+	return root
+
+
+var minion_plats: Array = []   # the two minion platforms; hidden until a minion of that level stands on one
 
 
 func _build_platforms() -> void:
@@ -690,7 +697,22 @@ func _build_platforms() -> void:
 	for pair in MINION_PLATFORMS:
 		var c1 := Color(str(GROUPS[pair[0]].col))
 		var c2 := Color(str(GROUPS[pair[1]].col))
-		_platform(GROUPS[pair[0]].at, 1.2, c1.darkened(0.38), c2.darkened(0.2))
+		var pl := _platform(GROUPS[pair[0]].at, 1.2, c1.darkened(0.38), c2.darkened(0.2))
+		pl.visible = false
+		minion_plats.append(pl)
+
+
+## The platform a minion kind stands on rises out of the ground the first time one is summoned there.
+func _show_platform_for(kind: String) -> void:
+	var gname: String = MINION_GROUP.get(kind, "gnaw")
+	for i in MINION_PLATFORMS.size():
+		if MINION_PLATFORMS[i].has(gname) and not minion_plats[i].visible:
+			var pl: Node3D = minion_plats[i]
+			pl.scale = Vector3(1, 0.01, 1)
+			pl.visible = true
+			var tw := create_tween()
+			tw.tween_property(pl, "scale", Vector3.ONE, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			vfx.dust(pl.position + Vector3(0, 0.2, 0), 1.6, Color("cdbd9a"), 10)
 
 
 func _build_pads() -> void:
@@ -828,6 +850,8 @@ func _build_enemies() -> void:
 	for uid in minion_nodes.keys():
 		minion_nodes[uid].node.queue_free()
 	minion_nodes.clear()
+	for pl in minion_plats:
+		pl.visible = false   # the minion platforms only show once a minion is summoned in this level
 	for p in finale_parts:
 		if is_instance_valid(p):
 			p.queue_free()
@@ -3831,6 +3855,7 @@ func _spawn_minion_node(e: Dictionary) -> void:
 		await _summon_pose()
 	var m := Models.minion(str(e.kind))
 	var node: Node3D = m.node
+	_show_platform_for(str(e.kind))
 	var home := _minion_home(str(e.kind), int(e.tile), int(e.pad))
 	var info: Array = MINION_INFO.get(str(e.kind), ["?", ""])
 	var flyer: bool = e.kind == "flyer"
