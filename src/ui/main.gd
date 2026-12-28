@@ -14,7 +14,7 @@ const SLOT_NAMES := {"helmet": "Headgear", "armor": "Jacket", "bracelet": "Glove
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
 const BOARD_LIFT := 1.0               # world units the board is nudged up the screen
-const VIEW_WIDTH := 18.4              # world units visible across the screen
+const VIEW_WIDTH := 12.0              # world units visible across the screen
 const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
@@ -926,7 +926,7 @@ func _process(delta: float) -> void:
 	_fit_camera()
 	# follow the hero, but never let the enemies leave the screen
 	var enemy_c := Vector3(0, 0, -0.5)
-	var f := enemy_c   # the whole board, corner platforms included, fits on screen now, so the view stays put
+	var f := hero.position.lerp(enemy_c, 0.5)
 	var d := f - enemy_c
 	d.y = 0.0
 	if d.length() > ENEMY_LEASH:
