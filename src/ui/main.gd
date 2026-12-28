@@ -2371,32 +2371,69 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 		p.badge_arrow.visible = false
 
 
-## A blue bubble round a demon while a shield bearer protects it.
+## Shield A: a pink sticker bubble round the demon while a shield rig protects it. Black outline, a bright pink rim,
+## a faint pink skin, a white highlight. It pulses slowly. Pink matches the shield rigs' platform, and it is not an element colour.
 func _shield_bubble(i: int, on: bool) -> void:
 	var en: Dictionary = enemy_nodes[i]
 	if on and not en.has("bubble"):
-		var b := MeshInstance3D.new()
+		var b := Node3D.new()
+		b.position = Vector3(0, 1.5, 0)
+		en.node.add_child(b)
+		var skin := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = 1.7
 		sm.height = 3.4
-		b.mesh = sm
-		var mt := Models.unshaded(Color("7fb8ff"))
+		skin.mesh = sm
+		var mt := Models.unshaded(Color("ff7ab8"))
 		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mt.albedo_color.a = 0.28
-		b.material_override = mt
-		b.position = Vector3(0, 1.5, 0)
-		en.node.add_child(b)
+		mt.albedo_color.a = 0.22
+		skin.material_override = mt
+		b.add_child(skin)
+		# the outline and the rim are flat rings that always face the camera
+		for ring in [[1.78, 1.58, Color("0e0e12"), 1], [1.62, 1.5, Color("ff7ab8"), 2]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = _ring_mesh(float(ring[0]), float(ring[1]))
+			mi.material_override = _billboard_mat(ring[2], int(ring[3]))
+			mi.material_override.no_depth_test = false
+			b.add_child(mi)
+		var hi := MeshInstance3D.new()
+		hi.mesh = _ring_mesh(1.3, 1.22, 2.3, 3.2)   # the white highlight: an arc on the upper left
+		hi.material_override = _billboard_mat(Color(1, 1, 1, 0.9), 3)
+		hi.material_override.no_depth_test = false
+		b.add_child(hi)
 		en["bubble"] = b
 		b.scale = Vector3.ONE * 0.2
-		mt.albedo_color.a = 0.0
-		var bt := b.create_tween().set_parallel(true)
+		var bt := b.create_tween()
 		bt.tween_property(b, "scale", Vector3.ONE, 0.45 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		bt.tween_property(mt, "albedo_color:a", 0.28, 0.45 / anim_speed)
-		vfx.sparkles(en.node.position + Vector3(0, 1.5, 0), Color("7fb8ff"), 6, 1.4, 0.26)
+		bt.tween_callback(func():
+			var pulse := b.create_tween().set_loops()
+			pulse.tween_property(b, "scale", Vector3.ONE * 1.035, 0.9 / anim_speed).set_trans(Tween.TRANS_SINE)
+			pulse.tween_property(b, "scale", Vector3.ONE, 0.9 / anim_speed).set_trans(Tween.TRANS_SINE))
+		vfx.sparkles(en.node.position + Vector3(0, 1.5, 0), Color("ff7ab8"), 6, 1.4, 0.26)
 	elif not on and en.has("bubble"):
 		vfx.burst(en.node.position + Vector3(0, 1.4, 0), "water", 1.6)
 		en.bubble.queue_free()
 		en.erase("bubble")
+
+
+## A flat ring (or an arc of one, between two angles in radians) in the XY plane.
+static func _ring_mesh(r_out: float, r_in: float, a0 := 0.0, a1 := TAU) -> ArrayMesh:
+	var verts := PackedVector3Array()
+	var steps := 48
+	for i in steps:
+		var t0 := lerpf(a0, a1, float(i) / steps)
+		var t1 := lerpf(a0, a1, float(i + 1) / steps)
+		var o0 := Vector3(cos(t0), sin(t0), 0) * r_out
+		var o1 := Vector3(cos(t1), sin(t1), 0) * r_out
+		var i0 := Vector3(cos(t0), sin(t0), 0) * r_in
+		var i1 := Vector3(cos(t1), sin(t1), 0) * r_in
+		verts.append_array([o0, o1, i0, o1, i1, i0])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
 
 
 ## Over each demon, in pictures: form pips, armour plates, altitude bar, phase flames and its current element.
@@ -3105,6 +3142,8 @@ func _play(events: Array) -> void:
 				refresh()
 			"pad_skipped":
 				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "TOWER BROKEN", Color("ff6b6b"), 40)
+				_comic(tile_pos(e.tile) + Vector3(0, 3.0, 0), _comic_word("jam"), Color("9aa3ad"))
+				vfx.dust(tile_pos(e.tile) + Vector3(0, 0.8, 0), 1.2, Color("5b5f66"), 8)
 				_say("That tower is broken. Tap it to repair.")
 			"pad_repaired":
 				refresh()
@@ -3415,6 +3454,7 @@ func _play_hazard_hit(e: Dictionary) -> void:
 		_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, e.life, engine.max_life(), e.amount)
 		_say("Landed on a %s splash! -%d life." % [e.element, e.amount])
 		vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % e.amount, Color("ff6b6b"), 64)
+		_comic_hero(pos)
 		if e.kind == "damage":
 			vfx.float_text(pos + Vector3(0, 1.9, 0), "%s SPLASH" % str(e.element).to_upper(), col.lightened(0.4), 30)
 		if e.kind == "scorch":
@@ -3540,6 +3580,119 @@ func _play_fire(e: Dictionary) -> void:
 	banner.text = ""
 
 
+## A flat star (or ring) in the XY plane, for billboards: comic starbursts and the shield outline.
+static func _star_mesh(r_out: float, r_in: float, spikes: int, seed_v: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_v
+	var pts: Array = []
+	for i in spikes * 2:
+		var a := PI * float(i) / float(spikes)
+		var rr := (r_out if i % 2 == 0 else r_in) * rng.randf_range(0.93, 1.07)
+		pts.append(Vector3(cos(a) * rr, sin(a) * rr * 0.82, 0))
+	var verts := PackedVector3Array()
+	for i in pts.size():
+		verts.append(Vector3.ZERO)
+		verts.append(pts[i])
+		verts.append(pts[(i + 1) % pts.size()])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+
+static func _billboard_mat(c: Color, prio := 0) -> StandardMaterial3D:
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.albedo_color = c
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mt.billboard_keep_scale = true
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mt.no_depth_test = true
+	mt.render_priority = prio
+	if c.a < 1.0:
+		mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return mt
+
+
+const COMIC_WORDS := {
+	"hit": ["POW!", "BAM!", "WHAM!"],
+	"fire": ["WHOOSH!"], "water": ["SPLASH!"], "air": ["FWOOSH!"], "shock": ["ZAP!"],
+	"crit": ["KA-POW!", "CRITICAL!"], "big": ["KABOOM!"],
+	"hero": ["OUCH!", "OOF!", "BONK!"],
+	"shield": ["CLANG!", "BLOCKED!"], "burrowed": ["THUD!"], "airborne": ["WHIFF!"], "element": ["FIZZLE!"],
+	"jam": ["CLUNK!", "JAMMED!"],
+}
+const COMIC_ELEMENT := {"fire": "ff8a2a", "water": "3da5ff", "air": "19d9c1", "shock": "ffe94a"}
+
+
+## A comic starburst with a word in it pops over a spot, wobbles, holds and shrinks away.
+func _comic(pos: Vector3, text: String, fill: Color, text_col := Color.WHITE, size := 1.0) -> void:
+	if anim_speed > 8.0:
+		return   # the automatic tests run the game much faster than anyone could read this
+	size *= 0.8
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var seed_v := text.hash()
+	var shadow := MeshInstance3D.new()
+	shadow.mesh = _star_mesh(1.75, 1.2, 10, seed_v)
+	shadow.material_override = _billboard_mat(Color("0e0e12"), 1)
+	shadow.position = Vector3(0.12, -0.14, 0)
+	root.add_child(shadow)
+	var outline := MeshInstance3D.new()
+	outline.mesh = _star_mesh(1.72, 1.17, 10, seed_v)
+	outline.material_override = _billboard_mat(Color("0e0e12"), 2)
+	root.add_child(outline)
+	var star := MeshInstance3D.new()
+	star.mesh = _star_mesh(1.55, 1.02, 10, seed_v)
+	star.material_override = _billboard_mat(fill, 3)
+	root.add_child(star)
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 96
+	l.pixel_size = 0.0088 if text.length() < 7 else 0.0066
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.render_priority = 5
+	l.outline_render_priority = 4
+	l.outline_size = 18
+	l.outline_modulate = Color("0e0e12") if text_col.get_luminance() > 0.5 else Color.WHITE
+	l.modulate = text_col
+	root.add_child(l)
+	root.scale = Vector3.ONE * 0.15 * size
+	var tw := create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE * 1.25 * size, 0.12 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(root, "scale", Vector3.ONE * 0.95 * size, 0.08 / anim_speed)
+	tw.tween_property(root, "scale", Vector3.ONE * 1.05 * size, 0.08 / anim_speed)
+	tw.tween_interval(0.55 / anim_speed)
+	tw.tween_property(root, "scale", Vector3.ONE * 0.05, 0.18 / anim_speed).set_ease(Tween.EASE_IN)
+	tw.tween_callback(root.queue_free)
+
+
+func _comic_word(kind: String) -> String:
+	var l: Array = COMIC_WORDS[kind]
+	return str(l[randi() % l.size()])
+
+
+## The word for a tower's hit on the enemy: by element most of the time, otherwise a plain POW.
+func _comic_enemy_hit(pos: Vector3, elem: String, crit: bool, big: bool) -> void:
+	if crit:
+		_comic(pos, _comic_word("crit"), Color("ff2d95"), Color.WHITE, 1.15)
+	elif big:
+		_comic(pos, _comic_word("big"), Color("ff8a2a"), Color.WHITE, 1.15)
+	elif COMIC_ELEMENT.has(elem) and randf() < 0.6:
+		var c := Color(str(COMIC_ELEMENT[elem]))
+		_comic(pos, _comic_word(elem), c, Color("0e0e12") if elem == "shock" else Color.WHITE)
+	else:
+		_comic(pos, _comic_word("hit"), Color("ffd400"), Color.WHITE)
+
+
+func _comic_hero(pos: Vector3) -> void:
+	_comic(pos + Vector3(-0.3, 1.6, 0), _comic_word("hero"), Color("ff2d95"))
+
+
 ## A pulsing ring on the ground under whatever a tower is about to hit. The caller frees it.
 func _target_mark(at: Vector3, col: Color, size: float) -> Node3D:
 	var n := Node3D.new()
@@ -3575,6 +3728,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		vfx.float_text(ip, "IMMUNE", Color("c8d0e0"), 56)
 		vfx.float_text(ip + Vector3(0, 0.9, 0), str(why.get(e.immune, "")), Color("9aa0b5"), 30)
 		vfx.sparkles(ip, Color("e8ecf5"), 6, 0.9, 0.3)
+		_comic(ip + Vector3(0.9, 0.9, 0), _comic_word(str(e.immune)) if COMIC_WORDS.has(str(e.immune)) else _comic_word("element"), Color("ff7ab8") if e.immune == "shield" else Color("9aa3ad"), Color.WHITE)
 		await _wait(0.5)
 		return
 	var col := vfx.color_of(elem)
@@ -3605,6 +3759,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "STRONG!", Color("7dff7d"), 40)
 	elif e.effect == "weak":
 		vfx.float_text(pos + Vector3(0, 1.9, 0), "RESISTED", Color("9aa0b5"), 36)
+	_comic_enemy_hit(pos + Vector3(0.9, 1.7, 0), elem, crit, big)
 	vfx.camera_shake(cam, 0.5 if crit else (0.35 if big else 0.18), 0.3)
 	_life_hit(enemy_bar, enemy_ghost, enemy_bar_label, enemy_status, e.life, enemy.max_life, e.damage)
 	_say("Hit for %d!" % e.damage)
@@ -3754,11 +3909,17 @@ func _minion_travel(node: Node3D, to: Vector3, secs: float, hop := 0.35) -> void
 		(node.get_meta("travel") as Tween).kill()
 	var tw := node.create_tween()   # bound to the minion, so it stops if the minion is removed
 	node.set_meta("travel", tw)
+	var landed := {"n": 0}
 	tw.tween_method(func(k: float):
-		node.position = from.lerp(to, k) + Vector3(0, absf(sin(k * PI * hops)) * hop, 0), 0.0, 1.0, secs / anim_speed)
+		node.position = from.lerp(to, k) + Vector3(0, absf(sin(k * PI * hops)) * hop, 0)
+		# paint flecks kick up each time the minion lands from a hop
+		var n := int(floor(k * hops))
+		if n > landed.n and hop > 0.0 and node.position.y < 1.0:
+			landed.n = n
+			vfx.flecks(Vector3(node.position.x, minf(from.y, to.y) + 0.05, node.position.z)), 0.0, 1.0, secs / anim_speed)
 	await tw.finished
 	if is_instance_valid(node) and to.y < 1.0 and dir.length() > 0.5:
-		vfx.dust(to + Vector3(0, 0.05, 0), 0.3, Color("d8cba8"), 3)
+		vfx.flecks(Vector3(to.x, to.y + 0.05, to.z), 7)
 
 
 func _minion_busy(mn: Dictionary) -> void:
@@ -3939,6 +4100,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 		await get_tree().create_timer(0.35 / anim_speed).timeout
 		vfx.burst(pad + Vector3(0, 0.9, 0), "air", 1.0)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
+		_comic(pad + Vector3(0, 2.2, 0), "SWOOP!", Color("f4f1e6"), Color("0e0e12"))
 		if tw.is_valid() and tw.is_running():  # after a long frame the dive may already be over; waiting then would never end
 			await tw.finished
 	else:
@@ -3946,6 +4108,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 		await _minion_travel(node, stand, 0.8, 0.35)
 		node.rotation.y = atan2(pad.x - node.position.x, pad.z - node.position.z)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
+		_comic(pad + Vector3(0, 2.2, 0), "NIBBLE!" if mn.kind == "swarmer" else "CHOMP!", Color("8a4dff"), Color.WHITE)
 		for i in 3:
 			var ch := create_tween()
 			ch.tween_property(node, "scale", Vector3(1.2, 0.7, 1.2), 0.07 / anim_speed)
@@ -4012,6 +4175,7 @@ func _minion_exploded(e: Dictionary) -> void:
 		vfx.ring(Vector3(pp.x, 0.2, pp.z), Color("ff9d3a"), 2.6, 0.5)
 		vfx.flash(pp, Color("ffb347"), 4.0, 0.4)
 		vfx.camera_shake(cam, 0.4, 0.35)
+		_comic(pp + Vector3(0, 1.6, 0), "BOOM!", Color("f4f1e6"), Color("0e0e12"), 1.2)
 	await _wait(0.3)
 
 
@@ -4150,6 +4314,7 @@ func _play_boulder(e: Dictionary) -> void:
 	vfx.dust(landing, 2.0, Color("b9a78a"), 14)
 	vfx.cracks(Vector3(landing.x, 0, landing.z), 1.8)
 	vfx.camera_shake(cam, 0.35, 0.3)
+	_comic(landing + Vector3(0, 2.2, 0), "KRAKOOM!", Color("ff8a2a"), Color.WHITE, 1.2)
 	_say("A boulder smashes a tower!")
 	await _wait(0.2)
 
@@ -4159,6 +4324,7 @@ func _hero_hurt_amount(amount: int, life: int, label: String) -> void:
 	vfx.hit_flash(hero_body, 3.0)
 	vfx.float_text(pos + Vector3(0, 1.0, 0), "-%d" % amount, Color("ff6b6b"), 64)
 	vfx.float_text(pos + Vector3(0, 1.9, 0), label, Color("ffb347"), 30)
+	_comic_hero(pos)
 	vfx.camera_shake(cam, 0.25, 0.3)
 	_life_hit(hero_bar, hero_ghost, hero_bar_label, hero_status, life, engine.max_life(), amount)
 
@@ -4870,6 +5036,41 @@ func _shot_setup(name: String) -> void:
 			m2.set_zoom(0.62)
 			m2.center = m2.hero_spot() + Vector2(0, 60)
 			m2._apply_camera()
+		"comics":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			for t in GameEngine.pad_tiles():
+				press_pad(t)
+			var evs2 := []
+			Threats.spawn_minion(engine, "shielder", evs2)
+			for x in evs2:
+				if x.type == "minion_spawned":
+					await _spawn_minion_node(x)
+			refresh()
+			await get_tree().create_timer(0.8).timeout
+			anim_speed = 0.2
+			last_fire = {"element": "fire", "double": false, "weapon": "w_fire", "prev": "", "thrown": true}
+			_comic_enemy_hit(enemy_nodes[0].node.position + Vector3(0.9, 2.7, 0), "fire", false, false)
+			_comic(enemy_nodes[0].node.position + Vector3(-1.6, 3.6, 0), "CLANG!", Color("ff7ab8"), Color.WHITE)
+			_hero_hurt_amount(5, 140, "TEST")
+			var ft2: int = GameEngine.pad_tiles()[2]
+			_comic(pads[ft2].area.position + Vector3(0, 2.2, 0), "CHOMP!", Color("8a4dff"), Color.WHITE)
+			var ft3: int = GameEngine.pad_tiles()[5]
+			_comic(pads[ft3].area.position + Vector3(0, 2.4, 0), "CLUNK!", Color("9aa3ad"), Color.WHITE)
+			await get_tree().create_timer(0.1).timeout
+		"minion_run":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			var evs3 := []
+			Threats.spawn_minion(engine, "biter", evs3)
+			for x in evs3:
+				if x.type == "minion_spawned":
+					await _spawn_minion_node(x)
+			await get_tree().create_timer(0.8).timeout
+			anim_speed = 0.3
+			for uid in minion_nodes:
+				_minion_travel(minion_nodes[uid].node, Vector3(0.5, PLAT_TOP, -2.0), 3.0, 0.35)
+			await get_tree().create_timer(0.2).timeout
 		"all_minions":
 			_show_panel("board")
 			await get_tree().create_timer(0.5).timeout
@@ -4879,6 +5080,7 @@ func _shot_setup(name: String) -> void:
 				for x in evs:
 					if x.type == "minion_spawned":
 						await _spawn_minion_node(x)
+			refresh()
 			await get_tree().create_timer(1.2).timeout
 		"fire_minion":
 			_show_panel("board")

@@ -882,6 +882,30 @@ func body_splats(node: Node3D, color: Color, count := 3, scale := 1.0) -> void:
 		tw.tween_callback(holder.queue_free)
 
 
+## Flat beige flecks of dust-paint that pop out of a spot, fly a little way, and shrink to nothing. Used under running minions.
+func flecks(pos: Vector3, count := 7) -> void:
+	if not host.is_inside_tree() or spd() > 8.0:
+		return
+	var cols := [Color("d8cba8"), Color("c2b48e"), Color("efe6cc")]
+	for i in count:
+		var m := MeshInstance3D.new()
+		m.mesh = Models.sphere(1.0)
+		m.material_override = Models.mat(cols[i % 3], 0.0, 0.9)
+		var r := randf_range(0.16, 0.34)
+		m.scale = Vector3.ONE * 0.01
+		m.position = pos
+		host.add_child(m)
+		var a := randf() * TAU
+		var to := pos + Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 1.0) + Vector3(0, randf_range(0.0, 0.3), 0)
+		var life := randf_range(0.7, 1.0) / spd()
+		var tw := host.create_tween()
+		tw.tween_method(func(k: float):
+			if is_instance_valid(m):
+				m.position = pos.lerp(to, 1.0 - (1.0 - k) * (1.0 - k)) + Vector3(0, sin(k * PI) * 0.18, 0)
+				m.scale = Vector3(1, 0.6, 1) * r * (k / 0.25 if k < 0.25 else 1.0 - (k - 0.25) / 0.75), 0.0, 1.0, life)
+		tw.tween_callback(m.queue_free)
+
+
 func pulse(node: Node3D, factor := 1.3, seconds := 0.25) -> void:
 	var tw := host.create_tween()
 	tw.tween_property(node, "scale", Vector3.ONE * factor, seconds * 0.4 / spd()).set_ease(Tween.EASE_OUT)
