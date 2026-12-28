@@ -666,11 +666,14 @@ const BOSS_SPOT := Vector3(0, 0, -0.9)
 ## or the green and red used for up and down.
 const MINION_GROUP := {"healer": "support", "shielder": "support", "bomber": "strike", "flyer": "strike", "swarmer": "gnaw", "biter": "gnaw", "blocker": "block"}
 const GROUPS := {
-	"support": {"col": "ff7ab8", "at": Vector3(-5.8, 0, -5.8)},
-	"strike": {"col": "f4f1e6", "at": Vector3(5.8, 0, -5.8)},
-	"gnaw": {"col": "8a4dff", "at": Vector3(-5.8, 0, 5.8)},
-	"block": {"col": "9aa3ad", "at": Vector3(5.8, 0, 5.8)},
+	"support": {"col": "ff7ab8", "at": Vector3(-5.8, 0, -5.8), "side": -1.0},
+	"gnaw": {"col": "8a4dff", "at": Vector3(-5.8, 0, -5.8), "side": 1.0},
+	"strike": {"col": "f4f1e6", "at": Vector3(5.8, 0, 5.8), "side": -1.0},
+	"block": {"col": "9aa3ad", "at": Vector3(5.8, 0, 5.8), "side": 1.0},
 }
+## Two platforms, top and bottom of the screen, so every minion is in view at the normal zoom. Each carries two groups:
+## the top is the first group's colour and its rim the second's.
+const MINION_PLATFORMS := [["support", "gnaw"], ["strike", "block"]]
 
 
 ## A round, black-outlined stone platform with a raised rim.
@@ -684,9 +687,10 @@ func _platform(at: Vector3, radius: float, top: Color, rim: Color) -> void:
 
 func _build_platforms() -> void:
 	_platform(BOSS_SPOT, 2.5, Color("6f7886"), Color("3c434d"))
-	for g in GROUPS.values():
-		var c := Color(str(g.col))
-		_platform(g.at, 0.85, c.darkened(0.22), c.darkened(0.55))
+	for pair in MINION_PLATFORMS:
+		var c1 := Color(str(GROUPS[pair[0]].col))
+		var c2 := Color(str(GROUPS[pair[1]].col))
+		_platform(GROUPS[pair[0]].at, 1.2, c1.darkened(0.38), c2.darkened(0.2))
 
 
 func _build_pads() -> void:
@@ -3698,14 +3702,17 @@ const MINION_INFO := {
 
 ## Every minion waits on the corner platform of its group, a few of them standing round its middle.
 func _minion_home(kind: String, _tile: int, _pad: int) -> Vector3:
-	var g: Dictionary = GROUPS[MINION_GROUP.get(kind, "gnaw")]
+	var gname: String = MINION_GROUP.get(kind, "gnaw")
+	var g: Dictionary = GROUPS[gname]
 	var idx := 0
 	for uid in minion_nodes:
-		if MINION_GROUP.get(minion_nodes[uid].kind, "") == MINION_GROUP.get(kind, "x"):
+		if MINION_GROUP.get(minion_nodes[uid].kind, "") == gname:
 			idx += 1
-	var ang := float(idx) * 2.4
-	var r := 0.0 if idx == 0 else 0.4
-	var at: Vector3 = g.at + Vector3(cos(ang) * r, PLAT_TOP, sin(ang) * r)
+	# each group keeps to its own side of the platform, standing in a short column
+	var across := Vector3(1, 0, -1).normalized()
+	var along := Vector3(1, 0, 1).normalized()
+	var at: Vector3 = g.at + across * float(g.side) * (0.55 + 0.3 * float(idx / 3)) + along * (float(idx % 3) - 1.0) * 0.5
+	at.y = PLAT_TOP
 	if kind == "flyer":
 		at.y = 3.0
 	return at
