@@ -14,7 +14,7 @@ const SLOT_NAMES := {"helmet": "Headgear", "armor": "Jacket", "bracelet": "Glove
 const DICE_REST := Vector3(0.9, 0.45, 2.6)
 const CAM_DIR := Vector3(1, 1.15, 1)  # the camera sits up and to the front-right: classic isometric
 const BOARD_LIFT := 1.0               # world units the board is nudged up the screen
-const VIEW_WIDTH := 12.0              # world units visible across the screen
+const VIEW_WIDTH := 18.4              # world units visible across the screen
 const ENEMY_LEASH := 3.0              # how far the camera focus may drift from the enemies
 
 var anim_speed := 1.0  # tests set this high to skip waiting
@@ -409,7 +409,7 @@ func _build_island() -> void:
 	arena.name = "arena"
 	arena.position = Vector3(0, -0.09, 0)
 	add_child(arena)
-	_build_sand_patch(arena)
+	_build_platforms()
 
 	for i in GameEngine.RING:
 		var kind := GameEngine.tile_kind(i)
@@ -660,6 +660,35 @@ func _build_sand_patch(arena: Node3D) -> void:
 		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+const PLAT_TOP := 0.22           # height of the platforms the boss and the minions stand on
+const BOSS_SPOT := Vector3(0, 0, -0.9)
+## Where each minion group stands, and its colour. None of these is an element colour (orange, blue, teal, yellow)
+## or the green and red used for up and down.
+const MINION_GROUP := {"healer": "support", "shielder": "support", "bomber": "strike", "flyer": "strike", "swarmer": "gnaw", "biter": "gnaw", "blocker": "block"}
+const GROUPS := {
+	"support": {"col": "ff7ab8", "at": Vector3(-5.8, 0, -5.8)},
+	"strike": {"col": "f4f1e6", "at": Vector3(5.8, 0, -5.8)},
+	"gnaw": {"col": "8a4dff", "at": Vector3(-5.8, 0, 5.8)},
+	"block": {"col": "9aa3ad", "at": Vector3(5.8, 0, 5.8)},
+}
+
+
+## A round, black-outlined stone platform with a raised rim.
+func _platform(at: Vector3, radius: float, top: Color, rim: Color) -> void:
+	var h := PLAT_TOP + 0.12
+	var cy := (PLAT_TOP - 0.12) * 0.5
+	Models.add(self, Models.cyl(radius + 0.14, radius + 0.14, h, 40), Models.mat(Color("0e0e12")), Vector3(at.x, cy - 0.02, at.z))
+	Models.add(self, Models.cyl(radius, radius, h + 0.02, 40), Models.mat(rim, 0.0, 0.9), Vector3(at.x, cy, at.z))
+	Models.add(self, Models.cyl(radius - 0.2, radius - 0.2, h + 0.05, 40), Models.mat(top, 0.0, 0.9), Vector3(at.x, cy, at.z))
+
+
+func _build_platforms() -> void:
+	_platform(BOSS_SPOT, 2.5, Color("6f7886"), Color("3c434d"))
+	for g in GROUPS.values():
+		var c := Color(str(g.col))
+		_platform(g.at, 0.85, c.darkened(0.22), c.darkened(0.55))
+
+
 func _build_pads() -> void:
 	for p in pads.values():
 		p.area.queue_free()
@@ -808,8 +837,8 @@ func _build_enemies() -> void:
 		var m := Models.enemy(e.element, str(e.id), float(e.get("scale", 1.0)))
 		var node: Node3D = m.node
 		var x := (float(i) - float(n - 1) / 2.0) * 3.0
-		node.position = Vector3(x, 0, -0.9)
-		node.rotation_degrees = Vector3(0, 40, 0)
+		node.position = Vector3(x, PLAT_TOP, BOSS_SPOT.z)
+		node.rotation.y = atan2(hero.position.x - x, hero.position.z - BOSS_SPOT.z)
 		add_child(node)
 		_stage_look(node, str(e.element), int(e.get("stage", 0)))
 		var hud := Node3D.new()
@@ -889,6 +918,7 @@ func _dbg(msg: String) -> void:
 
 func _process(delta: float) -> void:
 	_process_twox()
+	_face_hero(delta)
 	if dbg_label != null:
 		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, _mem(), "\n".join(dbg_lines.slice(maxi(0, dbg_lines.size() - 9)))]
 	if rig == null or hero == null:
@@ -896,7 +926,7 @@ func _process(delta: float) -> void:
 	_fit_camera()
 	# follow the hero, but never let the enemies leave the screen
 	var enemy_c := Vector3(0, 0, -0.5)
-	var f := hero.position.lerp(enemy_c, 0.5)
+	var f := enemy_c   # the whole board, corner platforms included, fits on screen now, so the view stays put
 	var d := f - enemy_c
 	d.y = 0.0
 	if d.length() > ENEMY_LEASH:
@@ -1828,6 +1858,7 @@ func _start_level(lid: String, carry_in: Dictionary) -> void:
 	_build_chests()
 	_build_enemies()
 	hero.position = tile_pos(0)
+	hero.rotation.y = atan2(tile_pos(1).x - tile_pos(0).x, tile_pos(1).z - tile_pos(0).z)
 	rig.position = hero.position.lerp(Vector3(0, 0, -0.5), 0.5)
 	dice.position = DICE_REST
 	dice.rotation_degrees = Models.die_rotation(1)
@@ -2924,7 +2955,11 @@ func _play(events: Array) -> void:
 				var target := tile_pos(e.tile)
 				var dir := target - hero.position
 				if dir.length() > 0.1:
-					hero.rotation.y = atan2(dir.x, dir.z)
+					# turn to face the way he is about to hop, and stay that way after landing
+					var from_a := hero.rotation.y
+					var to_a := atan2(dir.x, dir.z)
+					var turn := create_tween()
+					turn.tween_method(func(k: float): hero.rotation.y = lerp_angle(from_a, to_a, k), 0.0, 1.0, 0.1 / anim_speed)
 				var tw := create_tween()
 				tw.tween_property(hero, "position", target + Vector3(0, 0.55, 0), 0.08 / anim_speed)
 				tw.tween_property(hero, "position", target, 0.08 / anim_speed)
@@ -3589,10 +3624,25 @@ func _play_defeated(e: Dictionary) -> void:
 	banner.text = ""
 
 
+## The boss keeps turning to look at the hero, wherever he walks.
+func _face_hero(delta: float) -> void:
+	if hero == null:
+		return
+	for en in enemy_nodes:
+		var node: Node3D = en.node
+		if not is_instance_valid(node) or node.has_meta("no_face"):
+			continue
+		var d := hero.position - node.position
+		if absf(d.x) + absf(d.z) < 0.1:
+			continue
+		node.rotation.y = lerp_angle(node.rotation.y, atan2(d.x, d.z), clampf(delta * 8.0 * minf(anim_speed, 4.0), 0.0, 1.0))
+
+
 ## The demon reacts differently to each element: fire rocks it back, water squashes it like jelly,
 ## shock makes it judder and flicker, air spins it round.
 func _hit_react(en: Dictionary, elem: String, heavy: bool) -> void:
 	var node: Node3D = en.node
+	node.set_meta("no_face", true)   # the air hit spins it; do not fight that by turning to the hero
 	var k := 1.5 if heavy else 1.0
 	var sp := anim_speed
 	var pos0 := node.position
@@ -3623,6 +3673,8 @@ func _hit_react(en: Dictionary, elem: String, heavy: bool) -> void:
 			tw.tween_property(node, "position:z", pos0.z, 0.2 / sp)
 			tw.parallel().tween_property(node, "rotation:y", node.rotation.y, 0.2 / sp)
 	await tw.finished
+	if is_instance_valid(node):
+		node.remove_meta("no_face")
 
 
 func _shake(node: Node3D) -> void:
@@ -3644,21 +3696,19 @@ const MINION_INFO := {
 	"flyer": ["DRONE", "dives on towers"]}
 
 
-func _minion_home(kind: String, tile: int, pad: int) -> Vector3:
-	if kind == "blocker" and tile >= 0:
-		return tile_pos(tile)
-	if (kind == "biter" or kind == "bomber") and pad >= 0 and pads.has(pad):
-		return pads[pad].area.position + outward(pad) * 1.2
-	if kind == "flyer":
-		return Vector3(randf_range(-2.0, 2.0), 3.4, randf_range(0.2, 1.4))
-	# imps, healers and shield bearers gather in a loose huddle in front of the demon
+## Every minion waits on the corner platform of its group, a few of them standing round its middle.
+func _minion_home(kind: String, _tile: int, _pad: int) -> Vector3:
+	var g: Dictionary = GROUPS[MINION_GROUP.get(kind, "gnaw")]
 	var idx := 0
 	for uid in minion_nodes:
-		if ARENA_KINDS.has(minion_nodes[uid].kind):
+		if MINION_GROUP.get(minion_nodes[uid].kind, "") == MINION_GROUP.get(kind, "x"):
 			idx += 1
 	var ang := float(idx) * 2.4
-	var r := 0.35 + 0.3 * sqrt(float(idx))
-	return Vector3(-1.9 + cos(ang) * r, 0, 0.5 + sin(ang) * r * 0.8)
+	var r := 0.0 if idx == 0 else 0.4
+	var at: Vector3 = g.at + Vector3(cos(ang) * r, PLAT_TOP, sin(ang) * r)
+	if kind == "flyer":
+		at.y = 3.0
+	return at
 
 
 ## Hop (or glide) a minion to a spot, facing the way it goes, with a small puff of dust where it lands.
@@ -3705,7 +3755,7 @@ func _minion_idle(mn: Dictionary) -> void:
 func _wander(mn: Dictionary, gen: int) -> void:
 	var node: Node3D = mn.node
 	var kind := str(mn.kind)
-	var radius := {"swarmer": 0.55, "bomber": 0.3, "biter": 0.25, "healer": 0.3, "shielder": 0.3, "flyer": 1.3}.get(kind, 0.4) as float
+	var radius := {"swarmer": 0.3, "bomber": 0.2, "biter": 0.2, "healer": 0.2, "shielder": 0.2, "flyer": 0.8}.get(kind, 0.4) as float
 	await get_tree().create_timer(randf_range(0.0, 0.8) / anim_speed).timeout
 	while is_instance_valid(node) and minion_nodes.has(mn.uid) and int(mn.gen) == gen:
 		var home: Vector3 = mn.home
@@ -3799,6 +3849,21 @@ func _spawn_minion_node(e: Dictionary) -> void:
 	var fill := _gem(hud, Models.box(Vector3(0.76, 0.08, 0.04)), Color("7dff9a"), Vector3(0, 0, 0.01))
 	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "uid": e.uid, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null, "gen": 0}
 	minion_nodes[e.uid] = mn
+	# a ring in the colour of its group at its feet, so the corner it belongs to is clear at a glance
+	var gcol := Color(str(GROUPS[MINION_GROUP.get(str(e.kind), "gnaw")].col))
+	if not flyer:
+		var foot := MeshInstance3D.new()
+		var ftm := TorusMesh.new()
+		ftm.inner_radius = 0.42
+		ftm.outer_radius = 0.6
+		foot.mesh = ftm
+		var fmat := StandardMaterial3D.new()
+		fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fmat.albedo_color = gcol
+		foot.material_override = fmat
+		foot.scale = Vector3(1, 0.25, 1)
+		foot.position = Vector3(0, 0.04, 0)
+		node.add_child(foot)
 	node.rotation.y = atan2(-home.x, -home.z + 0.5)
 	if flyer:
 		var grow := create_tween()
@@ -3813,8 +3878,13 @@ func _spawn_minion_node(e: Dictionary) -> void:
 		vfx.dust(home + Vector3(0, 0.1, 0), 1.0, Color("cdbd9a"), 8)
 		await rise.finished
 	if is_instance_valid(node):
-		node.rotation.y = atan2(-home.x, -home.z) if e.kind != "blocker" else node.rotation.y
-		_minion_idle(mn)
+		node.rotation.y = atan2(-home.x, -home.z)
+		if str(e.kind) == "blocker" and int(e.tile) >= 0:
+			# its job is to block the path: it leaves its corner and stands on its tile
+			mn.home = tile_pos(int(e.tile))
+			await _minion_travel(node, mn.home, 0.9, 0.35)
+		if is_instance_valid(node):
+			_minion_idle(mn)
 
 
 func _play_minion_attack(e: Dictionary) -> void:
@@ -3841,7 +3911,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 			await tw.finished
 	else:
 		var stand := pad + outward(e.tile) * 0.9
-		await _minion_travel(node, stand, 0.45, 0.3)
+		await _minion_travel(node, stand, 0.8, 0.35)
 		node.rotation.y = atan2(pad.x - node.position.x, pad.z - node.position.z)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
 		for i in 3:
@@ -3850,7 +3920,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 			ch.tween_property(node, "scale", Vector3.ONE, 0.07 / anim_speed)
 			vfx.burst(pad + Vector3(0, 0.7, 0), "fire", 0.5)
 			await _wait(0.14)
-		await _minion_travel(node, home, 0.4, 0.3)
+		await _minion_travel(node, home, 0.7, 0.35)
 	if is_instance_valid(node):
 		node.rotation.y = atan2(-home.x, -home.z)
 		_minion_idle(mn)
@@ -3898,6 +3968,10 @@ func _minion_fuse(e: Dictionary) -> void:
 func _minion_exploded(e: Dictionary) -> void:
 	if minion_nodes.has(e.uid):
 		var node: Node3D = minion_nodes[e.uid].node
+		if pads.has(e.tile) and is_instance_valid(node):
+			# the bomber runs from its corner to the tower it is going to blow up
+			_minion_busy(minion_nodes[e.uid])
+			await _minion_travel(node, pads[e.tile].area.position + outward(e.tile) * 0.9, 0.8, 0.35)
 		await _minion_gone(e.uid, "", false)
 		var _n := node
 	if pads.has(e.tile):
@@ -4060,7 +4134,7 @@ func _hero_hurt_amount(amount: int, life: int, label: String) -> void:
 func _play_burrow(e: Dictionary) -> void:
 	var en: Dictionary = enemy_nodes[e.enemy]
 	var node: Node3D = en.node
-	var base := Vector3(node.position.x, 0, node.position.z)
+	var base := Vector3(node.position.x, PLAT_TOP, node.position.z)
 	vfx.dust(base + Vector3(0, 0.2, 0), 2.4, Color("d2b57e"), 16)
 	vfx.junk(base + Vector3(0, 0.3, 0), 7, 0.9, [Color("6b5a44"), Color("8a7456"), Color("4a4033")])
 	if e.burrowed:
@@ -4072,7 +4146,7 @@ func _play_burrow(e: Dictionary) -> void:
 	else:
 		node.visible = true
 		var tw2 := create_tween()
-		tw2.tween_property(node, "position:y", 0.0, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw2.tween_property(node, "position:y", PLAT_TOP, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		await tw2.finished
 		vfx.camera_shake(cam, 0.4, 0.3)
 	await _wait(0.3)
@@ -4090,7 +4164,7 @@ func _play_altitude(idx: int, up: bool) -> void:
 		vfx.camera_shake(cam, 0.4, 0.3)
 		vfx.dust(Vector3(node.position.x, 0.2, node.position.z), 2.0, Color("cfe8ee"), 10)
 	var tw := create_tween()
-	tw.tween_property(node, "position:y", 1.6 if up else 0.0, 0.5 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(node, "position:y", PLAT_TOP + (1.6 if up else 0.0), 0.5 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await tw.finished
 	await _wait(0.4)
 	banner.text = ""
@@ -4764,6 +4838,16 @@ func _shot_setup(name: String) -> void:
 			m2.set_zoom(0.62)
 			m2.center = m2.hero_spot() + Vector2(0, 60)
 			m2._apply_camera()
+		"all_minions":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			for k in ["swarmer", "swarmer", "biter", "blocker", "shielder", "bomber", "healer", "flyer"]:
+				var evs := []
+				Threats.spawn_minion(engine, k, evs)
+				for x in evs:
+					if x.type == "minion_spawned":
+						await _spawn_minion_node(x)
+			await get_tree().create_timer(1.2).timeout
 		"fire_minion":
 			_show_panel("board")
 			await get_tree().create_timer(0.5).timeout
