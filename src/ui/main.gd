@@ -3446,6 +3446,15 @@ func _play_fire(e: Dictionary) -> void:
 	for uid in e.get("minion_targets", []):
 		if minion_nodes.has(uid):
 			aim.append(minion_nodes[uid].node.position + Vector3(0, 0.8, 0))
+	# mark who is being shot at, so a shot at a minion standing beside the hero or a tower is never mistaken for a miss
+	var marks: Array = []
+	for ti in e.targets:
+		marks.append(_target_mark(enemy_nodes[ti].node.position, col, 1.3))
+	for uid in e.get("minion_targets", []):
+		if minion_nodes.has(uid):
+			var mn: Dictionary = minion_nodes[uid]
+			marks.append(_target_mark(mn.node.position, col, 0.9))
+			vfx.float_text(mn.node.position + Vector3(0, 2.7, 0), "TARGET: %s" % str(MINION_INFO.get(str(mn.kind), ["MINION"])[0]), Color("ffd23f"), 34)
 	var spec: Dictionary = tfx.combo_spec(e.prev_element, e.element, level) if e.double else tfx.weapon_spec(e.weapon, level)
 	last_fire["thrown"] = spec.get("kind", "") == "throw"
 	if not spec.is_empty():
@@ -3462,7 +3471,27 @@ func _play_fire(e: Dictionary) -> void:
 	while pending.n > 0 and guard < 900:
 		guard += 1
 		await get_tree().process_frame
+	for mk in marks:
+		if is_instance_valid(mk):
+			mk.queue_free()
 	banner.text = ""
+
+
+## A pulsing ring on the ground under whatever a tower is about to hit. The caller frees it.
+func _target_mark(at: Vector3, col: Color, size: float) -> Node3D:
+	var n := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.42 * size
+	tm.outer_radius = 0.58 * size
+	n.mesh = tm
+	n.material_override = vfx.glow(col.lightened(0.25), 0.9)
+	n.position = Vector3(at.x, 0.1, at.z)
+	n.scale = Vector3(1, 0.15, 1)
+	add_child(n)
+	var tw := n.create_tween().set_loops()
+	tw.tween_property(n, "scale", Vector3(1.25, 0.15, 1.25), 0.25 / anim_speed)
+	tw.tween_property(n, "scale", Vector3(1.0, 0.15, 1.0), 0.25 / anim_speed)
+	return n
 
 
 func _play_enemy_hit(e: Dictionary) -> void:
@@ -4727,6 +4756,17 @@ func _shot_setup(name: String) -> void:
 			m2.set_zoom(0.62)
 			m2.center = m2.hero_spot() + Vector2(0, 60)
 			m2._apply_camera()
+		"fire_minion":
+			_show_panel("board")
+			await get_tree().create_timer(0.5).timeout
+			for t in GameEngine.pad_tiles():
+				press_pad(t)
+			var ft: int = GameEngine.pad_tiles()[0]
+			await _spawn_minion_node({"kind": "biter", "uid": 99, "tile": -1, "pad": ft, "life": 30})
+			anim_speed = 0.4
+			_play_fire({"type": "weapon_fire", "tile": ft, "weapon": engine.state.pads[ft].weapon, "element": "fire", "level": 1, "multiplier": 1.0,
+				"double": false, "weakened": false, "prev_element": "", "combo": "", "role": "sniper", "targets": [], "minion_targets": [99]})
+			await get_tree().create_timer(0.9).timeout
 		"hit_paint":
 			# a thrown weapon's hit on the boss: paint should land on the body and run down it
 			_show_panel("board")
