@@ -3479,18 +3479,26 @@ func _play_fire(e: Dictionary) -> void:
 
 ## A pulsing ring on the ground under whatever a tower is about to hit. The caller frees it.
 func _target_mark(at: Vector3, col: Color, size: float) -> Node3D:
-	var n := MeshInstance3D.new()
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.42 * size
-	tm.outer_radius = 0.58 * size
-	n.mesh = tm
-	n.material_override = vfx.glow(col.lightened(0.25), 0.9)
-	n.position = Vector3(at.x, 0.1, at.z)
-	n.scale = Vector3(1, 0.15, 1)
+	var n := Node3D.new()
+	n.position = Vector3(at.x, 0.22, at.z)
 	add_child(n)
+	# a black outline ring under a bright solid ring, flat on the ground like the rest of the sticker art
+	for layer in 2:
+		var m := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = (0.50 if layer == 0 else 0.54) * size
+		tm.outer_radius = (0.80 if layer == 0 else 0.76) * size
+		m.mesh = tm
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("0e0e12") if layer == 0 else col.lightened(0.3)
+		m.material_override = mat
+		m.scale = Vector3(1, 0.3, 1)
+		m.position = Vector3(0, 0.0 if layer == 0 else 0.03, 0)
+		n.add_child(m)
 	var tw := n.create_tween().set_loops()
-	tw.tween_property(n, "scale", Vector3(1.25, 0.15, 1.25), 0.25 / anim_speed)
-	tw.tween_property(n, "scale", Vector3(1.0, 0.15, 1.0), 0.25 / anim_speed)
+	tw.tween_property(n, "scale", Vector3(1.2, 1, 1.2), 0.25 / anim_speed)
+	tw.tween_property(n, "scale", Vector3.ONE, 0.25 / anim_speed)
 	return n
 
 
@@ -4763,10 +4771,10 @@ func _shot_setup(name: String) -> void:
 				press_pad(t)
 			var ft: int = GameEngine.pad_tiles()[0]
 			await _spawn_minion_node({"kind": "biter", "uid": 99, "tile": -1, "pad": ft, "life": 30})
-			anim_speed = 0.4
+			anim_speed = 0.12
 			_play_fire({"type": "weapon_fire", "tile": ft, "weapon": engine.state.pads[ft].weapon, "element": "fire", "level": 1, "multiplier": 1.0,
-				"double": false, "weakened": false, "prev_element": "", "combo": "", "role": "sniper", "targets": [], "minion_targets": [99]})
-			await get_tree().create_timer(0.9).timeout
+				"double": false, "weakened": false, "prev_element": "", "combo": "", "role": "sweeper", "targets": [0], "minion_targets": [99]})
+			await get_tree().create_timer(4.2).timeout
 		"hit_paint":
 			# a thrown weapon's hit on the boss: paint should land on the body and run down it
 			_show_panel("board")
