@@ -3651,6 +3651,7 @@ func _comic(pos: Vector3, text: String, fill: Color, text_col := Color.WHITE, si
 	root.add_child(star)
 	var l := Label3D.new()
 	l.text = text
+	l.font = _comic_font(text)
 	l.font_size = 96
 	l.pixel_size = 0.0088 if text.length() < 7 else 0.0066
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -3669,6 +3670,24 @@ func _comic(pos: Vector3, text: String, fill: Color, text_col := Color.WHITE, si
 	tw.tween_interval(0.55 / anim_speed)
 	tw.tween_property(root, "scale", Vector3.ONE * 0.05, 0.18 / anim_speed).set_ease(Tween.EASE_IN)
 	tw.tween_callback(root.queue_free)
+
+
+## One lettering per kind of word, like a comic page: Bangers for hits on the enemy, Luckiest Guy for hits on the hero,
+## Knewave (brush) for attacks on towers, Permanent Marker (scrawl) for jams, Bungee (blocky) for shield blocks.
+const COMIC_FONTS := {
+	"OUCH!": "LuckiestGuy", "OOF!": "LuckiestGuy", "BONK!": "LuckiestGuy",
+	"CHOMP!": "Knewave", "NIBBLE!": "Knewave", "SWOOP!": "Knewave", "BOOM!": "Knewave", "KRAKOOM!": "Knewave",
+	"CLUNK!": "PermanentMarker", "JAMMED!": "PermanentMarker", "SPUTTER...": "PermanentMarker",
+	"CLANG!": "Bungee", "BLOCKED!": "Bungee", "THUD!": "Bungee", "WHIFF!": "Bungee", "FIZZLE!": "Bungee",
+}
+static var _comic_font_cache := {}
+
+
+static func _comic_font(text: String) -> Font:
+	var key: String = str(COMIC_FONTS.get(text, "Bangers"))
+	if not _comic_font_cache.has(key):
+		_comic_font_cache[key] = load("res://assets/fonts/%s-Regular.ttf" % key)
+	return _comic_font_cache[key]
 
 
 func _comic_word(kind: String) -> String:
