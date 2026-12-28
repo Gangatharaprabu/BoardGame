@@ -79,6 +79,8 @@ var pinch_zoom := 1.0
 var last_fire := {"element": "", "double": false, "weapon": ""}
 
 var gold_label: Label
+var _burst_active := false
+var gold_hold := -1  # while coins fly to the top bar the bar keeps showing the number from before they land
 var scroll_label: Label
 var dust_label: Label
 var node_label: Label
@@ -1737,6 +1739,8 @@ func _show_panel(which: String) -> void:
 
 func _start_level(lid: String, carry_in: Dictionary) -> void:
 	level_id = lid
+	gold_hold = -1
+	_burst_active = false
 	level_index = int(level_info(lid).index)
 	level_carry = carry_in
 	engine = GameEngine.new(data)
@@ -1882,7 +1886,9 @@ func _play_chest(e: Dictionary) -> void:
 		"card": _reward_popup(base + Vector3(0, 3.3, 0), "res://assets/ui/icon_card.png", "+1", Color("19e3ff"))
 		_: vfx.float_text(base + Vector3(0, 3.3, 0), label, Color("ffd23f"), 56)
 	vfx.sparkles(rw.position, Color("ffd400"), 10, 1.4)
-	if e.reward == "scroll":
+	if e.reward == "coins" or e.reward == "gem":
+		_fly_gold_burst(rw.position, int(e.gold), 8 if e.reward == "coins" else 12)
+	elif e.reward == "scroll":
 		_fly_to_hud(rw.position, "res://assets/ui/icon_scroll.png", "scroll")
 	elif e.reward == "card":
 		_fly_to_hud(rw.position, "res://assets/ui/icon_card.png", "profile")
@@ -1928,6 +1934,43 @@ func _reward_popup(pos: Vector3, icon_path: String, amount: String, color: Color
 	tw.tween_property(spr, "modulate:a", 0.0, 0.7 / anim_speed)
 	tw.tween_property(l, "modulate:a", 0.0, 0.7 / anim_speed)
 	tw.chain().tween_callback(n.queue_free)
+
+
+func _gold_now() -> int:
+	return gold_hold if gold_hold >= 0 else int(engine.state.gold)
+
+
+## One gold event of the roll being played back: the bar goes up by that amount.
+func _gold_add(amount: int) -> void:
+	if gold_hold >= 0:
+		gold_hold += amount
+	_show_gold(_gold_now())
+
+
+func _show_gold(v: int) -> void:
+	gold_label.text = str(v)
+	for tb in top_bars:
+		tb.gold_label.text = str(v)
+
+
+## Coins pour out of a chest and fly one after another to the gold cell. The number in the bar stays put until
+## the first coin lands, then counts up with every coin, and ends on the real amount.
+func _fly_gold_burst(world_pos: Vector3, amount: int, coins: int) -> void:
+	var start := gold_hold if gold_hold >= 0 else int(engine.state.gold) - amount
+	gold_hold = start
+	_burst_active = true
+	var landed := [0]
+	for i in coins:
+		get_tree().create_timer(0.07 * float(i) / anim_speed).timeout.connect(func():
+			var jitter := Vector3(randf_range(-0.6, 0.6), randf_range(0.0, 0.5), randf_range(-0.6, 0.6))
+			_fly_to_hud(world_pos + jitter, "res://assets/ui/icon_coin.png", "coin", func():
+				landed[0] += 1
+				if landed[0] >= coins:
+					_burst_active = false
+					gold_hold = -1
+					_show_gold(int(engine.state.gold))
+				else:
+					_show_gold(start + int(round(float(amount) * float(landed[0]) / float(coins))))))
 
 
 ## A pickup lifts off the board and flies in an arc to the top bar ("profile" or a currency), which bumps on arrival.
@@ -1999,11 +2042,11 @@ func refresh() -> void:
 	if (twox_glow != null or twox_chip != null) and float(s.get("attack_mult", 1.0)) <= 1.0:
 		_twox_off("quiet")
 	node_label.text = "%s  %d  %s" % [_region_name(), level_index + 1, level_info(level_id).node]
-	gold_label.text = str(s.gold)
+	gold_label.text = str(_gold_now())
 	scroll_label.text = str(s.scrolls)
 	dust_label.text = str(s.sundust)
 	for tb in top_bars:
-		tb.gold_label.text = str(s.gold)
+		tb.gold_label.text = str(_gold_now())
 		tb.scroll_label.text = str(s.scrolls)
 		tb.dust_label.text = str(s.sundust)
 		tb._update()
@@ -2762,7 +2805,11 @@ func do_roll(forced := 0) -> void:
 				vfx.float_text(DICE_REST + Vector3(0, 1.6, 0), "RE-ROLL", Color("d9b8ff"), 44)
 				await _roll_dice(int(engine.state.pending_roll))
 	_dbg("roll: playback start")
-	await _play(engine.roll(forced))
+	var gold_before := int(engine.state.gold)
+	var roll_events := engine.roll(forced)
+	if not _burst_active:
+		gold_hold = gold_before  # the bar adds gold up as the events play, instead of jumping to the end of the roll
+	await _play(roll_events)
 	_dbg("roll: playback returned")
 	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	busy = false
@@ -2833,7 +2880,7 @@ func _play(events: Array) -> void:
 					await _wait(0.6)
 					banner.text = ""
 			"gold":
-				gold_label.text = str(engine.state.gold)
+				_gold_add(int(e.amount))
 				_reward_popup(tile_pos(e.tile) + Vector3(0, 1.4, 0), "res://assets/ui/icon_coin.png", "+%d" % int(e.amount), Color("ffd400"), 0.6)
 			"scroll_spawned":
 				_sync_scroll(true)
@@ -2872,6 +2919,7 @@ func _play(events: Array) -> void:
 				_fly_to_hud(cp + Vector3(0, 1.2, 0), "res://assets/ui/icon_card.png", "profile")
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
+				_gold_add(int(e.reward))
 				_say("Mini-game corner (placeholder): +%d picks." % e.reward)
 				await _wait(0.4)
 			"hazard_hit":
@@ -2904,7 +2952,7 @@ func _play(events: Array) -> void:
 				_minion_hit(e)
 			"minion_defeated":
 				await _minion_gone(e.uid, "+%d" % int(e.gold), true)
-				gold_label.text = str(engine.state.gold)
+				_gold_add(int(e.gold))
 			"minion_left":
 				await _minion_gone(e.uid, "", false)
 			"enemy_healed":
@@ -2986,6 +3034,8 @@ func _play(events: Array) -> void:
 	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 	_update_boss_tags()
 	_in_playback = false
+	if not _burst_active:
+		gold_hold = -1  # whatever the events did not add one by one (other sources) shows now
 	_dbg("playback finished " + _mem())
 	await get_tree().process_frame  # lets the log line be drawn before the next step runs
 
@@ -3684,7 +3734,8 @@ func _play_minion_attack(e: Dictionary) -> void:
 		await get_tree().create_timer(0.35 / anim_speed).timeout
 		vfx.burst(pad + Vector3(0, 0.9, 0), "air", 1.0)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
-		await tw.finished
+		if tw.is_valid() and tw.is_running():  # after a long frame the dive may already be over; waiting then would never end
+			await tw.finished
 	else:
 		var stand := pad + outward(e.tile) * 0.9
 		await _minion_travel(node, stand, 0.45, 0.3)
