@@ -57,9 +57,7 @@ func _ready() -> void:
 		Models.add(holder, Models.cyl(1.3, 1.34, 0.12, 36), Models.vivid(d.col, 0.35, 0.6), Vector3(0, 0.02, 0))
 		var fig: Node3D = d.node
 		holder.add_child(fig)
-		var inner := fig.find_child("skin", true, false)
-		var model: Node3D = inner.get_parent() if inner != null else fig
-		rigs.append(Poses.rig(model))
+		rigs.append(Poses.rig_for(fig))
 		var l := Label3D.new()
 		l.text = d.name
 		l.font_size = 64

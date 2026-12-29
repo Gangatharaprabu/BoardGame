@@ -879,7 +879,7 @@ func _build_enemies() -> void:
 		var hud := Node3D.new()
 		hud.position = Vector3(0, 3.9 * maxf(1.0, float(e.get("scale", 1.0))), 0)
 		node.add_child(hud)
-		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "hud": hud})
+		enemy_nodes.append({"node": node, "mesh": m.body, "rig": m.rig, "hud": hud, "pose": Poses.rig_for(node), "pose_gen": 0})
 
 
 ## The demon looks more dangerous at each node: sparkles, then a ground ring, then a second spinning ring.
@@ -954,6 +954,7 @@ func _dbg(msg: String) -> void:
 func _process(delta: float) -> void:
 	_process_twox()
 	_face_hero(delta)
+	_idle_taunts(delta)
 	if dbg_label != null:
 		dbg_label.text = "%s  %s  %dfps  ts%.2f  %s  t=%.1f\n%s\n%s" % ["busy" if busy else "idle", dbg_event, int(Engine.get_frames_per_second()), Engine.time_scale, engine.state.status, Time.get_ticks_msec() / 1000.0, _mem(), "\n".join(dbg_lines.slice(maxi(0, dbg_lines.size() - 9)))]
 	if rig == null or hero == null:
@@ -3278,6 +3279,22 @@ func _play(events: Array) -> void:
 # --- enemy throws hazards onto the board
 
 ## Where the demon's raised hand is, in world space.
+## Puts an enemy or minion into a pose for a moment, then back to standing. d is its entry in enemy_nodes / minion_nodes.
+func _pose(d: Dictionary, pose: String, secs := 0.18, hold := 0.6) -> void:
+	if anim_speed > 8.0 or not d.has("pose") or (d.pose as Dictionary).is_empty():
+		return
+	var node: Node3D = d.node
+	if not is_instance_valid(node):
+		return
+	d["pose_gen"] = int(d.get("pose_gen", 0)) + 1
+	var gen: int = d["pose_gen"]
+	Poses.go(self, d.pose, pose, secs / anim_speed)
+	if pose != "idle":
+		get_tree().create_timer(hold / anim_speed).timeout.connect(func():
+			if is_instance_valid(node) and int(d.get("pose_gen", 0)) == gen:
+				Poses.go(self, d.pose, "idle", 0.3 / anim_speed))
+
+
 func _hand_local(idx: int) -> Vector3:
 	return Vector3(0.95, 2.0, 0.5) * float(engine.state.enemies[idx].get("scale", 1.0))
 
@@ -3295,6 +3312,7 @@ func _play_enemy_attack(e: Dictionary) -> void:
 	var enemy: Dictionary = engine.state.enemies[e.enemy]
 	var node: Node3D = en.node
 	_say("%s attacks the board!" % enemy.name)
+	_pose(en, "charge", 0.2, 0.8)
 	var base: Vector3 = node.position
 	vfx.dust(base + Vector3(0, 0.1, 0), 1.1, Color("cdbd9a"), 6)
 	# the demon winds up, an orb swelling in its raised hand, then throws it overhand. One orb per hazard.
@@ -3323,6 +3341,7 @@ func _play_enemy_attack(e: Dictionary) -> void:
 			_hazard_impact(h)
 			pending.n -= 1, shade)
 		await _lean(node, 0.0, 0.12)
+		_pose(en, "roar", 0.15, 0.7)
 	var guard := 0
 	while pending.n > 0 and guard < 900:
 		guard += 1
@@ -3355,6 +3374,23 @@ static func _stamp_texture() -> ImageTexture:
 				img.set_pixel(x, y, c)
 		_stamp_tex = ImageTexture.create_from_image(img)
 	return _stamp_tex
+
+
+var taunt_t := 0.0
+
+
+## Every few seconds, while nothing else is going on, one living enemy taunts the hero.
+func _idle_taunts(delta: float) -> void:
+	taunt_t += delta
+	if taunt_t < 6.5 or busy:
+		return
+	taunt_t = 0.0
+	var alive: Array = []
+	for i in enemy_nodes.size():
+		if i < engine.state.enemies.size() and engine.state.enemies[i].life > 0:
+			alive.append(i)
+	if not alive.is_empty():
+		_pose(enemy_nodes[alive[randi() % alive.size()]], "taunt", 0.3, 1.4)
 
 
 func _process_twox() -> void:
@@ -3831,6 +3867,7 @@ func _play_enemy_hit(e: Dictionary) -> void:
 	if big:
 		wfx.impact(WeaponFx.DEFAULT_WEAPON[last_fire.get("prev", elem)], pos + Vector3(0, 0.2, 0), false)
 	vfx.hit_flash(en.mesh, 2.5)
+	_pose(en, "hurt")
 	# every hit leaves paint on the enemy that then runs down it, thrown weapons included
 	vfx.body_splats(en.node, vfx.paint_of(elem), 4 if big else 3)
 	var crit: bool = e.get("crit", false)
@@ -4128,8 +4165,9 @@ func _spawn_minion_node(e: Dictionary) -> void:
 	node.add_child(hud)
 	_gem(hud, Models.box(Vector3(0.8, 0.12, 0.03)), Color("2a2a2a"))
 	var fill := _gem(hud, Models.box(Vector3(0.76, 0.08, 0.04)), Color("7dff9a"), Vector3(0, 0, 0.01))
-	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "uid": e.uid, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null, "gen": 0}
+	var mn := {"node": node, "mesh": m.body, "kind": e.kind, "uid": e.uid, "hud": hud, "fill": fill, "max": maxi(1, int(e.life)), "tile": e.tile, "pad": e.pad, "home": home, "idle": null, "gen": 0, "pose": Poses.rig_for(node), "pose_gen": 0}
 	minion_nodes[e.uid] = mn
+	_pose(mn, "roar", 0.25, 1.0)
 	# a ring in the colour of its group at its feet, so the corner it belongs to is clear at a glance
 	var gcol := Color(str(GROUPS[MINION_GROUP.get(str(e.kind), "gnaw")].col))
 	if not flyer:
@@ -4178,6 +4216,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 	var pad: Vector3 = pads[e.tile].area.position
 	var word := "NIBBLE" if mn.kind == "swarmer" else ("GNAW" if mn.kind == "biter" else "DIVE!")
 	if mn.kind == "flyer":
+		_pose(mn, "charge", 0.15, 0.9)
 		var top := node.position
 		var low := pad + Vector3(0, 1.1, 0)
 		node.rotation.y = atan2(pad.x - top.x, pad.z - top.z)
@@ -4186,6 +4225,7 @@ func _play_minion_attack(e: Dictionary) -> void:
 			if is_instance_valid(node):
 				node.position = top.lerp(low, 1.0 - absf(2.0 * k - 1.0)), 0.0, 1.0, 0.7 / anim_speed)
 		await get_tree().create_timer(0.35 / anim_speed).timeout
+		_pose(mn, "roar", 0.12, 0.5)
 		vfx.burst(pad + Vector3(0, 0.9, 0), "air", 1.0)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
 		_comic(pad + Vector3(0, 2.2, 0), "SWOOP!", Color("f4f1e6"), Color("0e0e12"))
@@ -4193,8 +4233,10 @@ func _play_minion_attack(e: Dictionary) -> void:
 			await tw.finished
 	else:
 		var stand := pad + outward(e.tile) * 0.9
+		_pose(mn, "charge", 0.2, 1.0)
 		await _minion_travel(node, stand, 0.8, 0.35)
 		node.rotation.y = atan2(pad.x - node.position.x, pad.z - node.position.z)
+		_pose(mn, "roar", 0.12, 0.7)
 		vfx.float_text(pad + Vector3(0, 3.0, 0), word, Color("ffb347"), 40)
 		_comic(pad + Vector3(0, 2.2, 0), "NIBBLE!" if mn.kind == "swarmer" else "CHOMP!", Color("8a4dff"), Color.WHITE)
 		for i in 3:
@@ -4341,6 +4383,7 @@ func _minion_hit(e: Dictionary) -> void:
 	var mn: Dictionary = minion_nodes[e.uid]
 	var pos: Vector3 = mn.node.position + Vector3(0, 1.2, 0)
 	vfx.hit_flash(mn.mesh, 3.0)
+	_pose(mn, "hurt", 0.12, 0.5)
 	vfx.burst(pos, last_fire.element if last_fire.element != "" else "fire", 0.9)
 	vfx.float_text(pos + Vector3(0, 0.6, 0), "-%d" % int(e.damage), Color("ffd23f") if e.get("crit", false) else Color("ffffff"), 48)
 	var frac := clampf(float(e.life) / float(mn.max), 0.0, 1.0)
@@ -5136,12 +5179,12 @@ func _shot_setup(name: String) -> void:
 		for r in rows.size():
 			for c in pose_names.size():
 				var fig: Node3D = Models.enemy(rows[r][1], rows[r][2], 1.0).node if rows[r][0] == "boss" else Models.minion(rows[r][1]).node
-				var inner := fig.get_child(0).get_child(0) as Node3D if fig.get_child(0).get_child_count() > 0 else null
+				var inner: Node3D = null
 				fig.position = pc + pr * (c - 2.0) * 2.5 + pf * (r - 1.5) * -4.2
 				fig.rotation.y = deg_to_rad(45.0)
 				add_child(fig)
-				if inner != null:
-					Poses.apply(inner, pose_names[c])
+				var prg := Poses.rig_for(fig)
+				Poses.go(null, prg, pose_names[c], 0.0)
 				await get_tree().process_frame
 				print("PORTRAIT ", r, " ", c, " ", cam.unproject_position(fig.global_position + Vector3(0, 1.0, 0)))
 		await get_tree().create_timer(0.5).timeout
