@@ -536,40 +536,7 @@ func show_lair_sheet(rid: String, i: int) -> void:
 		return
 	var box := _sheet_frame(lv.node)
 	_sheet_sub(box, "%s  ·  node %d of 4" % [r.name, i + 1])
-	# the enemy
-	var names := []
-	var el_name := ""
-	for eid in lv.enemies:
-		for e in data.enemies.enemies:
-			if e.id == eid:
-				names.append(e.name)
-				if el_name == "":
-					el_name = String(e.element)
-	var dm: Dictionary = lv.get("demon", {})
-	var er := PopupKit.row(box)
-	if el_name != "":
-		er.add_child(PopupKit.icon_rect(HeroScreen.tex("el_" + el_name), 40))
-	var ev := VBoxContainer.new()
-	ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	ev.add_theme_constant_override("separation", 0)
-	er.add_child(ev)
-	var title := String(names[0]) if not names.is_empty() else "Enemy"
-	if not dm.is_empty():
-		title += ", the %s" % dm.title
-	ev.add_child(PopupKit.label(title, 26))
-	ev.add_child(PopupKit.label("%s boss  ·  %d rounds allowed" % [el_name.capitalize(), int(lv.roundLimit)], 18, PopupKit.MUTED))
-	# what to bring: the briefing lines, then what is new at this node
-	box.add_child(PopupKit.label("WHAT TO BRING", 18, PopupKit.MUTED))
-	var loadout: Array = main.engine.state.loadout
-	for line in Threats.briefing(data, lv, loadout):
-		var kind := "ok" if (line.ok and not line.get("tip", false)) else ("no" if not line.ok else "info")
-		box.add_child(_hint_row(kind, str(line.text)))
-	var before: Array = []
-	if i > 0:
-		before = level_at(rid, i - 1).get("threats", [])
-	var fresh: Array = (lv.get("threats", []) as Array).filter(func(t): return not before.has(t))
-	for t in fresh:
-		box.add_child(_hint_row("info", "NEW: " + str(data.enemies.threatInfo.get(t, t))))
+	_lair_cast(box, lv, i)
 	var btns := HBoxContainer.new()
 	btns.add_theme_constant_override("separation", 10)
 	box.add_child(btns)
@@ -590,6 +557,155 @@ func show_lair_sheet(rid: String, i: int) -> void:
 		var why := PopupKit.wrap(PopupKit.label("Clear the earlier node first.", 20, PopupKit.BAD))
 		why.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(why)
+
+
+const EL_PAINT := {"fire": Color("ff7a1a"), "water": Color("2b9bff"), "air": Color("19d3c5"), "shock": Color("ffd400")}
+const MINION_PAINT := [Color("ff2d95"), Color("ff7a1a"), Color("19d3c5"), Color("b6ff2e")]
+const MINION_NOTE := {"swarmer": "swarms", "biter": "bites towers", "blocker": "guards the path", "bomber": "blows up towers", "healer": "heals the boss", "shielder": "guards the boss", "flyer": "dives at towers"}
+## yaw / lean in degrees: each figure gets its own stance
+const STANCES := [[-25.0, 0.0], [20.0, -7.0], [-12.0, 6.0], [25.0, 0.0]]
+
+
+func _tag(text: String) -> Control:
+	var h := HBoxContainer.new()
+	var p := PanelContainer.new()
+	var sb := PopupKit.box(PopupKit.INK, 4, 0, 0)
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 1
+	p.add_theme_stylebox_override("panel", sb)
+	p.rotation = deg_to_rad(-2.0)
+	p.add_child(PopupKit.label(text, 17, Color.WHITE))
+	h.add_child(p)
+	return h
+
+
+func _white_box(parent: Control) -> VBoxContainer:
+	var pc := PanelContainer.new()
+	var sb := PopupKit.box(Color.WHITE, 14, 3, 3)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	pc.add_theme_stylebox_override("panel", sb)
+	parent.add_child(pc)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	pc.add_child(v)
+	return v
+
+
+func _centered(text: String, size: int, col := PopupKit.INK) -> Label:
+	var l := PopupKit.label(text, size, col)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+
+## Who you will meet at this node (boss and minions, seen from the front) and the towers you are bringing.
+func _lair_cast(box: VBoxContainer, lv: Dictionary, i: int) -> void:
+	var boss: Dictionary = {}
+	for eid in lv.enemies:
+		for e in data.enemies.enemies:
+			if e.id == eid:
+				boss = e
+	var dm: Dictionary = lv.get("demon", {})
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 10)
+	box.add_child(cols)
+	# the boss
+	var lc := VBoxContainer.new()
+	lc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lc.size_flags_stretch_ratio = 0.9
+	lc.add_theme_constant_override("separation", 2)
+	cols.add_child(lc)
+	lc.add_child(_tag("BOSS"))
+	var bb := _white_box(lc)
+	var el := String(boss.get("element", "water"))
+	var bm: Dictionary = Models.enemy(el, str(boss.get("id", "")), float(dm.get("scale", 1.0)))
+	bb.add_child(Portrait.new().setup(bm.node, EL_PAINT.get(el, Color("ffd400")), 2 + i, 150.0, -22.0, 0.0))
+	var nm := String(boss.get("name", "Boss"))
+	if not dm.is_empty():
+		nm = "%s, the %s" % [nm, dm.title]
+	bb.add_child(_centered(nm, 21))
+	var chip_row := HBoxContainer.new()
+	chip_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	bb.add_child(chip_row)
+	PopupKit.pill(chip_row, el.to_upper(), EL_PAINT.get(el, Color("ffd400")), PopupKit.INK, HeroScreen.tex("el_" + el))
+	# the minions
+	var rc := VBoxContainer.new()
+	rc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rc.size_flags_stretch_ratio = 1.1
+	rc.add_theme_constant_override("separation", 2)
+	cols.add_child(rc)
+	rc.add_child(_tag("MINIONS"))
+	var mb := _white_box(rc)
+	mb.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var kinds: Array = []
+	for m in lv.get("minions", []):
+		for k in m.get("pool", [m.get("kind", "swarmer")]):
+			if not kinds.has(k):
+				kinds.append(k)
+	# always four slots; the ones this node does not use are greyed out
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 4)
+	mb.add_child(grid)
+	for k in 4:
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
+		if k < kinds.size():
+			var kind := str(kinds[k])
+			var st: Array = STANCES[k % STANCES.size()]
+			cell.add_child(Portrait.new().setup(Models.minion(kind).node, MINION_PAINT[k % MINION_PAINT.size()], 4 + k * 2, 70.0, float(st[0]), float(st[1])))
+			var mname := kind.capitalize()
+			if data.enemies.minions.has(kind):
+				mname = str(data.enemies.minions[kind].name)
+			cell.add_child(_centered(mname, 15))
+			cell.add_child(_centered(str(MINION_NOTE.get(kind, "")), 13, PopupKit.MUTED))
+		else:
+			cell.add_child(Portrait.new().setup(null, Color("c8c4b4"), 4 + k * 2, 70.0))
+			cell.add_child(_centered("empty", 15, Color("a39e8c")))
+			cell.add_child(_centered(" ", 13, PopupKit.MUTED))
+	# the one or two lines that matter most
+	var before: Array = []
+	if i > 0:
+		before = level_at(lv.region, i - 1).get("threats", [])
+	var lines: Array = []
+	for line in Threats.briefing(data, lv, main.engine.state.loadout):
+		if not line.ok:
+			lines.append(["no", str(line.text)])
+	var fresh: Array = (lv.get("threats", []) as Array).filter(func(t): return not before.has(t))
+	for t in fresh:
+		lines.append(["info", str(data.enemies.threatInfo.get(t, t))])
+	for k in mini(lines.size(), 2):
+		box.add_child(_hint_row(lines[k][0], lines[k][1]))
+	# the towers on the board (to change them, use the TOWERS button)
+	box.add_child(_tag("YOUR TOWERS"))
+	var tr := HBoxContainer.new()
+	tr.add_theme_constant_override("separation", 8)
+	box.add_child(tr)
+	for k in main.engine.state.loadout.size():
+		var wid := str(main.engine.state.loadout[k])
+		var w: Dictionary = {}
+		for x in data.weapons.weapons:
+			if x.id == wid:
+				w = x
+		if w.is_empty():
+			continue
+		var lvl := int(main.engine.state.towers.get(wid, {}).get("level", 1))
+		var card := _white_box(tr)
+		card.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tm := TowerModels.build(str(w.element), Threats.role_of(main.engine, wid), Threats.anti_air(main.engine, wid), int(w.get("tier", 1)), lvl)
+		card.add_child(Portrait.new().setup(tm, EL_PAINT.get(str(w.element), Color.WHITE), 8 + k * 3, 84.0, 30.0, 0.0))
+		card.add_child(_centered(str(w.name), 14))
+		var rr := HBoxContainer.new()
+		rr.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(rr)
+		PopupKit.pill(rr, str(Threats.role_of(main.engine, wid)).to_upper(), EL_PAINT.get(str(w.element), Color.WHITE))
+		card.add_child(_centered("LV %d%s" % [lvl, "  ·  AIR" if Threats.anti_air(main.engine, wid) else ""], 15, PopupKit.MUTED))
 
 
 func _hint_row(kind: String, text: String) -> Control:

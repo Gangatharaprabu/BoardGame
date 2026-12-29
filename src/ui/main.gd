@@ -5098,6 +5098,10 @@ func _autowins() -> void:
 
 
 ## Diagnostics only (web, ?autokill=shot:NAME): opens one popup or sheet so it can be photographed. Prints "SHOT READY" when done.
+## yaw offset, lean (z) in degrees, lift, scale: used by the portrait shots so each figure strikes its own pose
+const PORTRAIT_POSES := [[-25.0, 0.0, 0.0, 1.0], [20.0, -8.0, 0.0, 1.0], [-15.0, 6.0, 0.0, 1.0], [25.0, 0.0, 0.0, 1.0]]
+
+
 func _shot_setup(name: String) -> void:
 	anim_speed = 6.0
 	dbg_label.visible = false
@@ -5106,6 +5110,53 @@ func _shot_setup(name: String) -> void:
 	await get_tree().create_timer(3.0).timeout
 	engine.state.gold = 1200
 	engine.state.scrolls = 3
+	if name.begins_with("portraits_"):
+		# diagnostics: the demons, minions and towers in a grid, so they can be cut out as portraits for mock pages
+		set_process(false)
+		var center := Vector3(300, 0, 300)
+		var rig := cam.get_parent() as Node3D
+		rig.position = center
+		cam.size = 26.0
+		for c in get_children():
+			if c is CanvasLayer:
+				c.visible = false
+		var floor_box := Models.add(self, Models.box(Vector3(30, 0.2, 30), 0.1, 0.1), Models.mat(Color("ffffff") if name.ends_with("_w") else (Color("000000") if name.ends_with("_k") else Color("3a3d45")), 0.0, 0.9), center + Vector3(0, -0.15, 0))
+		floor_box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var made: Array = []
+		if name.begins_with("portraits_a"):
+			for b in [["shock", "d_meadow"], ["water", "d_north"], ["fire", "d_east"], ["air", "d_south"], ["shock", "d_west"]]:
+				made.append(Models.enemy(b[0], b[1], 1.0).node)
+			for k in ["swarmer", "biter", "blocker", "bomber", "healer", "shielder", "flyer"]:
+				made.append(Models.minion(k).node)
+		else:
+			for w in engine.data.weapons.weapons:
+				made.append(TowerModels.build(str(w.element), Threats.role_of(engine, str(w.id)), Threats.anti_air(engine, str(w.id)), int(w.get("tier", 1)), 3))
+		for i in made.size():
+			var n: Node3D = made[i]
+			var right := cam.global_transform.basis.x
+			right.y = 0.0
+			right = right.normalized()
+			var fwd := -cam.global_transform.basis.z
+			fwd.y = 0.0
+			fwd = fwd.normalized()
+			n.position = center + right * (i % 4 - 1.5) * 3.0 + fwd * (i / 4 - 1.0) * 5.4
+			var rd := name.rfind("_r")
+			var base_rot := PI * 0.75
+			var rs := name.substr(rd + 2).split("_")[0]
+			if rd > 0 and rs.is_valid_int():
+				base_rot = deg_to_rad(float(rs))
+			n.rotation.y = base_rot
+			var pz: Array = PORTRAIT_POSES[i % PORTRAIT_POSES.size()] if name.contains("_pose") else [0.0, 0.0, 0.0, 1.0]
+			n.rotation.y += deg_to_rad(float(pz[0]))
+			n.rotation.z = deg_to_rad(float(pz[1]))
+			n.position.y += float(pz[2])
+			n.scale = Vector3.ONE * float(pz[3])
+			add_child(n)
+			await get_tree().process_frame
+			print("PORTRAIT ", i, " ", cam.unproject_position(n.global_position + Vector3(0, 1.0, 0)))
+		await get_tree().create_timer(0.5).timeout
+		print("SHOT READY")
+		return
 	if name.begins_with("tw_"):
 		# diagnostics: "tw_w_torch+w_frost+w_tesla+w_fan" builds those four towers on the board and shows it
 		var ids: PackedStringArray = name.substr(3).replace(" ", "+").split("+")
@@ -5119,7 +5170,7 @@ func _shot_setup(name: String) -> void:
 		await get_tree().create_timer(0.6).timeout
 		return
 	match name:
-		"map_locked", "map_ready", "lair_a", "lair_b", "region_open":
+		"map_locked", "map_ready", "lair_a", "lair_b", "lair_d", "region_open":
 			_show_panel("map")
 			await get_tree().create_timer(1.0).timeout
 			var m: MapScreen = map_screen
@@ -5137,6 +5188,11 @@ func _shot_setup(name: String) -> void:
 			elif name == "lair_b":
 				cleared["level_01"] = true
 				m.show_lair_sheet("meadow", 1)
+			elif name == "lair_d":
+				cleared["level_01"] = true
+				cleared["level_02"] = true
+				cleared["level_03"] = true
+				m.show_lair_sheet("meadow", 3)
 		"map_cleared":
 			# level 1 cleared and a second region open: the hero moves on and every playable node blinks
 			_show_panel("map")
