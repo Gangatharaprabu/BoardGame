@@ -431,6 +431,10 @@ func _build_island() -> void:
 			col = Color("ff2d95")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
+		if kind == "mini_game" and i == int(data.crates.corner):
+			var cl := _flat_label("CRATE", 44, Color("ffd400"))
+			cl.position = tile_pos(i) + Vector3(0, 0.12, 0)
+			add_child(cl)
 		if kind == "mini_game" and i == int(data.boosts.corner):
 			var bl := _flat_label("BOOST", 44, Color("ffd400"))
 			bl.position = tile_pos(i) + Vector3(0, 0.12, 0)
@@ -1805,6 +1809,62 @@ func _refresh_boost_strip() -> void:
 		var l := PopupKit.label("%s  %s" % [str(a.name).to_upper(), Boosts.chip_text(a)], 17)
 		chip.add_child(l)
 		boost_strip.add_child(chip)
+
+
+## The crate corner: six crates, tap one. Good ones are yours at once; a bad one ends the game. The things that happen
+## on the board (a hazard, a minion bite, a repair) play after the popup closes.
+func _play_crates(e: Dictionary) -> void:
+	var world := []
+	var infos := []
+	var popup_types := ["crates_over", "crates_paid", "crate_opened"]
+	if auto_boost or anim_speed >= 5.0:
+		var evs := Crates.pick(engine, 0)
+		if evs[0].type != "error":
+			infos.append(evs[0])
+			world.append_array(evs.filter(func(x): return not popup_types.has(x.type)))
+		Crates.finish(engine)
+	else:
+		var pop := CratesPopup.new().setup(int(e.count), int(e.again_cost))
+		ui_root.add_child(pop)
+		var finished := false
+		while not finished:
+			var act: int = await pop.action
+			if act < 0:
+				pop.reveal_rest(Crates.finish(engine)[0].items)
+				break
+			var evs2 := Crates.pick(engine, act)
+			if evs2[0].type == "error":
+				pop.enable_taps()
+				continue
+			var info: Dictionary = evs2[0]
+			infos.append(info)
+			world.append_array(evs2.filter(func(x): return not popup_types.has(x.type)))
+			refresh()
+			await pop.open_crate(act, info)
+			var over := evs2.filter(func(x): return x.type == "crates_over")
+			if not over.is_empty():
+				pop.reveal_rest(over[0].items)
+				finished = true
+			else:
+				pop.ask_again(Crates.can_pick(engine))
+		await pop.closed
+		pop.queue_free()
+	for info in infos:
+		if str(info.kind) == "good":
+			if int(info.get("gold", 0)) > 0:
+				_gold_add(int(info.gold))
+				_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % int(info.gold), Color("ffd400"), 0.8)
+			else:
+				vfx.float_text(hero.position + Vector3(0, 2.4, 0), str(info.name).to_upper(), Color("b6ff2e"), 44)
+		else:
+			var word: String = {"freeze": "FROZEN", "burn": "BURNING", "weaken": "WEAKENED"}.get(str(info.id), "")
+			if word != "":
+				vfx.float_text(hero.position + Vector3(0, 2.4, 0), word, Color("ff6b6b"), 52)
+	refresh()
+	if not world.is_empty():
+		await _play(world)
+		_in_playback = true
+	await _wait(0.3)
 
 
 ## The corner popup: three cards, tap one. The pick is applied and its effects shown.
@@ -3252,12 +3312,23 @@ func _play(events: Array) -> void:
 				_fly_to_hud(cp + Vector3(0, 1.2, 0), "res://assets/ui/icon_card.png", "profile")
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
-				if str(e.get("game", "")) != "boost":
+				if str(e.get("game", "")) == "placeholder":
 					_gold_add(int(e.reward))
 					_say("Mini-game corner (placeholder): +%d picks." % e.reward)
 					await _wait(0.4)
 			"boost_offer":
 				await _play_boost_offer(e)
+			"crates_offer":
+				await _play_crates(e)
+			"crate_hazard":
+				_add_hazard_node(int(e.tile), str(e.element), str(e.kind), true, int(e.tier))
+				_say("A hazard lands on the path ahead!")
+				await _wait(0.4)
+			"tower_blocked":
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.8, 0), "BLOCKED", Color("ff6b6b"), 52)
+				vfx.dust(tile_pos(e.tile) + Vector3(0, 0.8, 0), 1.0, Color("5b5f66"), 6)
+				_say("The gears are jammed: that tower does not fire this time.")
+				await _wait(0.4)
 			"pad_shielded":
 				var sp := tile_pos(e.tile) + Vector3(0, 1.6, 0)
 				vfx.float_text(sp, "BLOCKED", Color("8fe3ff"), 52)
@@ -5573,6 +5644,16 @@ func _shot_setup(name: String) -> void:
 				offer_ev.append({"type": "boost_offer", "cards": ["fire_surge", "shock_surge", "second_wind"].map(func(id): return Boosts.card(engine, Boosts.def_of(engine, id)))})
 				anim_speed = 1.0
 				_play_boost_offer(offer_ev[0])
+		"crates", "crates_end":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			engine.state.hero.pos = int(data.crates.corner) - 2
+			var crate_ev := engine.roll(2)
+			anim_speed = 1.0
+			_in_playback = true
+			var crate_offer: Dictionary = crate_ev.filter(func(x): return x.type == "crates_offer")[0]
+			_play_crates(crate_offer)
 		"win", "win_cards", "region", "defeat":
 			_start_level("level_02", {})
 			_show_panel("board")

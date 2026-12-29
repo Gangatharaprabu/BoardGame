@@ -5,7 +5,7 @@ extends RefCounted
 ## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
 
 const RING := 20
-const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop", "boosts"]
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop", "boosts", "crates"]
 const LOADOUT_SIZE := 4
 
 var data: Dictionary
@@ -170,6 +170,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"run_cards": {},
 		"boosts": [],
 		"pending_boost": {},
+		"pending_crates": {},
 	}
 	state.hero.life = max_life()
 	state.hero.frozen = 0
@@ -553,6 +554,12 @@ func roll(forced: int = 0) -> Array:
 	var hero: Dictionary = state.hero
 	if Boosts.has_offer(self):
 		ev.append_array(Boosts.pick(self, 0))  # a roll without choosing takes the first card
+	if Crates.active(self):
+		if Crates.can_pick(self) and int(state.pending_crates.picks) == 0:
+			ev.append_array(Crates.pick(self, 0))  # a roll without opening a crate opens the first one
+		ev.append_array(Crates.finish(self))
+		if state.status != "playing":
+			return ev
 
 	var r := forced
 	if r <= 0 and int(state.get("pending_roll", 0)) > 0:
@@ -762,11 +769,18 @@ func _land(tile: int, ev: Array) -> void:
 			ev.append({"type": "pad_skipped", "tile": tile, "destroyed": bool(pad.get("destroyed", false))})
 			state.last_weapon_element = ""
 			return
+		if pad.unlocked and not Boosts.use(self, "block_fire", ev).is_empty():
+			ev.append({"type": "tower_blocked", "tile": tile})
+			state.last_weapon_element = ""
+			return
 		if pad.unlocked:
 			_fire(tile, ev)
 			return
 	elif kind == "mini_game":
-		if tile == int(data.get("boosts", {}).get("corner", -1)):
+		if tile == int(data.get("crates", {}).get("corner", -1)):
+			Crates.start(self, tile, ev)
+			ev.append({"type": "mini_game", "tile": tile, "reward": 0, "game": "crates"})
+		elif tile == int(data.get("boosts", {}).get("corner", -1)):
 			Boosts.start_offer(self, tile, ev)
 			ev.append({"type": "mini_game", "tile": tile, "reward": 0, "game": "boost"})
 		else:

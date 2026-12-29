@@ -75,6 +75,11 @@ static func level_minion_kinds(e: GameEngine) -> Array:
 	return out
 
 
+## The same condition words, for other mini games.
+static func clause(e: GameEngine, c: String) -> bool:
+	return _clause(e, c)
+
+
 static func _clause(e: GameEngine, clause: String) -> bool:
 	var s := e.state
 	var parts := clause.split(":")

@@ -1,0 +1,176 @@
+{
+ "_help": {
+  "how": "Pick a crate. Six crates each visit: 'goodCount' prizes and 'badCount' bad things, drawn by weight without repeats from the lists below. A bad crate ends the game (prizes already taken are kept). Each extra pick after the first costs 'againScrolls' scrolls.",
+  "when": "Same words as data/boosts.json (see its _help). A crate is only drawn when ALL its conditions are true.",
+  "good": "gold (value), heal (value = fraction of life), scroll (value), sundust (value), card (random tier-1 tower card), repair_all",
+  "bad": "hazard (a damage hazard lands 'ahead' tiles in front of the hero), minion_attack (a minion hits a tower), block_fire (the next tower you land on will not fire), freeze (next step tile pays no gold), burn (hero burns for value rolls), weaken (next roll weapons hit softer, value = damage factor)"
+ },
+ "corner": 15,
+ "goodCount": 4,
+ "badCount": 2,
+ "againScrolls": 1,
+ "good": [
+  {
+   "id": "gold_100",
+   "name": "+100 gold",
+   "text": "A purse of 100 gold.",
+   "icon": "coin",
+   "weight": 25,
+   "when": [],
+   "effect": {
+    "kind": "gold",
+    "value": 100
+   }
+  },
+  {
+   "id": "gold_250",
+   "name": "+250 gold",
+   "text": "A fat purse of 250 gold.",
+   "icon": "coin",
+   "weight": 12,
+   "when": [],
+   "effect": {
+    "kind": "gold",
+    "value": 250
+   }
+  },
+  {
+   "id": "card",
+   "name": "Tower card",
+   "text": "One card for a random tower.",
+   "icon": "card",
+   "weight": 12,
+   "when": [],
+   "effect": {
+    "kind": "card"
+   }
+  },
+  {
+   "id": "heal",
+   "name": "Patch up",
+   "text": "Heal 25% of your life.",
+   "icon": "heart",
+   "weight": 12,
+   "when": [
+    "life_below:1.0"
+   ],
+   "effect": {
+    "kind": "heal",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "scroll",
+   "name": "Scroll ticket",
+   "text": "One scroll for your pocket.",
+   "icon": "scroll",
+   "weight": 10,
+   "when": [],
+   "effect": {
+    "kind": "scroll",
+    "value": 1
+   }
+  },
+  {
+   "id": "dust",
+   "name": "5 spray paint",
+   "text": "Five spray paint cans, for re-rolls.",
+   "icon": "dust",
+   "weight": 10,
+   "when": [],
+   "effect": {
+    "kind": "sundust",
+    "value": 5
+   }
+  },
+  {
+   "id": "repair",
+   "name": "Repair crew",
+   "text": "Every hurt tower is mended.",
+   "icon": "wrench",
+   "weight": 8,
+   "when": [
+    "pad_jammed"
+   ],
+   "effect": {
+    "kind": "repair_all"
+   }
+  }
+ ],
+ "bad": [
+  {
+   "id": "hazard",
+   "name": "Booby trap",
+   "text": "A hazard lands on the path ahead.",
+   "icon": "skull",
+   "weight": 10,
+   "when": [],
+   "effect": {
+    "kind": "hazard",
+    "ahead": 3
+   }
+  },
+  {
+   "id": "minion",
+   "name": "Ambush",
+   "text": "A minion jumps out and hits a tower.",
+   "icon": "minion",
+   "weight": 10,
+   "when": [
+    "minions_alive",
+    "pad_hittable"
+   ],
+   "effect": {
+    "kind": "minion_attack"
+   }
+  },
+  {
+   "id": "block",
+   "name": "Jammed gears",
+   "text": "The next tower you land on will not fire.",
+   "icon": "lock",
+   "weight": 8,
+   "when": [
+    "pad_ready"
+   ],
+   "effect": {
+    "kind": "block_fire"
+   }
+  },
+  {
+   "id": "freeze",
+   "name": "Cold snap",
+   "text": "The next step tile pays no gold.",
+   "icon": "ice",
+   "weight": 6,
+   "when": [],
+   "effect": {
+    "kind": "freeze"
+   }
+  },
+  {
+   "id": "burn",
+   "name": "Flare up",
+   "text": "You burn for 2 rolls.",
+   "icon": "fire",
+   "weight": 6,
+   "when": [],
+   "effect": {
+    "kind": "burn",
+    "value": 2
+   }
+  },
+  {
+   "id": "weaken",
+   "name": "Wet paint",
+   "text": "Your next roll's towers hit softer.",
+   "icon": "drip",
+   "weight": 6,
+   "when": [],
+   "effect": {
+    "kind": "weaken",
+    "value": 0.5
+   }
+  }
+ ]
+}

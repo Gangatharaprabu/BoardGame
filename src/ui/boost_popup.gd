@@ -7,7 +7,7 @@ extends Control
 signal chosen(index: int)
 
 const COLORS := {"element": "ffffff", "role": "c28cff", "gold": "ffc83a", "defence": "ff2d95", "hero": "b6ff2e",
-	"boss": "8a4dff", "luck": "19d3c5", "minion": "ff4a3d"}
+	"boss": "8a4dff", "luck": "19d3c5", "minion": "ff4a3d", "curse": "ff4a3d"}
 const PAPER := Color("f3ecd2")
 const INK := Color("0e0e12")
 
@@ -57,14 +57,14 @@ func setup(cards: Array) -> BoostPopup:
 	tl.text = "PICK ONE"
 	UiKit.outline_label(tl, 46)
 	title.add_child(tl)
-	col.add_child(_tilted(title, -2.0, 74))
+	col.add_child(tilted(title, -2.0, 74))
 	var sub := PopupKit.label("Gig tickets. Tear one off.", 22, Color.WHITE)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 
 	for i in cards.size():
 		var t := _ticket(cards[i], i)
-		col.add_child(_tilted(t, [-1.4, 1.1, -0.9][i % 3], 204, 6))
+		col.add_child(tilted(t, [-1.4, 1.1, -0.9][i % 3], 204, 6))
 		_tickets.append(t)
 		_names.append(str(cards[i].name))
 
@@ -76,7 +76,7 @@ func setup(cards: Array) -> BoostPopup:
 
 
 ## Containers reset rotation, so a tilted piece sits inside a plain box that holds its place.
-func _tilted(piece: Control, degrees: float, height: float, margin := 0.0) -> Control:
+static func tilted(piece: Control, degrees: float, height: float, margin := 0.0) -> Control:
 	var box := Control.new()
 	box.custom_minimum_size = Vector2(0, height)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -205,11 +205,11 @@ class Stub extends Control:
 	var seed_ := 0
 	var _radii := PackedFloat32Array()
 
-	func setup(cat: String, col: Color, s: int) -> void:
+	func setup(cat: String, col: Color, s: int, width := 150.0) -> void:
 		category = cat
 		paint = col
 		seed_ = s
-		custom_minimum_size = Vector2(150, 0)
+		custom_minimum_size = Vector2(width, 0)
 		mouse_filter = Control.MOUSE_FILTER_PASS
 		var r := RandomNumberGenerator.new()
 		r.seed = s * 7919 + 13
@@ -246,9 +246,32 @@ class Stub extends Control:
 
 	func _glyph(c: Vector2, r: float) -> void:
 		match category:
-			"gold":
-				var tex: Texture2D = load("res://assets/ui/icon_coin.png")
+			"gold", "card", "scroll", "dust":
+				var tex: Texture2D = load("res://assets/ui/icon_%s.png" % {"gold": "coin", "card": "card", "scroll": "scroll", "dust": "sundust"}[category])
 				draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)
+			"wrench":
+				draw_line(c + Vector2(-r * 0.7, r * 0.7), c + Vector2(r * 0.5, -r * 0.5), INK, 16.0)
+				draw_line(c + Vector2(-r * 0.7, r * 0.7), c + Vector2(r * 0.5, -r * 0.5), Color.WHITE, 8.0)
+				draw_circle(c + Vector2(r * 0.55, -r * 0.55), r * 0.42, INK)
+				draw_circle(c + Vector2(r * 0.55, -r * 0.55), r * 0.3, Color.WHITE)
+				draw_circle(c + Vector2(r * 0.7, -r * 0.7), r * 0.16, paint)
+			"skull":
+				draw_circle(c + Vector2(0, -r * 0.1), r * 0.75, INK)
+				draw_circle(c + Vector2(0, -r * 0.1), r * 0.62, Color.WHITE)
+				_out(PackedVector2Array([c + Vector2(-r * 0.35, r * 0.4), c + Vector2(r * 0.35, r * 0.4), c + Vector2(r * 0.3, r * 0.85), c + Vector2(-r * 0.3, r * 0.85)]))
+				draw_circle(c + Vector2(-r * 0.27, -r * 0.1), r * 0.2, INK)
+				draw_circle(c + Vector2(r * 0.27, -r * 0.1), r * 0.2, INK)
+			"lock":
+				draw_arc(c + Vector2(0, -r * 0.2), r * 0.45, PI, TAU, 16, INK, 10.0)
+				_out(PackedVector2Array([c + Vector2(-r * 0.7, -r * 0.2), c + Vector2(r * 0.7, -r * 0.2), c + Vector2(r * 0.7, r * 0.85), c + Vector2(-r * 0.7, r * 0.85)]))
+				draw_circle(c + Vector2(0, r * 0.35), r * 0.14, INK)
+			"ice":
+				for k in 3:
+					var a4 := float(k) / 3.0 * PI
+					draw_line(c - Vector2(cos(a4), sin(a4)) * r, c + Vector2(cos(a4), sin(a4)) * r, INK, 12.0)
+				for k in 3:
+					var a5 := float(k) / 3.0 * PI
+					draw_line(c - Vector2(cos(a5), sin(a5)) * r * 0.92, c + Vector2(cos(a5), sin(a5)) * r * 0.92, Color.WHITE, 5.0)
 			"el_fire":  # a flame
 				_out(PackedVector2Array([c + Vector2(0, -r * 1.1), c + Vector2(r * 0.45, -r * 0.3), c + Vector2(r * 0.8, r * 0.25), c + Vector2(r * 0.5, r * 0.85),
 					c + Vector2(0, r * 1.0), c + Vector2(-r * 0.5, r * 0.85), c + Vector2(-r * 0.8, r * 0.25), c + Vector2(-r * 0.4, -r * 0.1), c + Vector2(-r * 0.2, -r * 0.5)]))
