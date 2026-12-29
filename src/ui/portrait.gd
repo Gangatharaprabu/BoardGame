@@ -9,24 +9,20 @@ var _model: Node3D
 var _paint: Color
 var _seed: int
 var _yaw: float
-var _poses: Array = []
-var _pose_i := 0
-var _pose_t := 0.0
-var _rig: Dictionary = {}
+var _lean: float
 var _vp: SubViewport
 var _cam: Camera3D
 var _blob: PackedVector2Array = PackedVector2Array()
 var _drops: Array = []
 
 
-## model: the figure. paint: splash colour. yaw (degrees) turns it; poses is a list it cycles through slowly.
-func setup(model: Node3D, paint: Color, seed_: int, min_h: float, yaw := 0.0, poses: Array = []) -> Portrait:
+## model: the figure. paint: splash colour. yaw/lean in degrees give each one its own stance.
+func setup(model: Node3D, paint: Color, seed_: int, min_h: float, yaw := 0.0, lean := 0.0) -> Portrait:
 	_model = model
 	_paint = paint
 	_seed = seed_
 	_yaw = yaw
-	_poses = poses
-	_pose_i = seed_ % maxi(1, poses.size())
+	_lean = lean
 	custom_minimum_size = Vector2(0, min_h)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,11 +68,7 @@ func _ready() -> void:
 	_cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	_vp.add_child(_cam)
 	_vp.add_child(_model)
-	_model.rotation_degrees = Vector3(0, _yaw, 0)
-	if not _poses.is_empty():
-		_rig = Poses.rig_for(_model)
-		Poses.go(self, _rig, _poses[_pose_i], 0.0)
-		_pose_t = 0.0
+	_model.rotation_degrees = Vector3(0, _yaw, _lean)
 	_vp.size_changed.connect(_frame)
 	resized.connect(queue_redraw)
 	_frame.call_deferred()
@@ -86,16 +78,6 @@ var _blob_radii: Array = []
 
 
 ## Point the camera at the figure from the front and a little above, and zoom so all of it fits.
-func _process(delta: float) -> void:
-	if _poses.size() < 2 or _rig.is_empty() or not is_visible_in_tree():
-		return
-	_pose_t += delta
-	if _pose_t >= 1.7:
-		_pose_t = 0.0
-		_pose_i = (_pose_i + 1) % _poses.size()
-		Poses.go(self, _rig, _poses[_pose_i], 0.4)
-
-
 func _frame() -> void:
 	if _model == null or _cam == null or not is_inside_tree():
 		return

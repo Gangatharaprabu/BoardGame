@@ -562,8 +562,8 @@ func show_lair_sheet(rid: String, i: int) -> void:
 const EL_PAINT := {"fire": Color("ff7a1a"), "water": Color("2b9bff"), "air": Color("19d3c5"), "shock": Color("ffd400")}
 const MINION_PAINT := [Color("ff2d95"), Color("ff7a1a"), Color("19d3c5"), Color("b6ff2e")]
 const MINION_NOTE := {"swarmer": "swarms", "biter": "bites towers", "blocker": "guards the path", "bomber": "blows up towers", "healer": "heals the boss", "shielder": "guards the boss", "flyer": "dives at towers"}
-## yaw in degrees and the poses a figure cycles through: each one has its own
-const STANCES := [[-25.0, ["idle", "taunt", "idle", "roar"]], [20.0, ["idle", "charge", "idle", "hurt"]], [-12.0, ["roar", "idle", "taunt", "idle"]], [25.0, ["idle", "hurt", "idle", "charge"]]]
+## yaw / lean in degrees: each figure gets its own stance
+const STANCES := [[-25.0, 0.0], [20.0, -7.0], [-12.0, 6.0], [25.0, 0.0]]
 
 
 func _tag(text: String) -> Control:
@@ -622,7 +622,7 @@ func _lair_cast(box: VBoxContainer, lv: Dictionary, i: int) -> void:
 	var bb := _white_box(lc)
 	var el := String(boss.get("element", "water"))
 	var bm: Dictionary = Models.enemy(el, str(boss.get("id", "")), float(dm.get("scale", 1.0)))
-	bb.add_child(Portrait.new().setup(bm.node, EL_PAINT.get(el, Color("ffd400")), 2 + i, 150.0, -22.0, ["idle", "taunt", "idle", "roar"]))
+	bb.add_child(Portrait.new().setup(bm.node, EL_PAINT.get(el, Color("ffd400")), 2 + i, 150.0, -22.0, 0.0))
 	var nm := String(boss.get("name", "Boss"))
 	if not dm.is_empty():
 		nm = "%s, the %s" % [nm, dm.title]
@@ -659,7 +659,7 @@ func _lair_cast(box: VBoxContainer, lv: Dictionary, i: int) -> void:
 		if k < kinds.size():
 			var kind := str(kinds[k])
 			var st: Array = STANCES[k % STANCES.size()]
-			cell.add_child(Portrait.new().setup(Models.minion(kind).node, MINION_PAINT[k % MINION_PAINT.size()], 4 + k * 2, 70.0, float(st[0]), st[1]))
+			cell.add_child(Portrait.new().setup(Models.minion(kind).node, MINION_PAINT[k % MINION_PAINT.size()], 4 + k * 2, 70.0, float(st[0]), float(st[1])))
 			var mname := kind.capitalize()
 			if data.enemies.minions.has(kind):
 				mname = str(data.enemies.minions[kind].name)
@@ -699,7 +699,7 @@ func _lair_cast(box: VBoxContainer, lv: Dictionary, i: int) -> void:
 		var card := _white_box(tr)
 		card.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var tm := TowerModels.build(str(w.element), Threats.role_of(main.engine, wid), Threats.anti_air(main.engine, wid), int(w.get("tier", 1)), lvl)
-		card.add_child(Portrait.new().setup(tm, EL_PAINT.get(str(w.element), Color.WHITE), 8 + k * 3, 84.0, 30.0))
+		card.add_child(Portrait.new().setup(tm, EL_PAINT.get(str(w.element), Color.WHITE), 8 + k * 3, 84.0, 30.0, 0.0))
 		card.add_child(_centered(str(w.name), 14))
 		var rr := HBoxContainer.new()
 		rr.alignment = BoxContainer.ALIGNMENT_CENTER
