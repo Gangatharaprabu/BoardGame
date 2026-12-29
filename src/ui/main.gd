@@ -3111,14 +3111,19 @@ func _play(events: Array) -> void:
 				_say("A gig ticket appeared on the board!")
 			"multiplier_armed":
 				_twox_on()
+				var up := tile_pos(e.tile) + Vector3(0, 1.8, 0)
+				vfx.float_text(up, "2X!", Color("ffd400"), 96)
+				_comic(up + Vector3(0.9, 0.9, 0), "2X!", Color("ffd400"), Color("0e0e12"))
 				await _wait(0.35)
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
 			"multiplier_blocked":
 				# the hero stands on a 2X tile that a hazard switched off: show it clearly, then let it come back
 				_set_2x_disabled(e.tile, true, true)
-				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.6, 0), "2X", Color("8a8f9c"), 60)
-				_say("The hazard switched this 2X tile off.")
+				var off := tile_pos(e.tile) + Vector3(0, 1.4, 0)
+				vfx.float_text(off, "NO 2X", Color("ff5a4a"), 58)
+				vfx.float_text(off + Vector3(0, 0.9, 0), "hazard switched it off", Color("c8d0e0"), 28)
+				_say("The hazard switched this 2X tile off. No double damage.")
 				await _wait(0.9)
 				_set_2x_disabled(e.tile, false, true)
 			"multiplier_expired":
