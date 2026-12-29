@@ -5,7 +5,7 @@ extends RefCounted
 ## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
 
 const RING := 20
-const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop"]
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop", "boosts"]
 const LOADOUT_SIZE := 4
 
 var data: Dictionary
@@ -168,6 +168,8 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"chest_ready_at": {},
 		"run_start": {"gold": int(carry.get("gold", data.board.startGold)), "scrolls": int(carry.get("scrolls", data.board.startScrolls)), "sundust": int(carry.get("sundust", 0))},
 		"run_cards": {},
+		"boosts": [],
+		"pending_boost": {},
 	}
 	state.hero.life = max_life()
 	state.hero.frozen = 0
@@ -208,7 +210,7 @@ func max_life() -> int:
 	var total := float(data.gear.hero.baseLife)
 	for slot in state.hero.gear:
 		total += gear_stat(slot, "life")
-	return int(round(total * (1.0 + level_bonus)))
+	return int(round(total * (1.0 + level_bonus + (Boosts.sumv(self, "max_life") if state.has("boosts") else 0.0))))
 
 
 func gear_attack_bonus(_element := "") -> float:
@@ -508,6 +510,9 @@ func _draw_die() -> int:
 	var r := 0
 	for i in int(data.board.dice.count):
 		r += rng.randi_range(1, int(data.board.dice.faces))
+	var floor_v := int(Boosts.maxv(self, "min_roll", 0.0))
+	if floor_v > 0 and int(data.board.dice.count) == 1:
+		r = rng.randi_range(floor_v, int(data.board.dice.faces))
 	return r
 
 
@@ -546,6 +551,8 @@ func roll(forced: int = 0) -> Array:
 	if state.status != "playing" or not loadout_full():
 		return ev
 	var hero: Dictionary = state.hero
+	if Boosts.has_offer(self):
+		ev.append_array(Boosts.pick(self, 0))  # a roll without choosing takes the first card
 
 	var r := forced
 	if r <= 0 and int(state.get("pending_roll", 0)) > 0:
@@ -565,8 +572,7 @@ func roll(forced: int = 0) -> Array:
 		var burn := maxi(1, int(round(float(data.board.get("burnDamage", 5)) * float(state.damage_scale))))
 		hero.life = maxi(0, hero.life - burn)
 		ev.append({"type": "burn_tick", "amount": burn, "life": hero.life})
-		if hero.life <= 0:
-			_lose("Your hero burned.", ev)
+		if hero.life <= 0 and _lose("Your hero burned.", ev):
 			return ev
 
 	# Move one tile at a time. Gold is paid on every step tile crossed or landed on.
@@ -581,12 +587,11 @@ func roll(forced: int = 0) -> Array:
 				hero.frozen = 0
 				ev.append({"type": "gold_skipped", "tile": hero.pos})
 			else:
-				var g := int(data.board.goldPerStepTile)
+				var g := int(round(float(data.board.goldPerStepTile) * Boosts.mult(self, "step_gold_mult")))
 				state.gold += g
 				ev.append({"type": "gold", "amount": g, "tile": hero.pos})
 		Threats.on_step(self, hero.pos, ev)
-		if hero.life <= 0:
-			_lose("Your hero fell.", ev)
+		if hero.life <= 0 and _lose("Your hero fell.", ev):
 			return ev
 
 	state["mult_fresh"] = false
@@ -604,6 +609,7 @@ func roll(forced: int = 0) -> Array:
 
 	_maybe_spawn_scroll(ev)
 	_maybe_spawn_card(ev)
+	Boosts.tick(self, ev)
 
 	if state.rolls_used >= state.round_limit:
 		_lose("Out of rounds.", ev)
@@ -621,7 +627,7 @@ func _maybe_spawn_scroll(ev: Array) -> void:
 
 ## A tower card sometimes appears too, on its own tile; it is one card for one random tower.
 func _maybe_spawn_card(ev: Array) -> void:
-	if state.card_tile >= 0 or rng.randf() >= float(data.towers.cardChance):
+	if state.card_tile >= 0 or rng.randf() >= float(data.towers.cardChance) * Boosts.mult(self, "card_chance_mult"):
 		return
 	var free := step_tiles().filter(func(t): return t != state.hero.pos and t != state.scroll_tile and not multiplier_tiles().has(t))
 	state.card_tile = free[rng.randi() % free.size()]
@@ -651,6 +657,10 @@ func _open_chest(tile: int, ev: Array) -> void:
 		if pick <= 0.0:
 			chosen = r
 			break
+	if not Boosts.use(self, "chest_good", ev).is_empty():
+		for r in table:
+			if r.kind == "gem":
+				chosen = r
 	var kind: String = chosen.kind
 	var unlocked: Array = state.pads.keys().filter(func(t): return state.pads[t].unlocked)
 	if kind == "fire" and unlocked.is_empty():
@@ -728,15 +738,22 @@ func _land(tile: int, ev: Array) -> void:
 		ev.append({"type": "scroll_collected", "tile": tile, "scrolls": state.scrolls})
 	var tile_blocked: bool = state.hazards.has(tile)  # a hazard sitting on a 2X tile switches its bonus off
 	if state.hazards.has(tile):
-		_trigger_hazard(tile, ev)
-		if state.hero.life <= 0:
-			_lose("Your hero fell.", ev)
+		if not Boosts.use(self, "negate_hazard", ev).is_empty():
+			state.hazards.erase(tile)
+			tile_blocked = false
+			ev.append({"type": "hazard_negated", "tile": tile})
+		else:
+			_trigger_hazard(tile, ev)
+		if state.hero.life <= 0 and _lose("Your hero fell.", ev):
 			return
 	var kind := tile_kind(tile)
 	if kind == "step" and multiplier_tiles().has(tile) and tile_blocked:
 		ev.append({"type": "multiplier_blocked", "tile": tile})
 	elif kind == "step" and multiplier_tiles().has(tile):
 		state.attack_mult = float(data.board.attackMultiplier)
+		var bonus := Boosts.use(self, "mult_2x", ev)
+		if not bonus.is_empty():
+			state.attack_mult = maxf(state.attack_mult, float(bonus.value))
 		state["mult_fresh"] = true
 		ev.append({"type": "multiplier_armed", "tile": tile, "value": state.attack_mult})
 	if kind == "step" and state.pads.has(tile):
@@ -749,9 +766,13 @@ func _land(tile: int, ev: Array) -> void:
 			_fire(tile, ev)
 			return
 	elif kind == "mini_game":
-		var reward := int(data.board.miniGamePlaceholderReward)
-		state.gold += reward
-		ev.append({"type": "mini_game", "tile": tile, "reward": reward})
+		if tile == int(data.get("boosts", {}).get("corner", -1)):
+			Boosts.start_offer(self, tile, ev)
+			ev.append({"type": "mini_game", "tile": tile, "reward": 0, "game": "boost"})
+		else:
+			var reward := int(data.board.miniGamePlaceholderReward)
+			state.gold += reward
+			ev.append({"type": "mini_game", "tile": tile, "reward": reward, "game": "placeholder"})
 	state.last_weapon_element = ""
 
 
@@ -783,15 +804,17 @@ func _fire(tile: int, ev: Array) -> void:
 	if double:
 		combo = _combo_for(prev, element)
 
-	var base := (weapon_damage(tile) + gear_attack_bonus(element)) * (1.0 + level_bonus)
+	var role := Threats.role_of(self, pad.weapon)
+	var aa := Threats.anti_air(self, pad.weapon)
+	var base := (weapon_damage(tile) + gear_attack_bonus(element)) * (1.0 + level_bonus) * Boosts.dmg_mult(self, element, role)
 	var weakened: bool = state.get("weak_now", 0.0) > 0.0
 	if weakened:
 		base *= float(state.weak_now)
 	var boost: float = float(state.get("attack_mult", 1.0))
 	base *= boost
 	state.attack_mult = 1.0
-	var role := Threats.role_of(self, pad.weapon)
-	var aa := Threats.anti_air(self, pad.weapon)
+	state["strong_now"] = Boosts.on(self, "strong_next")
+	state["ignore_shield_now"] = Boosts.ignores_shield(self, role)
 	var targets: Array = Threats.pick_targets(self, role, aa, combo)
 	var enemy_targets := targets.filter(func(t): return not t.has("uid"))
 	ev.append({"type": "weapon_fire", "tile": tile, "weapon": w.id, "element": element, "level": int(pad.level), "multiplier": boost,
@@ -799,8 +822,18 @@ func _fire(tile: int, ev: Array) -> void:
 		"targets": enemy_targets.map(func(t): return Threats.idx_of(self, t)),
 		"minion_targets": targets.filter(func(t): return t.has("uid")).map(func(t): return t.uid)})
 	var many := targets.size() > 1
-	for t in targets:
-		Threats.hit(self, t, base, element, role, aa, combo, many, ev)
+	var shots := 2 if (role == "sniper" and Boosts.on(self, "double_shot")) else 1
+	for shot in shots:
+		for t in targets:
+			if t.get("life", 1) > 0:
+				Threats.hit(self, t, base, element, role, aa, combo, many, ev)
+	var pick_gold := int(Boosts.sumv(self, "hit_gold"))
+	if pick_gold > 0 and targets.any(func(t): return not t.has("uid") and t.get("hit_ok", false)):
+		state.gold += pick_gold
+		ev.append({"type": "boost_gold", "amount": pick_gold, "tile": tile})
+	state["strong_now"] = false
+	state["ignore_shield_now"] = false
+	Boosts.after_fire(self, role, ev)
 	Threats.weapon_effects(self, w.id, Threats.effective_level(self, tile), targets, base, aa, ev)
 	state.minions = state.minions.filter(func(m): return m.life > 0)
 
@@ -922,7 +955,7 @@ func _trigger_hazard(tile: int, ev: Array) -> void:
 	state.hazards.erase(tile)
 	match h.kind:
 		"damage", "scorch":
-			var dmg := maxi(1, int(round(float(h.damage) * (1.0 - gear_ward(h.element)))))
+			var dmg := maxi(1, int(round(float(h.damage) * (1.0 - gear_ward(h.element)) * (1.0 - Boosts.sumv(self, "hazard_cut")))))
 			state.hero.life = maxi(0, state.hero.life - dmg)
 			if h.kind == "scorch":
 				state.hero.burn = 2
@@ -942,9 +975,17 @@ func _trigger_hazard(tile: int, ev: Array) -> void:
 				"tier": 0, "amount": 0, "factor": float(h.weaken), "life": state.hero.life})
 
 
-func _lose(reason: String, ev: Array) -> void:
+## Returns true when the level is really lost. A "Second wind" boost saves a hero who would die, once.
+func _lose(reason: String, ev: Array) -> bool:
+	if state.hero.life <= 0 and not Boosts.use(self, "second_wind", ev).is_empty():
+		state.hero.life = 1
+		var left: Array = Boosts.active(self).filter(func(a): return a.effect.kind != "second_wind")
+		state.boosts = left
+		ev.append({"type": "second_wind", "life": 1})
+		return false
 	state.status = "lost"
 	ev.append({"type": "game_lost", "reason": reason})
+	return true
 
 
 ## Mends a damaged or broken tower for gold (one tap in the game).

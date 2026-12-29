@@ -1,0 +1,1081 @@
+{
+ "_help": {
+  "how": "Each row is one boost. Edit text, rarity, weight, duration, when and effect freely. The game reads this file; no code change is needed for tweaks. Keep id unique.",
+  "rarity": "Weights come from the rarity table below unless a boost has its own 'weight'.",
+  "duration": "instant | rolls (n = number of rolls) | uses (n = times the effect can trigger) | shots (n = tower shots) | level (until the level ends, win or lose)",
+  "when": "The boost is offered only if ALL of these are true. Words: owns_element:fire, owns_role:sniper, foes_min:2, gold_below:400, life_below:0.6 (fraction), minions_alive, minion_alive:KIND, minion_count:KIND:N, level_minion:KIND, level_has_minions, level_threat:NAME, level_threat_any:A,B, level_hazard_any:A,B, level_hazards, hazard_ahead, pad_jammed, pad_destroyed, boss_has:charge|plates|airborne, boss_stun_free, rolls_left_below:N, no_scroll. Empty list = always offered.",
+  "effects": "gold, heal, max_life, dmg (element and/or role + value), sweep_full, double_shot, breaker_factor, burn_extra, freeze_extra, stunned_dmg, push_extra, minion_gold_mult, step_gold_mult, hit_gold, repair_all, shield_sources (sources: swarmer, biter, bomber, flyer, boulder, charge, poison, rust or * for all), armour, revive_pad, hazard_cut, dodge_blocker, second_wind, ignore_shield, strip_plates, charge_delay, stun_boss, flak, strong_next, boss_dmg, mult_2x, clear_hazards, negate_hazard, min_roll, extra_rolls, chest_good, card_chance_mult, spawn_scroll, fuse_extra, mute_healer, halve_minions, kill_minions."
+ },
+ "corner": 10,
+ "offerCount": 3,
+ "rarityWeights": {
+  "common": 10,
+  "rare": 5,
+  "epic": 2
+ },
+ "categories": {
+  "element": "Element damage",
+  "role": "Role boosts",
+  "gold": "Gold",
+  "defence": "Tower defence",
+  "hero": "Hero survival",
+  "boss": "Boss counters",
+  "luck": "Luck and board",
+  "minion": "Minion counters"
+ },
+ "boosts": [
+  {
+   "id": "fire_10",
+   "name": "Fire +10%",
+   "text": "Fire towers hit 10% harder.",
+   "category": "element",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_element:fire"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "fire",
+    "value": 0.1
+   }
+  },
+  {
+   "id": "fire_surge",
+   "name": "Fire surge",
+   "text": "Fire towers hit 25% harder.",
+   "category": "element",
+   "rarity": "rare",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_element:fire"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "fire",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "water_10",
+   "name": "Water +10%",
+   "text": "Water towers hit 10% harder.",
+   "category": "element",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_element:water"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "water",
+    "value": 0.1
+   }
+  },
+  {
+   "id": "water_surge",
+   "name": "Water surge",
+   "text": "Water towers hit 25% harder.",
+   "category": "element",
+   "rarity": "rare",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_element:water"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "water",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "air_10",
+   "name": "Air +10%",
+   "text": "Air towers hit 10% harder.",
+   "category": "element",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_element:air"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "air",
+    "value": 0.1
+   }
+  },
+  {
+   "id": "air_surge",
+   "name": "Air surge",
+   "text": "Air towers hit 25% harder.",
+   "category": "element",
+   "rarity": "rare",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_element:air"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "air",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "shock_10",
+   "name": "Shock +10%",
+   "text": "Shock towers hit 10% harder.",
+   "category": "element",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_element:shock"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "shock",
+    "value": 0.1
+   }
+  },
+  {
+   "id": "shock_surge",
+   "name": "Shock surge",
+   "text": "Shock towers hit 25% harder.",
+   "category": "element",
+   "rarity": "rare",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_element:shock"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "element": "shock",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "heavy_hands",
+   "name": "Heavy hands",
+   "text": "Strikers do +30% damage.",
+   "category": "role",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_role:striker"
+   ],
+   "effect": {
+    "kind": "dmg",
+    "role": "striker",
+    "value": 0.3
+   }
+  },
+  {
+   "id": "wide_sweep",
+   "name": "Wide sweep",
+   "text": "Sweepers lose their many-targets penalty (full damage on every target).",
+   "category": "role",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "owns_role:sweeper",
+    "foes_min:2"
+   ],
+   "effect": {
+    "kind": "sweep_full"
+   }
+  },
+  {
+   "id": "double_tap",
+   "name": "Double tap",
+   "text": "The next sniper shot fires twice.",
+   "category": "role",
+   "rarity": "rare",
+   "duration": {
+    "kind": "shots",
+    "n": 1
+   },
+   "when": [
+    "owns_role:sniper"
+   ],
+   "effect": {
+    "kind": "double_shot",
+    "roles": [
+     "sniper"
+    ]
+   }
+  },
+  {
+   "id": "crowbar",
+   "name": "Crowbar",
+   "text": "Breakers do x4 to shields and plates instead of x3.",
+   "category": "role",
+   "rarity": "rare",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_role:breaker",
+    "level_threat_any:shields,plates"
+   ],
+   "effect": {
+    "kind": "breaker_factor",
+    "value": 4
+   }
+  },
+  {
+   "id": "slow_burn",
+   "name": "Slow burn",
+   "text": "Burning lasts 2 extra rolls.",
+   "category": "role",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_role:burner"
+   ],
+   "effect": {
+    "kind": "burn_extra",
+    "value": 2
+   }
+  },
+  {
+   "id": "deep_freeze",
+   "name": "Deep freeze",
+   "text": "Frozen minions stay frozen 1 extra roll.",
+   "category": "role",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_role:controller",
+    "level_has_minions"
+   ],
+   "effect": {
+    "kind": "freeze_extra",
+    "value": 1
+   }
+  },
+  {
+   "id": "static_charge",
+   "name": "Static charge",
+   "text": "Stunned enemies take +25% damage.",
+   "category": "role",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "owns_role:stunner"
+   ],
+   "effect": {
+    "kind": "stunned_dmg",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "heavy_push",
+   "name": "Heavy push",
+   "text": "The next push delays a charged strike by 2 rolls instead of 1.",
+   "category": "role",
+   "rarity": "rare",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [
+    "owns_role:pusher",
+    "boss_has:charge"
+   ],
+   "effect": {
+    "kind": "push_extra",
+    "value": 1
+   }
+  },
+  {
+   "id": "gold_100",
+   "name": "+100 gold",
+   "text": "A purse of 100 gold.",
+   "category": "gold",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "gold_below:400"
+   ],
+   "effect": {
+    "kind": "gold",
+    "value": 100
+   }
+  },
+  {
+   "id": "gold_250",
+   "name": "+250 gold",
+   "text": "A purse of 250 gold.",
+   "category": "gold",
+   "rarity": "rare",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "gold_below:800"
+   ],
+   "effect": {
+    "kind": "gold",
+    "value": 250
+   }
+  },
+  {
+   "id": "gold_500",
+   "name": "+500 gold",
+   "text": "A big purse of 500 gold.",
+   "category": "gold",
+   "rarity": "epic",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "gold_below:300"
+   ],
+   "effect": {
+    "kind": "gold",
+    "value": 500
+   }
+  },
+  {
+   "id": "bounty_hunter",
+   "name": "Bounty hunter",
+   "text": "Minions drop double gold.",
+   "category": "gold",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "level_has_minions"
+   ],
+   "effect": {
+    "kind": "minion_gold_mult",
+    "value": 2
+   }
+  },
+  {
+   "id": "paid_steps",
+   "name": "Paid steps",
+   "text": "Step tiles pay 1.5x gold.",
+   "category": "gold",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 4
+   },
+   "when": [],
+   "effect": {
+    "kind": "step_gold_mult",
+    "value": 1.5
+   }
+  },
+  {
+   "id": "pickpocket",
+   "name": "Pickpocket",
+   "text": "Every tower hit on the boss also earns 10 gold.",
+   "category": "gold",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [],
+   "effect": {
+    "kind": "hit_gold",
+    "value": 10
+   }
+  },
+  {
+   "id": "repair_crew",
+   "name": "Repair crew",
+   "text": "Every jammed tower is repaired for free.",
+   "category": "defence",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "pad_jammed"
+   ],
+   "effect": {
+    "kind": "repair_all"
+   }
+  },
+  {
+   "id": "reinforce",
+   "name": "Reinforce",
+   "text": "Your towers cannot be jammed.",
+   "category": "defence",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 4
+   },
+   "when": [],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "*"
+    ]
+   }
+  },
+  {
+   "id": "armour_plating",
+   "name": "Armour plating",
+   "text": "The first attack on each tower is ignored.",
+   "category": "defence",
+   "rarity": "rare",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [],
+   "effect": {
+    "kind": "armour"
+   }
+  },
+  {
+   "id": "minion_guard",
+   "name": "Minion guard",
+   "text": "Minions cannot hit your towers.",
+   "category": "defence",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 2
+   },
+   "when": [
+    "minions_alive"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "swarmer",
+     "biter",
+     "bomber",
+     "flyer"
+    ]
+   }
+  },
+  {
+   "id": "boulder_shield",
+   "name": "Boulder shield",
+   "text": "Boulders miss your towers.",
+   "category": "defence",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "level_threat:boulders"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "boulder"
+    ]
+   }
+  },
+  {
+   "id": "charge_breaker",
+   "name": "Charge breaker",
+   "text": "The boss's next charged strike misses.",
+   "category": "defence",
+   "rarity": "rare",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [
+    "boss_has:charge"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "charge"
+    ]
+   }
+  },
+  {
+   "id": "clean_filters",
+   "name": "Clean filters",
+   "text": "Poison and rust do nothing to your towers.",
+   "category": "defence",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "level_hazard_any:poison,rust"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "poison",
+     "rust"
+    ]
+   }
+  },
+  {
+   "id": "wrecking_crew",
+   "name": "Wrecking crew",
+   "text": "Rebuild one destroyed tower, but it comes back jammed.",
+   "category": "defence",
+   "rarity": "epic",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "pad_destroyed"
+   ],
+   "effect": {
+    "kind": "revive_pad"
+   }
+  },
+  {
+   "id": "patch_up",
+   "name": "Patch up",
+   "text": "Heal 25% of your life.",
+   "category": "hero",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "life_below:0.6"
+   ],
+   "effect": {
+    "kind": "heal",
+    "value": 0.25
+   }
+  },
+  {
+   "id": "field_medic",
+   "name": "Field medic",
+   "text": "Heal 50% of your life.",
+   "category": "hero",
+   "rarity": "rare",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "life_below:0.35"
+   ],
+   "effect": {
+    "kind": "heal",
+    "value": 0.5
+   }
+  },
+  {
+   "id": "hazard_armour",
+   "name": "Hazard armour",
+   "text": "Take half damage from hazards.",
+   "category": "hero",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "level_hazard_any:damage,scorch"
+   ],
+   "effect": {
+    "kind": "hazard_cut",
+    "value": 0.5
+   }
+  },
+  {
+   "id": "dodge_blocker",
+   "name": "Dodge the blocker",
+   "text": "The next blocker hit does nothing.",
+   "category": "hero",
+   "rarity": "common",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [
+    "minion_alive:blocker"
+   ],
+   "effect": {
+    "kind": "dodge_blocker"
+   }
+  },
+  {
+   "id": "second_wind",
+   "name": "Second wind",
+   "text": "Survive one lethal hit with 1 life.",
+   "category": "hero",
+   "rarity": "epic",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "life_below:0.5"
+   ],
+   "effect": {
+    "kind": "second_wind"
+   }
+  },
+  {
+   "id": "thick_skin",
+   "name": "Thick skin",
+   "text": "+10% max life.",
+   "category": "hero",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [],
+   "effect": {
+    "kind": "max_life",
+    "value": 0.1
+   }
+  },
+  {
+   "id": "crack_shield",
+   "name": "Crack the shield",
+   "text": "The next sniper or breaker shot ignores the shield.",
+   "category": "boss",
+   "rarity": "rare",
+   "duration": {
+    "kind": "shots",
+    "n": 1
+   },
+   "when": [
+    "minion_alive:shielder"
+   ],
+   "effect": {
+    "kind": "ignore_shield",
+    "roles": [
+     "sniper",
+     "breaker"
+    ]
+   }
+  },
+  {
+   "id": "strip_plates",
+   "name": "Strip the plates",
+   "text": "Remove one layer of armour plates.",
+   "category": "boss",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "boss_has:plates"
+   ],
+   "effect": {
+    "kind": "strip_plates"
+   }
+  },
+  {
+   "id": "delay_charge",
+   "name": "Delay the charge",
+   "text": "The boss's charge takes 1 roll longer.",
+   "category": "boss",
+   "rarity": "common",
+   "duration": {
+    "kind": "level"
+   },
+   "when": [
+    "boss_has:charge"
+   ],
+   "effect": {
+    "kind": "charge_delay",
+    "value": 1
+   }
+  },
+  {
+   "id": "boss_slowdown",
+   "name": "Boss slowdown",
+   "text": "The boss loses its next turn.",
+   "category": "boss",
+   "rarity": "rare",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "boss_stun_free"
+   ],
+   "effect": {
+    "kind": "stun_boss",
+    "value": 1
+   }
+  },
+  {
+   "id": "flak_burst",
+   "name": "Flak burst",
+   "text": "Air and shock hits do +50% to a flying boss.",
+   "category": "boss",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "boss_has:airborne"
+   ],
+   "effect": {
+    "kind": "flak",
+    "value": 0.5
+   }
+  },
+  {
+   "id": "weak_spot",
+   "name": "Weak spot",
+   "text": "Your next hit counts as strong against the boss element.",
+   "category": "boss",
+   "rarity": "common",
+   "duration": {
+    "kind": "shots",
+    "n": 1
+   },
+   "when": [],
+   "effect": {
+    "kind": "strong_next"
+   }
+  },
+  {
+   "id": "exposed",
+   "name": "Exposed",
+   "text": "The boss takes +15% damage.",
+   "category": "boss",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 4
+   },
+   "when": [],
+   "effect": {
+    "kind": "boss_dmg",
+    "value": 0.15
+   }
+  },
+  {
+   "id": "stun_boss",
+   "name": "Stun the boss",
+   "text": "The boss is stunned and loses its next 2 turns.",
+   "category": "boss",
+   "rarity": "epic",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "boss_stun_free"
+   ],
+   "effect": {
+    "kind": "stun_boss",
+    "value": 2
+   }
+  },
+  {
+   "id": "triple_2x",
+   "name": "Triple 2X",
+   "text": "Your next 2X tile gives x3 instead of x2.",
+   "category": "luck",
+   "rarity": "rare",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [],
+   "effect": {
+    "kind": "mult_2x",
+    "value": 3.0
+   }
+  },
+  {
+   "id": "clear_path",
+   "name": "Clear path",
+   "text": "Hazards vanish from the next 2 tiles ahead.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "hazard_ahead"
+   ],
+   "effect": {
+    "kind": "clear_hazards",
+    "value": 2
+   }
+  },
+  {
+   "id": "safe_step",
+   "name": "Safe step",
+   "text": "The next hazard you land on does nothing.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [
+    "level_hazards"
+   ],
+   "effect": {
+    "kind": "negate_hazard"
+   }
+  },
+  {
+   "id": "lucky_roll",
+   "name": "Lucky roll",
+   "text": "Your next roll cannot be a 1 or a 2.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 1
+   },
+   "when": [],
+   "effect": {
+    "kind": "min_roll",
+    "value": 3
+   }
+  },
+  {
+   "id": "extra_round",
+   "name": "Extra round",
+   "text": "One more roll is added to this level's limit.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "rolls_left_below:8"
+   ],
+   "effect": {
+    "kind": "extra_rolls",
+    "value": 1
+   }
+  },
+  {
+   "id": "chest_key",
+   "name": "Chest key",
+   "text": "The next mystery chest holds the big prize.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "uses",
+    "n": 1
+   },
+   "when": [],
+   "effect": {
+    "kind": "chest_good"
+   }
+  },
+  {
+   "id": "card_luck",
+   "name": "Card luck",
+   "text": "Tower cards appear twice as often.",
+   "category": "luck",
+   "rarity": "rare",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [],
+   "effect": {
+    "kind": "card_chance_mult",
+    "value": 2.0
+   }
+  },
+  {
+   "id": "gig_ticket",
+   "name": "Gig ticket",
+   "text": "A scroll ticket appears on the board.",
+   "category": "luck",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "no_scroll"
+   ],
+   "effect": {
+    "kind": "spawn_scroll"
+   }
+  },
+  {
+   "id": "gremlin_repellent",
+   "name": "Gremlin repellent",
+   "text": "Gremlins cannot nibble your towers.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 4
+   },
+   "when": [
+    "level_minion:swarmer"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "swarmer"
+    ]
+   }
+  },
+  {
+   "id": "chomper_leash",
+   "name": "Chomper leash",
+   "text": "Chompers skip their next 2 attacks.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "uses",
+    "n": 2
+   },
+   "when": [
+    "minion_alive:biter"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "biter"
+    ]
+   }
+  },
+  {
+   "id": "slow_fuse",
+   "name": "Slow fuse",
+   "text": "Every bomber on the board gets 2 more rolls on its fuse.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "minion_alive:bomber"
+   ],
+   "effect": {
+    "kind": "fuse_extra",
+    "value": 2
+   }
+  },
+  {
+   "id": "drone_net",
+   "name": "Drone net",
+   "text": "Drones cannot dive on your towers.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "level_minion:flyer"
+   ],
+   "effect": {
+    "kind": "shield_sources",
+    "sources": [
+     "flyer"
+    ]
+   }
+  },
+  {
+   "id": "mute_medic",
+   "name": "Mute the medic",
+   "text": "The medic cannot heal the boss.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "rolls",
+    "n": 3
+   },
+   "when": [
+    "minion_alive:healer"
+   ],
+   "effect": {
+    "kind": "mute_healer"
+   }
+  },
+  {
+   "id": "rusted_shield",
+   "name": "Rusted shield",
+   "text": "Shield rigs lose half their life.",
+   "category": "minion",
+   "rarity": "rare",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "minion_alive:shielder"
+   ],
+   "effect": {
+    "kind": "halve_minions",
+    "minion": "shielder"
+   }
+  },
+  {
+   "id": "blocker_melt",
+   "name": "Blocker melt",
+   "text": "Blockers lose half their life.",
+   "category": "minion",
+   "rarity": "common",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "minion_alive:blocker"
+   ],
+   "effect": {
+    "kind": "halve_minions",
+    "minion": "blocker"
+   }
+  },
+  {
+   "id": "pest_control",
+   "name": "Pest control",
+   "text": "Every gremlin on the board is defeated.",
+   "category": "minion",
+   "rarity": "rare",
+   "duration": {
+    "kind": "instant"
+   },
+   "when": [
+    "minion_count:swarmer:2"
+   ],
+   "effect": {
+    "kind": "kill_minions",
+    "minion": "swarmer"
+   }
+  }
+ ]
+}

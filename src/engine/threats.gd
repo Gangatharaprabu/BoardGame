@@ -109,6 +109,8 @@ static func damage_pad(e: GameEngine, tile: int, _amount: int, source: String, e
 		return
 	if int(p.get("hit_roll", -1)) == int(e.state.rolls_used):
 		return
+	if Boosts.guards(e, tile, source, ev):
+		return
 	p["hit_roll"] = int(e.state.rolls_used)
 	if p.get("broken", false):
 		p.hp = 0
@@ -254,6 +256,8 @@ static func minions_act(e: GameEngine, ev: Array) -> void:
 						ev.append({"type": "minion_attack", "uid": m.uid, "tile": t2})
 						damage_pad(e, t2, 1, "flyer", ev)
 			"healer":
+				if Boosts.on(e, "mute_healer"):
+					continue
 				for en in e._alive_enemies():
 					var heal := int(ceil(float(en.max_life) * float(d.get("healPct", 0.05))))
 					en.life = mini(en.max_life, en.life + heal)
@@ -272,6 +276,9 @@ static func minions_act(e: GameEngine, ev: Array) -> void:
 static func on_step(e: GameEngine, tile: int, ev: Array) -> void:
 	for m in alive_minions(e, "blocker"):
 		if m.tile == tile:
+			if not Boosts.use(e, "dodge_blocker", ev).is_empty():
+				ev.append({"type": "blocker_dodged", "uid": m.uid, "tile": tile})
+				continue
 			var dmg := int(round(float(minion_def(e, "blocker").get("hitDamage", 10)) * float(e.state.damage_scale)))
 			e.state.hero.life = maxi(0, e.state.hero.life - dmg)
 			ev.append({"type": "blocker_hit", "uid": m.uid, "tile": tile, "amount": dmg, "life": e.state.hero.life})
@@ -339,20 +346,27 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 	var rolecfg: Dictionary = e.data.towers.get("roles", {}).get(role, {})
 	if _is_minion(t):
 		var raw := base * crit_mult * float(combo.damageMultiplier)
+		if int(t.get("stun", 0)) > 0:
+			raw *= 1.0 + Boosts.sumv(e, "stunned_dmg")
 		if role == "breaker" and t.kind == "shielder":
-			raw *= float(rolecfg.get("shieldFactor", 3.0))
+			raw *= maxf(float(rolecfg.get("shieldFactor", 3.0)), Boosts.maxv(e, "breaker_factor"))
 		var dmg := maxi(1, int(round(raw)))
 		t.life = maxi(0, t.life - dmg)
 		ev.append({"type": "minion_hit", "uid": t.uid, "kind": t.kind, "damage": dmg, "life": t.life, "crit": crit})
 		if t.life <= 0:
-			var gold := int(minion_def(e, t.kind).get("gold", 5))
+			var gold := int(round(float(minion_def(e, t.kind).get("gold", 5)) * Boosts.mult(e, "minion_gold_mult")))
 			s.gold += gold
 			ev.append({"type": "minion_defeated", "uid": t.uid, "kind": t.kind, "gold": gold, "tile": t.tile})
 		return
 	# a main enemy
 	var mult := e.matchup(element, t.element)
+	if s.get("strong_now", false):
+		mult = maxf(mult, float(e.data.elements.multipliers.strong))
 	var raw2 := base * mult * crit_mult * float(combo.damageMultiplier) * (1.0 + e.gear_hunt(t.element))
-	if role == "sweeper" and many:
+	raw2 *= 1.0 + Boosts.sumv(e, "boss_dmg")
+	if int(t.stun) > 0:
+		raw2 *= 1.0 + Boosts.sumv(e, "stunned_dmg")
+	if role == "sweeper" and many and not Boosts.on(e, "sweep_full"):
 		raw2 *= float(rolecfg.get("manyFactor", 0.7))
 	if role == "striker" and t.get("boss", false):
 		raw2 *= float(rolecfg.get("bossFactor", 1.15))
@@ -361,7 +375,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 	var altitude_hit := false
 	if t.get("burrowed", false):
 		immune = "burrowed"
-	elif not _shielders(e).is_empty():
+	elif not _shielders(e).is_empty() and not s.get("ignore_shield_now", false):
 		immune = "shield"
 	elif t.has("altitude") and t.altitude > 0 and not aa:
 		immune = "airborne"
@@ -383,7 +397,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 		ev.append(ev_hit)
 		return
 	if plate_el != "":
-		var pd := dmg2 * (int(rolecfg.get("plateFactor", 3)) if role == "breaker" else 1)
+		var pd := dmg2 * (maxi(int(rolecfg.get("plateFactor", 3)), int(Boosts.maxv(e, "breaker_factor"))) if role == "breaker" else 1)
 		t.plates[plate_el] = maxi(0, int(t.plates[plate_el]) - pd)
 		ev_hit.plate = plate_el
 		ev_hit.plate_hp = t.plates[plate_el]
@@ -392,6 +406,7 @@ static func hit(e: GameEngine, t: Dictionary, base: float, element: String, role
 			ev.append({"type": "plate_broken", "enemy": idx_of(e, t), "element": plate_el})
 		return
 	if altitude_hit:
+		dmg2 = int(round(float(dmg2) * (1.0 + Boosts.sumv(e, "flak"))))
 		t.altitude = maxi(0, int(t.altitude) - dmg2)
 		ev_hit.altitude = t.altitude
 		ev_hit.damage = dmg2
@@ -436,7 +451,7 @@ static func weapon_effects(e: GameEngine, weapon_id: String, level: int, targets
 	var mains := targets.filter(func(t): return not _is_minion(t))
 	match str(fx.kind):
 		"burn":
-			var turns := int(_lv(fx.turns, level))
+			var turns := int(_lv(fx.turns, level)) + int(Boosts.sumv(e, "burn_extra"))
 			var tick := maxi(1, int(round(hit_damage * float(fx.pct))))
 			var burning: Array = []
 			for t in targets:
@@ -456,6 +471,7 @@ static func weapon_effects(e: GameEngine, weapon_id: String, level: int, targets
 					_status(e, t, "slow", int(t.slow), ev)
 			var fz := int(_lv(fx.freeze, level))
 			if fz > 0:
+				fz += int(Boosts.sumv(e, "freeze_extra"))
 				for m in minions:
 					m["frozen"] = fz
 					_status(e, m, "freeze", fz, ev)
@@ -475,7 +491,7 @@ static func weapon_effects(e: GameEngine, weapon_id: String, level: int, targets
 			if _lv(fx.delay, level) > 0:
 				for en in e._alive_enemies():
 					if not en.charge.is_empty() and not en.charge.get("delayed", false):
-						en.charge.roll = int(en.charge.roll) + 1
+						en.charge.roll = int(en.charge.roll) + 1 + int(Boosts.use(e, "push_extra", ev).get("value", 0))
 						en.charge["delayed"] = true
 						_status(e, en, "push", 1, ev)
 			if _lv(fx.minions, level) > 0:
@@ -510,7 +526,7 @@ static func tick_burns(e: GameEngine, ev: Array) -> void:
 			if b.turns <= 0:
 				m.erase("burn")
 			if m.life <= 0:
-				var gold := int(minion_def(e, m.kind).get("gold", 5))
+				var gold := int(round(float(minion_def(e, m.kind).get("gold", 5)) * Boosts.mult(e, "minion_gold_mult")))
 				s.gold += gold
 				ev.append({"type": "minion_defeated", "uid": m.uid, "kind": m.kind, "gold": gold, "tile": m.tile})
 	s.minions = s.minions.filter(func(m): return m.life > 0)
@@ -613,7 +629,7 @@ static func _start_charge(e: GameEngine, en: Dictionary, idx: int, ev: Array) ->
 	var t := random_live_pad(e)
 	if t < 0:
 		return
-	en.charge = {"tile": t, "roll": e.state.rolls_used}
+	en.charge = {"tile": t, "roll": e.state.rolls_used + int(Boosts.sumv(e, "charge_delay"))}
 	ev.append({"type": "charge_start", "enemy": idx, "tile": t})
 
 

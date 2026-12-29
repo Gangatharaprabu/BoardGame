@@ -42,6 +42,8 @@ var hero_fire: CPUParticles3D
 var hero_ice: Node3D
 var twox_glow: Node3D
 var twox_chip: Control
+var boost_strip: HFlowContainer  # the boosts that are on, as small chips under the status pills
+var auto_boost := false  # tests and diagnostics: take the first card without showing the popup
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
 const CHEST_DIM := preload("res://src/ui/chest_dim.tres")
@@ -429,6 +431,10 @@ func _build_island() -> void:
 			col = Color("ff2d95")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
+		if kind == "mini_game" and i == int(data.boosts.corner):
+			var bl := _flat_label("BOOST", 44, Color("ffd400"))
+			bl.position = tile_pos(i) + Vector3(0, 0.12, 0)
+			add_child(bl)
 		if kind == "step" and engine_multiplier_tiles.has(i):
 			var x2 := _flat_label("2X", 100, Color("0e0e12"))
 			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
@@ -1430,6 +1436,11 @@ func _build_ui() -> void:
 	enemy_bar_label = eb.label
 	enemy_ghost = eb.ghost
 	enemy_status = eb.root
+	boost_strip = HFlowContainer.new()
+	boost_strip.add_theme_constant_override("h_separation", 6)
+	boost_strip.add_theme_constant_override("v_separation", 4)
+	boost_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(boost_strip)
 
 	banner = Label.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -1771,6 +1782,109 @@ func toast(text: String) -> void:
 	toast_tween = create_tween()
 	toast_tween.tween_interval(1.8)
 	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
+
+
+# ------------------------------------------------------------------ the pick-one boost corner
+
+const BOOST_COLORS := {"element": "ff7a1a", "role": "2b9bff", "gold": "ffd400", "defence": "ff2d95", "hero": "b6ff2e",
+	"boss": "8a4dff", "luck": "19d3c5", "minion": "ff4a3d"}
+
+
+## The little chips under the status pills: one per boost that is on, with the rolls or uses it has left.
+func _refresh_boost_strip() -> void:
+	if boost_strip == null:
+		return
+	for c in boost_strip.get_children():
+		c.queue_free()
+	for a in Boosts.active(engine):
+		var col := Color(str(BOOST_COLORS.get(str(a.category), "ffffff")))
+		var chip := PanelContainer.new()
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sb := PopupKit.box(col, 9, 3, 2)
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 1
+		sb.content_margin_left = 8
+		sb.content_margin_right = 8
+		chip.add_theme_stylebox_override("panel", sb)
+		var l := PopupKit.label("%s  %s" % [str(a.name).to_upper(), Boosts.chip_text(a)], 17)
+		chip.add_child(l)
+		boost_strip.add_child(chip)
+
+
+## The corner popup: three cards, tap one. The pick is applied and its effects shown.
+func _play_boost_offer(e: Dictionary) -> void:
+	var picked := 0
+	if not (auto_boost or anim_speed >= 5.0):
+		var pop := PopupKit.Sticker.new("PICK A BOOST", PopupKit.PINK, false, 560.0)
+		ui_root.add_child(pop)
+		var chosen := [-1]
+		pop.body.add_child(PopupKit.wrap(PopupKit.label("Pick one. It works until the end of its time.", 22, PopupKit.MUTED)))
+		for i in e.cards.size():
+			pop.body.add_child(_boost_card(e.cards[i], func(): chosen[0] = i))
+		while chosen[0] < 0:
+			await get_tree().process_frame
+		picked = chosen[0]
+		pop.queue_free()
+	var res := Boosts.pick(engine, picked)
+	if res[0].type == "error":
+		return
+	var info: Dictionary = res[0]
+	var col := Color(str(BOOST_COLORS.get(str(info.category), "ffffff")))
+	vfx.float_text(hero.position + Vector3(0, 2.4, 0), str(info.name).to_upper(), col, 52)
+	_say("Boost: %s. %s" % [info.name, info.text])
+	if int(info.get("gold", 0)) > 0:
+		_gold_add(int(info.gold))
+		_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % int(info.gold), Color("ffd400"), 0.8)
+	for x in res.slice(1):
+		if x.type == "hazard_expired":
+			_remove_hazard(x.tile)
+		elif x.type == "scroll_spawned":
+			_sync_scroll(true)
+	refresh()
+	await _wait(0.5)
+
+
+func _boost_card(card: Dictionary, on_pick: Callable) -> PanelContainer:
+	var col := Color(str(BOOST_COLORS.get(str(card.category), "ffffff")))
+	var b := PanelContainer.new()
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb_n := PopupKit.box(Color.WHITE, 14, 4, 4)
+	sb_n.content_margin_top = 10
+	sb_n.content_margin_bottom = 10
+	b.add_theme_stylebox_override("panel", sb_n)
+	b.gui_input.connect(func(ev):
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			on_pick.call()
+		elif ev is InputEventScreenTouch and ev.pressed:
+			on_pick.call())
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	b.add_child(h)
+	var badge := PanelContainer.new()
+	badge.custom_minimum_size = Vector2(26, 0)
+	badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	badge.add_theme_stylebox_override("panel", PopupKit.box(col, 8, 3, 0))
+	h.add_child(badge)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
+	h.add_child(v)
+	v.add_child(PopupKit.label(str(card.name).to_upper(), 32))
+	v.add_child(PopupKit.wrap(PopupKit.label(str(card.text), 22, PopupKit.MUTED)))
+	var pills := HBoxContainer.new()
+	pills.add_theme_constant_override("separation", 8)
+	pills.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_child(pills)
+	PopupKit.pill(pills, str(card.category_name).to_upper(), col)
+	PopupKit.pill(pills, str(card.duration), PopupKit.INK, Color.WHITE)
+	if str(card.rarity) != "common":
+		PopupKit.pill(pills, str(card.rarity).to_upper(), PopupKit.LIME if str(card.rarity) == "rare" else PopupKit.PINK)
+	for c in pills.get_children():
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+	return b
 
 
 func _refresh_shop() -> void:
@@ -2180,6 +2294,7 @@ func refresh() -> void:
 		tb._update()
 	if map_screen != null:
 		map_screen.refresh()
+	_refresh_boost_strip()
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	rolls_bar.max_value = s.round_limit
 	rolls_bar.value = maxi(0, s.round_limit - s.rolls_used)
@@ -3112,8 +3227,9 @@ func _play(events: Array) -> void:
 			"multiplier_armed":
 				_twox_on()
 				var up := tile_pos(e.tile) + Vector3(0, 1.8, 0)
-				vfx.float_text(up, "2X!", Color("ffd400"), 96)
-				_comic(up + Vector3(0.9, 0.9, 0), "2X!", Color("ffd400"), Color("0e0e12"))
+				var mult_word := "%dX!" % int(round(float(e.value)))
+				vfx.float_text(up, mult_word, Color("ffd400"), 96)
+				_comic(up + Vector3(0.9, 0.9, 0), mult_word, Color("ffd400"), Color("0e0e12"))
 				await _wait(0.35)
 				_say("Your next weapon attack does double damage.")
 				await _wait(0.3)
@@ -3148,9 +3264,37 @@ func _play(events: Array) -> void:
 				_fly_to_hud(cp + Vector3(0, 1.2, 0), "res://assets/ui/icon_card.png", "profile")
 				_say(("You found the %s! Open Towers to use it." if e.found else "A %s card. Spend cards in the Towers menu.") % engine.weapon_def(e.tower).name)
 			"mini_game":
-				_gold_add(int(e.reward))
-				_say("Mini-game corner (placeholder): +%d picks." % e.reward)
-				await _wait(0.4)
+				if str(e.get("game", "")) != "boost":
+					_gold_add(int(e.reward))
+					_say("Mini-game corner (placeholder): +%d picks." % e.reward)
+					await _wait(0.4)
+			"boost_offer":
+				await _play_boost_offer(e)
+			"pad_shielded":
+				var sp := tile_pos(e.tile) + Vector3(0, 1.6, 0)
+				vfx.float_text(sp, "BLOCKED", Color("8fe3ff"), 52)
+				_say("%s: the attack on your tower was stopped." % e.boost)
+				await _wait(0.3)
+			"hazard_negated":
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.6, 0), "SAFE", Color("b6ff2e"), 56)
+				_say("Safe step: the hazard did nothing.")
+				await _wait(0.3)
+			"blocker_dodged":
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 1.6, 0), "DODGED", Color("b6ff2e"), 52)
+				await _wait(0.3)
+			"second_wind":
+				vfx.float_text(hero.position + Vector3(0, 2.2, 0), "SECOND WIND", Color("ffd400"), 56)
+				_say("Second wind! You survive with 1 life.")
+				refresh()
+				await _wait(0.5)
+			"boost_gold":
+				_gold_add(int(e.amount))
+				vfx.float_text(tile_pos(e.tile) + Vector3(0, 2.0, 0), "+%d" % int(e.amount), Color("ffd400"), 44)
+			"boost_expired":
+				_say("Boost ended: %s." % e.name)
+				_refresh_boost_strip()
+			"pad_revived":
+				refresh()
 			"hazard_hit":
 				await _play_hazard_hit(e)
 			"weapon_fire":
@@ -5005,6 +5149,7 @@ func _spawn_model_parts(model: Node3D, radius: float) -> void:
 
 ## Diagnostics only (web, ?autokill=1): spawns minions and kills the boss through the normal playback, printing each step to the browser console.
 func _autokill() -> void:
+	auto_boost = true
 	await get_tree().create_timer(3.0).timeout
 	for k in ["swarmer", "biter", "blocker", "shielder", "bomber", "healer", "flyer"]:
 		var ev := []
@@ -5427,6 +5572,19 @@ func _shot_setup(name: String) -> void:
 			reroll_button.visible = true
 		"board":
 			_show_panel("board")
+		"boost", "boost_strip":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			for bid in ["water_surge", "minion_guard", "thick_skin", "gold_100"]:
+				engine.state.pending_boost = {"options": [bid]}
+				Boosts.pick(engine, 0)
+			refresh()
+			if name == "boost":
+				var offer_ev := []
+				Boosts.start_offer(engine, 10, offer_ev)
+				anim_speed = 1.0
+				_play_boost_offer(offer_ev[0])
 		"win", "win_cards", "region", "defeat":
 			_start_level("level_02", {})
 			_show_panel("board")
