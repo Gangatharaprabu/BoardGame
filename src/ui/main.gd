@@ -2442,6 +2442,14 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 		var lean := create_tween().set_parallel(true)
 		lean.tween_property(p.weapon, "rotation_degrees:z", tilt, 0.35 / anim_speed).set_trans(Tween.TRANS_BACK)
 		lean.tween_property(p.weapon, "rotation_degrees:x", tilt * 0.35, 0.35 / anim_speed)
+	# a hurt, jammed or wrecked tower leaves a crack in the floor that stays until it is repaired
+	var cracked: bool = hurt or wrecked
+	if cracked and not p.has("floor_cracks"):
+		p["floor_cracks"] = _floor_cracks(p.area, t)
+	elif not cracked and p.has("floor_cracks"):
+		if is_instance_valid(p.floor_cracks):
+			p.floor_cracks.queue_free()
+		p.erase("floor_cracks")
 	var smoke_key := 2 if broken else (1 if hurt else 0)
 	if int(p.get("smoke_key", 0)) != smoke_key:
 		p["smoke_key"] = smoke_key
@@ -2461,6 +2469,39 @@ func _pad_state_look(t: int, p: Dictionary, pad: Dictionary) -> void:
 	elif hurt:
 		p.badge_text.text = str(Threats.repair_cost(engine, t))
 		p.badge_arrow.visible = false
+
+
+## A crack in the floor under a tower: dark lines spreading out from the middle, with a few short branches. They grow in
+## when the tower is first hurt and then stay (they live under the pad, so they go when the tower is repaired).
+func _floor_cracks(area: Node3D, tile: int) -> Node3D:
+	var root_n := Node3D.new()
+	root_n.position = Vector3(0, 0.1, 0)
+	area.add_child(root_n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = tile * 977 + 5
+	var mat := Models.unshaded(Color("0e0e12"))
+	var rays := 7
+	for i in rays:
+		var a := float(i) / rays * TAU + rng.randf_range(-0.25, 0.25)
+		var length := rng.randf_range(0.9, 1.5)
+		_crack_line(root_n, Vector2.ZERO, a, length, 0.09, mat)
+		if i % 2 == 0:  # a short branch off the middle of the ray
+			var at := Vector2(cos(a), sin(a)) * length * rng.randf_range(0.4, 0.6)
+			_crack_line(root_n, at, a + rng.randf_range(0.5, 0.9) * (1.0 if i % 4 == 0 else -1.0), length * 0.45, 0.06, mat)
+	root_n.scale = Vector3(0.05, 1.0, 0.05)
+	create_tween().tween_property(root_n, "scale", Vector3.ONE, 0.3 / anim_speed).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return root_n
+
+
+func _crack_line(parent: Node3D, from: Vector2, angle: float, length: float, width: float, mat: Material) -> void:
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(length, 0.02, width)
+	m.mesh = bm
+	m.material_override = mat
+	m.position = Vector3(from.x + cos(angle) * length * 0.5, 0, from.y + sin(angle) * length * 0.5)
+	m.rotation.y = -angle
+	parent.add_child(m)
 
 
 ## Riot plates: four pink riot shields circle the demon while a shield rig protects it. Each plate is a pink slab with a
