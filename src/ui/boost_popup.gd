@@ -41,7 +41,7 @@ func setup(cards: Array) -> BoostPopup:
 	add_child(cc)
 	var col := VBoxContainer.new()
 	col.custom_minimum_size = Vector2(500, 0)
-	col.add_theme_constant_override("separation", 14)
+	col.add_theme_constant_override("separation", 6)
 	cc.add_child(col)
 
 	var title := PanelContainer.new()
@@ -57,24 +57,43 @@ func setup(cards: Array) -> BoostPopup:
 	tl.text = "PICK ONE"
 	UiKit.outline_label(tl, 46)
 	title.add_child(tl)
-	title.resized.connect(func(): title.pivot_offset = title.size / 2.0)
-	title.rotation_degrees = -2.0
-	col.add_child(title)
+	col.add_child(_tilted(title, -2.0, 74))
 	var sub := PopupKit.label("Gig tickets. Tear one off.", 22, Color.WHITE)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(sub)
 
 	for i in cards.size():
 		var t := _ticket(cards[i], i)
-		col.add_child(t)
+		col.add_child(_tilted(t, [-1.4, 1.1, -0.9][i % 3], 204, 6))
 		_tickets.append(t)
 		_names.append(str(cards[i].name))
 
-	_take = PopupKit.button("PICK A TICKET", "dis", 34, 78)
+	_take = PopupKit.button("PICK A TICKET", "dis", 34, 70)
 	_take.disabled = true
 	_take.pressed.connect(_confirm)
 	col.add_child(_take)
 	return self
+
+
+## Containers reset rotation, so a tilted piece sits inside a plain box that holds its place.
+func _tilted(piece: Control, degrees: float, height: float, margin := 0.0) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = Vector2(0, height)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(piece)
+	if margin > 0.0:
+		piece.set_anchors_preset(Control.PRESET_FULL_RECT)
+		piece.offset_left = margin
+		piece.offset_right = -margin
+		piece.offset_top = margin
+		piece.offset_bottom = -margin
+	else:
+		piece.set_anchors_preset(Control.PRESET_CENTER)
+		piece.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		piece.grow_vertical = Control.GROW_DIRECTION_BOTH
+	piece.resized.connect(func(): piece.pivot_offset = piece.size / 2.0)
+	piece.rotation_degrees = degrees
+	return box
 
 
 func _style(selected: bool) -> StyleBoxFlat:
@@ -92,7 +111,8 @@ func _style(selected: bool) -> StyleBoxFlat:
 func _ticket(card: Dictionary, index: int) -> PanelContainer:
 	var col := color_of(str(card.category), str(card.get("element", "")))
 	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(0, 170)
+	p.custom_minimum_size = Vector2(0, 190)
+	p.clip_contents = true
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.add_theme_stylebox_override("panel", _style(false))
 	p.gui_input.connect(func(ev):
@@ -122,11 +142,11 @@ func _ticket(card: Dictionary, index: int) -> PanelContainer:
 	v.add_theme_constant_override("separation", 3)
 	v.mouse_filter = Control.MOUSE_FILTER_PASS
 	m.add_child(v)
-	var nm := PopupKit.label(str(card.name).to_upper(), 34)
+	var nm := PopupKit.label(str(card.name).to_upper(), 32)
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(nm)
-	v.add_child(PopupKit.wrap(PopupKit.label(str(card.text), 20, PopupKit.MUTED)))
+	v.add_child(PopupKit.wrap(PopupKit.label(str(card.text), 19, PopupKit.MUTED)))
 	var pills := HFlowContainer.new()
 	pills.add_theme_constant_override("h_separation", 6)
 	pills.add_theme_constant_override("v_separation", 4)
@@ -168,10 +188,14 @@ class Cut extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
-		var y := 6.0
-		while y < size.y - 6.0:
-			draw_line(Vector2(3, y), Vector2(3, minf(y + 9.0, size.y - 6.0)), INK, 3.0)
+		var y := 22.0
+		while y < size.y - 22.0:
+			draw_line(Vector2(3, y), Vector2(3, minf(y + 9.0, size.y - 22.0)), INK, 3.0)
 			y += 16.0
+		# the two bites out of the ticket where it tears
+		for yy in [0.0, size.y]:
+			draw_circle(Vector2(3, yy), 17.0, Color("1a1b20"))
+			draw_arc(Vector2(3, yy), 17.0, 0.0, TAU, 24, INK, 4.0)
 
 
 ## The splat and the symbol of one category.
@@ -197,7 +221,7 @@ class Stub extends Control:
 
 	func _draw() -> void:
 		var c := size / 2.0
-		var rad := minf(size.x, size.y) * 0.42
+		var rad := minf(size.x, size.y) * 0.44
 		var pts := PackedVector2Array()
 		for i in 48:
 			var a := float(i) / 48.0 * TAU
@@ -212,7 +236,7 @@ class Stub extends Control:
 			var dp := c + Vector2(cos(a2), sin(a2)) * rad * 1.12
 			draw_circle(dp, 6.0 - k, paint)
 			draw_arc(dp, 6.0 - k, 0.0, TAU, 12, INK, 2.5)
-		_glyph(c, rad * 0.62)
+		_glyph(c, rad * 0.66)
 
 	func _out(poly: PackedVector2Array, fill := Color.WHITE) -> void:
 		draw_colored_polygon(poly, fill)
