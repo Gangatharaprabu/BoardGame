@@ -190,7 +190,7 @@ static func offer(e: GameEngine) -> Array:
 static func card(e: GameEngine, b: Dictionary) -> Dictionary:
 	return {"id": b.id, "name": b.name, "text": b.text, "category": b.get("category", ""),
 		"category_name": category_name(e, str(b.get("category", ""))), "rarity": b.get("rarity", "common"),
-		"duration": duration_text(b.get("duration", {}))}
+		"duration": duration_text(b.get("duration", {})), "element": str(b.effect.get("element", ""))}
 
 
 ## Called when the hero lands on the boost corner.
@@ -223,7 +223,7 @@ static func pick(e: GameEngine, index: int) -> Array:
 	else:
 		var before := e.max_life()
 		e.state.boosts = active(e) + [{"id": b.id, "name": b.name, "dur": str(d.kind), "left": int(d.get("n", 1)),
-			"effect": (b.effect as Dictionary).duplicate(true), "category": b.get("category", "")}]
+			"effect": (b.effect as Dictionary).duplicate(true), "category": b.get("category", ""), "element": str(b.effect.get("element", ""))}]
 		if str(b.effect.kind) == "max_life":
 			e.state.hero.life += e.max_life() - before
 	ev.insert(0, info)

@@ -1786,10 +1786,6 @@ func toast(text: String) -> void:
 
 # ------------------------------------------------------------------ the pick-one boost corner
 
-const BOOST_COLORS := {"element": "ff7a1a", "role": "2b9bff", "gold": "ffd400", "defence": "ff2d95", "hero": "b6ff2e",
-	"boss": "8a4dff", "luck": "19d3c5", "minion": "ff4a3d"}
-
-
 ## The little chips under the status pills: one per boost that is on, with the rolls or uses it has left.
 func _refresh_boost_strip() -> void:
 	if boost_strip == null:
@@ -1797,7 +1793,7 @@ func _refresh_boost_strip() -> void:
 	for c in boost_strip.get_children():
 		c.queue_free()
 	for a in Boosts.active(engine):
-		var col := Color(str(BOOST_COLORS.get(str(a.category), "ffffff")))
+		var col := BoostPopup.color_of(str(a.category), str(a.get("element", "")))
 		var chip := PanelContainer.new()
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sb := PopupKit.box(col, 9, 3, 2)
@@ -1815,21 +1811,15 @@ func _refresh_boost_strip() -> void:
 func _play_boost_offer(e: Dictionary) -> void:
 	var picked := 0
 	if not (auto_boost or anim_speed >= 5.0):
-		var pop := PopupKit.Sticker.new("PICK A BOOST", PopupKit.PINK, false, 560.0)
+		var pop := BoostPopup.new().setup(e.cards)
 		ui_root.add_child(pop)
-		var chosen := [-1]
-		pop.body.add_child(PopupKit.wrap(PopupKit.label("Pick one. It works until the end of its time.", 22, PopupKit.MUTED)))
-		for i in e.cards.size():
-			pop.body.add_child(_boost_card(e.cards[i], func(): chosen[0] = i))
-		while chosen[0] < 0:
-			await get_tree().process_frame
-		picked = chosen[0]
+		picked = await pop.chosen
 		pop.queue_free()
 	var res := Boosts.pick(engine, picked)
 	if res[0].type == "error":
 		return
 	var info: Dictionary = res[0]
-	var col := Color(str(BOOST_COLORS.get(str(info.category), "ffffff")))
+	var col := BoostPopup.color_of(str(info.category), str(info.get("element", "")))
 	vfx.float_text(hero.position + Vector3(0, 2.4, 0), str(info.name).to_upper(), col, 52)
 	_say("Boost: %s. %s" % [info.name, info.text])
 	if int(info.get("gold", 0)) > 0:
@@ -1842,49 +1832,6 @@ func _play_boost_offer(e: Dictionary) -> void:
 			_sync_scroll(true)
 	refresh()
 	await _wait(0.5)
-
-
-func _boost_card(card: Dictionary, on_pick: Callable) -> PanelContainer:
-	var col := Color(str(BOOST_COLORS.get(str(card.category), "ffffff")))
-	var b := PanelContainer.new()
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb_n := PopupKit.box(Color.WHITE, 14, 4, 4)
-	sb_n.content_margin_top = 10
-	sb_n.content_margin_bottom = 10
-	b.add_theme_stylebox_override("panel", sb_n)
-	b.gui_input.connect(func(ev):
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			on_pick.call()
-		elif ev is InputEventScreenTouch and ev.pressed:
-			on_pick.call())
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	h.mouse_filter = Control.MOUSE_FILTER_PASS
-	b.add_child(h)
-	var badge := PanelContainer.new()
-	badge.custom_minimum_size = Vector2(26, 0)
-	badge.mouse_filter = Control.MOUSE_FILTER_PASS
-	badge.add_theme_stylebox_override("panel", PopupKit.box(col, 8, 3, 0))
-	h.add_child(badge)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 2)
-	v.mouse_filter = Control.MOUSE_FILTER_PASS
-	h.add_child(v)
-	v.add_child(PopupKit.label(str(card.name).to_upper(), 32))
-	v.add_child(PopupKit.wrap(PopupKit.label(str(card.text), 22, PopupKit.MUTED)))
-	var pills := HBoxContainer.new()
-	pills.add_theme_constant_override("separation", 8)
-	pills.mouse_filter = Control.MOUSE_FILTER_PASS
-	v.add_child(pills)
-	PopupKit.pill(pills, str(card.category_name).to_upper(), col)
-	PopupKit.pill(pills, str(card.duration), PopupKit.INK, Color.WHITE)
-	if str(card.rarity) != "common":
-		PopupKit.pill(pills, str(card.rarity).to_upper(), PopupKit.LIME if str(card.rarity) == "rare" else PopupKit.PINK)
-	for c in pills.get_children():
-		c.mouse_filter = Control.MOUSE_FILTER_PASS
-	return b
 
 
 func _refresh_shop() -> void:
@@ -5582,7 +5529,7 @@ func _shot_setup(name: String) -> void:
 			refresh()
 			if name == "boost":
 				var offer_ev := []
-				Boosts.start_offer(engine, 10, offer_ev)
+				offer_ev.append({"type": "boost_offer", "cards": ["fire_surge", "shock_surge", "second_wind"].map(func(id): return Boosts.card(engine, Boosts.def_of(engine, id)))})
 				anim_speed = 1.0
 				_play_boost_offer(offer_ev[0])
 		"win", "win_cards", "region", "defeat":
