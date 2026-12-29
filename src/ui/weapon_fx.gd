@@ -462,6 +462,37 @@ func weapon_release(node: Node3D) -> void:
 			tw.tween_property(barrel, "position:z", barrel.position.z, 0.5 / s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			if host.get("cam") != null:
 				vfx.camera_shake(host.cam, 0.2, 0.25)
+		"striker", "sweeper", "sniper":
+			# the barrels kick back along their own axis and settle again, with a flash and a puff at the muzzle
+			var col: Color = node.get_meta("element_col", Color("ffd23f"))
+			vfx.flash(at, col.lightened(0.3), 2.2, 0.18)
+			_dust_puff(at, 3)
+			var kick := 0.32 if str(node.get_meta("kind")) == "striker" else (0.16 if str(node.get_meta("kind")) == "sweeper" else 0.4)
+			for pv in node.get_meta("recoil", []):
+				var piv: Node3D = pv
+				var home := piv.position
+				var back := home + piv.basis.z * kick
+				var tw := host.create_tween()
+				tw.tween_property(piv, "position", back, 0.05 / s)
+				tw.tween_property(piv, "position", home, 0.45 / s).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if host.get("cam") != null:
+				vfx.camera_shake(host.cam, 0.12, 0.2)
+		"breaker":
+			var ram := _part(node, "ram")
+			vfx.flash(at, Color("ffe08a"), 2.5, 0.2)
+			_dust_puff(node.global_position + Vector3(0, 0.6, 0), 5)
+			if ram != null:
+				var tw := host.create_tween()
+				tw.tween_property(ram, "scale", Vector3(1.25, 0.6, 1.25), 0.07 / s)
+				tw.tween_property(ram, "scale", Vector3.ONE, 0.3 / s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			if host.get("cam") != null:
+				vfx.camera_shake(host.cam, 0.2, 0.25)
+		"burner", "controller", "stunner", "pusher":
+			var col2: Color = node.get_meta("element_col", Color("ffd23f"))
+			vfx.flash(at, col2.lightened(0.3), 2.0, 0.2)
+			var tw4 := host.create_tween()
+			tw4.tween_property(node, "scale", Vector3(1.1, 0.9, 1.1), 0.06 / s)
+			tw4.tween_property(node, "scale", Vector3.ONE, 0.25 / s).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		"ballista", "bow":
 			var string := _part(node, "string")
 			var bolt := _part(node, "bolt")

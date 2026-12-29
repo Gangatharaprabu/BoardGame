@@ -2216,7 +2216,7 @@ func refresh() -> void:
 			p.brackets.visible = false
 			p.rim.visible = true
 			if p.weapon == null:
-				var wn := Models.weapon(w.element, int(pad.level), int(w.get("tier", 1)), str(w.id))
+				var wn := TowerModels.build(str(w.element), Threats.role_of(engine, str(w.id)), Threats.anti_air(engine, str(w.id)), int(w.get("tier", 1)), int(pad.level))
 				p["look"] = look
 				wn.rotation.y = atan2(outward(t).x, outward(t).z)  # the weapon faces the middle of the board
 				wn.position = Vector3(0, 0.08, 0)
@@ -5106,6 +5106,18 @@ func _shot_setup(name: String) -> void:
 	await get_tree().create_timer(3.0).timeout
 	engine.state.gold = 1200
 	engine.state.scrolls = 3
+	if name.begins_with("tw_"):
+		# diagnostics: "tw_w_torch+w_frost+w_tesla+w_fan" builds those four towers on the board and shows it
+		var ids: PackedStringArray = name.substr(3).replace(" ", "+").split("+")
+		engine.state.gold = 99999
+		for k in ids.size():
+			engine.state.towers[ids[k]].level = maxi(1, int(engine.state.towers[ids[k]].level))
+			engine.equip_tower(ids[k], k)
+		for t in GameEngine.pad_tiles():
+			press_pad(t)
+		refresh()
+		await get_tree().create_timer(0.6).timeout
+		return
 	match name:
 		"map_locked", "map_ready", "lair_a", "lair_b", "region_open":
 			_show_panel("map")

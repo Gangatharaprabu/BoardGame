@@ -31,8 +31,15 @@ static func build(element: String, role: String, aa: bool, tier := 1, level := 3
 		_dish(root)
 	if tier >= 2:
 		Models.add(root, Models.torus(0.82, 0.9), _v(Color("ffd23f"), 0.3, 0.4), Vector3(0, 0.04, 0))
+	if level >= 5:
+		var halo := Models.add(top, Models.sphere(0.8), _v(col.lightened(0.3), 1.0, 1.0), Vector3(0, 0.6, 0))
+		(halo.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		(halo.material_override as StandardMaterial3D).albedo_color.a = 0.14
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.set_meta("role", role)
 	root.set_meta("aa", aa)
+	root.set_meta("kind", role)
+	root.set_meta("element_col", col)
 	return root
 
 
@@ -61,12 +68,14 @@ static func _striker(h: Node3D, col: Color, aa: bool) -> void:
 	Models.add(p, Models.box(Vector3(0.46, 0.34, 0.5), 0.3, 0.06), _v(col, 0.25, 0.4, 0.2), Vector3(0, 0, 0.05))
 	_barrel(p, col, 0.17, 1.0, -0.2)
 	h.get_parent().set_meta("muzzle", _muzzle(p, Vector3(0, 0, -1.25)))
+	h.get_parent().set_meta("recoil", [p])
 
 
 static func _sweeper(h: Node3D, col: Color, aa: bool) -> void:
 	Models.add(h, Models.cyl(0.46, 0.5, 0.3, 22), _v(IRON, 0.0, 0.5, 0.3), Vector3(0, 0.15, 0))
 	Models.add(h, Models.cyl(0.4, 0.4, 0.1, 22), _v(col, 0.3, 0.4, 0.2), Vector3(0, 0.34, 0))
 	var first: Node3D = null
+	var all: Array = []
 	for yaw in [-30.0, 0.0, 30.0]:
 		var p := Node3D.new()
 		p.position = Vector3(0, 0.5, 0)
@@ -74,9 +83,11 @@ static func _sweeper(h: Node3D, col: Color, aa: bool) -> void:
 		h.add_child(p)
 		Models.add(p, Models.box(Vector3(0.24, 0.22, 0.3), 0.3, 0.04), _v(col, 0.25, 0.4, 0.2), Vector3(0, 0, -0.05))
 		_barrel(p, col, 0.1, 0.72, -0.1)
+		all.append(p)
 		if yaw == 0.0:
 			first = p
 	h.get_parent().set_meta("muzzle", _muzzle(first, Vector3(0, 0, -0.95)))
+	h.get_parent().set_meta("recoil", all)
 
 
 static func _sniper(h: Node3D, col: Color, aa: bool) -> void:
@@ -92,6 +103,7 @@ static func _sniper(h: Node3D, col: Color, aa: bool) -> void:
 	Models.add(p, Models.cyl(0.075, 0.075, 0.42, 14), _v(IRON, 0.0, 0.4, 0.3), Vector3(0, 0.2, -0.35), Vector3(90, 0, 0))
 	Models.add(p, Models.sphere(0.07), _v(Color("ffffff"), 2.0, 0.2), Vector3(0, 0.2, -0.58))
 	h.get_parent().set_meta("muzzle", _muzzle(p, Vector3(0, 0, -1.8)))
+	h.get_parent().set_meta("recoil", [p])
 
 
 static func _breaker(h: Node3D, col: Color) -> void:
@@ -108,6 +120,7 @@ static func _breaker(h: Node3D, col: Color) -> void:
 	Models.add(ram, Models.box(Vector3(0.7, 0.04, 0.3), 0.2, 0.01), _v(Color("ffffff")), Vector3(0, 0.18, 0))
 	Models.loop_prop(ram, "position:y", 0.62, 0.34, 0.7)
 	h.get_parent().set_meta("muzzle", _muzzle(ram, Vector3(0, -0.4, 0)))
+	h.get_parent().set_meta("ram", ram)
 
 
 static func _burner(h: Node3D, col: Color) -> void:
