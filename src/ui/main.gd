@@ -137,6 +137,9 @@ var end_reward_rows: Array = []
 
 
 func _ready() -> void:
+	if OS.has_feature("figures"):
+		add_child(load("res://src/ui/figure_viewer.gd").new())
+		return
 	if OS.has_feature("viewer"):
 		# an export built for the tower look viewer (custom feature tag "viewer"): show only the viewer
 		add_child(load("res://src/ui/tower_viewer.gd").new())
@@ -5110,6 +5113,40 @@ func _shot_setup(name: String) -> void:
 	await get_tree().create_timer(3.0).timeout
 	engine.state.gold = 1200
 	engine.state.scrolls = 3
+	if name.begins_with("poses_"):
+		# diagnostics: the boss and three minions in each pose, front on, for the pose mock page
+		set_process(false)
+		var pc := Vector3(300, 0, 300)
+		var prig := cam.get_parent() as Node3D
+		prig.position = pc
+		cam.size = 26.0
+		for c in get_children():
+			if c is CanvasLayer:
+				c.visible = false
+		var pfloor := Models.add(self, Models.box(Vector3(30, 0.2, 30), 0.1, 0.1), Models.mat(Color("ffffff") if name.ends_with("_w") else Color("000000"), 0.0, 0.9), pc + Vector3(0, -0.15, 0))
+		pfloor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pr := cam.global_transform.basis.x
+		pr.y = 0.0
+		pr = pr.normalized()
+		var pf := -cam.global_transform.basis.z
+		pf.y = 0.0
+		pf = pf.normalized()
+		var pose_names: Array = ["idle", "roar", "charge", "hurt", "taunt"]
+		var rows: Array = [["boss", "shock", "d_meadow"], ["minion", "swarmer", ""], ["minion", "shielder", ""], ["minion", "biter", ""]]
+		for r in rows.size():
+			for c in pose_names.size():
+				var fig: Node3D = Models.enemy(rows[r][1], rows[r][2], 1.0).node if rows[r][0] == "boss" else Models.minion(rows[r][1]).node
+				var inner := fig.get_child(0).get_child(0) as Node3D if fig.get_child(0).get_child_count() > 0 else null
+				fig.position = pc + pr * (c - 2.0) * 2.5 + pf * (r - 1.5) * -4.2
+				fig.rotation.y = deg_to_rad(45.0)
+				add_child(fig)
+				if inner != null:
+					Poses.apply(inner, pose_names[c])
+				await get_tree().process_frame
+				print("PORTRAIT ", r, " ", c, " ", cam.unproject_position(fig.global_position + Vector3(0, 1.0, 0)))
+		await get_tree().create_timer(0.5).timeout
+		print("SHOT READY")
+		return
 	if name.begins_with("portraits_"):
 		# diagnostics: the demons, minions and towers in a grid, so they can be cut out as portraits for mock pages
 		set_process(false)
