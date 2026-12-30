@@ -249,6 +249,18 @@ class Stub extends Control:
 			"gold", "card", "scroll", "dust":
 				var tex: Texture2D = load("res://assets/ui/icon_%s.png" % {"gold": "coin", "card": "card", "scroll": "scroll", "dust": "sundust"}[category])
 				draw_texture_rect(tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false)
+			"blob":  # the splat alone: a letter is laid on top of it
+				pass
+			"gift":  # a little wrapped box
+				var bx := Rect2(c + Vector2(-r * 0.85, -r * 0.35), Vector2(r * 1.7, r * 1.2))
+				draw_rect(bx, Color("c98a4b"))
+				draw_rect(bx, INK, false, 4.0)
+				draw_rect(Rect2(c.x - r * 0.17, bx.position.y, r * 0.34, bx.size.y), Color("ff2e93"))
+				draw_rect(Rect2(bx.position.x, c.y + r * 0.1, bx.size.x, r * 0.3), Color("ff2e93"))
+				draw_circle(c + Vector2(-r * 0.25, -r * 0.55), r * 0.28, Color("ff2e93"))
+				draw_circle(c + Vector2(r * 0.25, -r * 0.55), r * 0.28, Color("ff2e93"))
+				draw_arc(c + Vector2(-r * 0.25, -r * 0.55), r * 0.28, 0.0, TAU, 16, INK, 3.0)
+				draw_arc(c + Vector2(r * 0.25, -r * 0.55), r * 0.28, 0.0, TAU, 16, INK, 3.0)
 			"wrench":
 				draw_line(c + Vector2(-r * 0.7, r * 0.7), c + Vector2(r * 0.5, -r * 0.5), INK, 16.0)
 				draw_line(c + Vector2(-r * 0.7, r * 0.7), c + Vector2(r * 0.5, -r * 0.5), Color.WHITE, 8.0)

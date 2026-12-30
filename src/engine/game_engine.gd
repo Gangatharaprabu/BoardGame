@@ -5,7 +5,7 @@ extends RefCounted
 ## view layer plays back. See design/01-core-loop.md and design/03-weapons-and-combat.md.
 
 const RING := 20
-const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop", "boosts", "crates"]
+const DATA_FILES := ["board", "weapons", "enemies", "gear", "elements", "towers", "shop", "boosts", "crates", "gifts"]
 const LOADOUT_SIZE := 4
 
 var data: Dictionary
@@ -171,6 +171,7 @@ func new_game(level_id: String, seed_value: int, carry: Dictionary = {}) -> void
 		"boosts": [],
 		"pending_boost": {},
 		"pending_crates": {},
+		"gifts": _carried_gifts(carry),
 	}
 	state.hero.life = max_life()
 	state.hero.frozen = 0
@@ -184,7 +185,15 @@ func carry_over() -> Dictionary:
 		eq[slot] = state.hero.gear[slot].id
 	return {"gold": state.gold, "scrolls": state.scrolls, "sundust": state.sundust,
 		"inventory": state.inventory.duplicate(), "equipped": eq,
-		"towers": state.towers.duplicate(true), "loadout": state.loadout.duplicate()}
+		"towers": state.towers.duplicate(true), "loadout": state.loadout.duplicate(),
+		"gifts": state.gifts.duplicate(true)}
+
+
+## The gift inbox and the parcels in flight survive from level to level; a parcel you were deciding about does not.
+func _carried_gifts(carry: Dictionary) -> Dictionary:
+	var gs: Dictionary = (carry.gifts as Dictionary).duplicate(true) if carry.has("gifts") else Gifts.fresh(data)
+	gs.pending = {}
+	return gs
 
 
 # ---------------------------------------------------------------- hero stats
@@ -554,6 +563,8 @@ func roll(forced: int = 0) -> Array:
 	var hero: Dictionary = state.hero
 	if Boosts.has_offer(self):
 		ev.append_array(Boosts.pick(self, 0))  # a roll without choosing takes the first card
+	if Gifts.active(self):
+		ev.append_array(Gifts.keep(self))  # a roll without choosing keeps the parcel
 	if Crates.active(self):
 		if Crates.can_pick(self) and int(state.pending_crates.picks) == 0:
 			ev.append_array(Crates.pick(self, 0))  # a roll without opening a crate opens the first one
@@ -617,6 +628,7 @@ func roll(forced: int = 0) -> Array:
 	_maybe_spawn_scroll(ev)
 	_maybe_spawn_card(ev)
 	Boosts.tick(self, ev)
+	Gifts.tick(self, ev)
 
 	if state.rolls_used >= state.round_limit:
 		_lose("Out of rounds.", ev)
@@ -777,7 +789,10 @@ func _land(tile: int, ev: Array) -> void:
 			_fire(tile, ev)
 			return
 	elif kind == "mini_game":
-		if tile == int(data.get("crates", {}).get("corner", -1)):
+		if tile == int(data.get("gifts", {}).get("corner", -1)):
+			Gifts.start(self, tile, ev)
+			ev.append({"type": "mini_game", "tile": tile, "reward": 0, "game": "gifts"})
+		elif tile == int(data.get("crates", {}).get("corner", -1)):
 			Crates.start(self, tile, ev)
 			ev.append({"type": "mini_game", "tile": tile, "reward": 0, "game": "crates"})
 		elif tile == int(data.get("boosts", {}).get("corner", -1)):

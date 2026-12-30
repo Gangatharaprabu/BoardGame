@@ -61,8 +61,8 @@ func test_gold_and_movement() -> void:
 
 	e = fresh()
 	e.roll(5)  # tiles 1-4 step, tile 5 is a mini-game corner
-	check(e.state.gold == int(data.board.startGold) + 40 + int(data.board.miniGamePlaceholderReward),
-		"crossing 4 steps and landing on a mini-game corner")
+	check(e.state.gold == int(data.board.startGold) + 40, "crossing 4 steps and landing on the parcel corner pays nothing yet")
+	check(Gifts.active(e), "a parcel waits on the gift corner")
 
 	e = fresh()
 	e.state.hero.pos = 18

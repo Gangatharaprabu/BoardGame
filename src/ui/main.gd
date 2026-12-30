@@ -43,6 +43,7 @@ var hero_ice: Node3D
 var twox_glow: Node3D
 var twox_chip: Control
 var boost_strip: HFlowContainer  # the boosts that are on, as small chips under the status pills
+var gift_icon: GiftIcon  # the gift button under the hero portrait, with a red count
 var auto_boost := false  # tests and diagnostics: take the first card without showing the popup
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
@@ -431,6 +432,10 @@ func _build_island() -> void:
 			col = Color("ff2d95")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
+		if kind == "mini_game" and i == int(data.gifts.corner):
+			var gl := _flat_label("GIFT", 44, Color("ff9acb"))
+			gl.position = tile_pos(i) + Vector3(0, 0.12, 0)
+			add_child(gl)
 		if kind == "mini_game" and i == int(data.crates.corner):
 			var cl := _flat_label("CRATE", 44, Color("ffd400"))
 			cl.position = tile_pos(i) + Vector3(0, 0.12, 0)
@@ -1444,7 +1449,25 @@ func _build_ui() -> void:
 	boost_strip.add_theme_constant_override("h_separation", 6)
 	boost_strip.add_theme_constant_override("v_separation", 4)
 	boost_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top.add_child(boost_strip)
+	boost_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# the chips start to the right of the gift button, which sits under the hero portrait
+	var strip_row := HBoxContainer.new()
+	strip_row.add_theme_constant_override("separation", 0)
+	strip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var strip_gap := Control.new()
+	strip_gap.custom_minimum_size = Vector2(100, 0)
+	strip_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip_row.add_child(strip_gap)
+	strip_row.add_child(boost_strip)
+	top.add_child(strip_row)
+	gift_icon = GiftIcon.new()
+	gift_icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	gift_icon.offset_left = 13
+	gift_icon.offset_top = 166
+	gift_icon.offset_right = 93
+	gift_icon.offset_bottom = 246
+	gift_icon.pressed.connect(_open_inbox)
+	root.add_child(gift_icon)
 
 	banner = Label.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -1811,6 +1834,70 @@ func _refresh_boost_strip() -> void:
 		boost_strip.add_child(chip)
 
 
+## The gift corner: pass the parcel. A parcel lands on you; keep the prize, or pass it to a friend who answers a few rolls later.
+func _play_gifts(e: Dictionary) -> void:
+	if auto_boost or anim_speed >= 5.0:
+		Gifts.keep(engine)
+		refresh()
+		return
+	var offer := {"prize": int(e.prize), "ladder": e.ladder}
+	var pop := ParcelPopup.new().setup(offer, GiftKit.friend_views(engine, int(e.prize)))
+	ui_root.add_child(pop)
+	var kept := 0
+	var done := false
+	while not done:
+		var choice: String = await pop.decided
+		if choice == "keep":
+			var res := Gifts.keep(engine)
+			kept = int(res[0].gold)
+			pop.show_result("KEPT!", "It is yours.", "+%d gold" % kept, [])
+			done = true
+		else:
+			var res2 := Gifts.pass_to(engine, choice)
+			if res2[0].type == "error":
+				continue
+			var r: Dictionary = res2[0]
+			pop.show_result("ON ITS WAY", "%s answers in a few rolls. If they keep it you earn a cut." % str(r.to), "?", ["YOU", str(r.to), "?"])
+			done = true
+	refresh()
+	await pop.closed
+	pop.queue_free()
+	if kept > 0:
+		_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % kept, Color("ffd400"), 0.8)
+	await _wait(0.3)
+
+
+func _inbox_views() -> Array:
+	return (engine.state.gifts.inbox as Array).map(func(it): return GiftKit.item_view(engine, it))
+
+
+## The gift button: open the stack of everything friends sent. Only between rolls, on the board.
+func _open_inbox() -> void:
+	if _in_playback or panel != "board" or engine.state.status != "playing" or Gifts.active(engine):
+		return
+	var pop := InboxPopup.new().setup(_inbox_views(), func(prize): return GiftKit.friend_views(engine, int(prize)))
+	ui_root.add_child(pop)
+	pop.action.connect(func(kind: String, id: int, arg: String):
+		var res: Array = []
+		match kind:
+			"collect":
+				res = Gifts.collect(engine, id)
+			"keep":
+				res = Gifts.keep_item(engine, id)
+			"pass":
+				res = Gifts.pass_item(engine, id, arg)
+		var msg := ""
+		if not res.is_empty() and res[0].type == "gift_collected":
+			msg = "+%d gold" % int(res[0].gold)
+		elif not res.is_empty() and res[0].type == "parcel_sent":
+			msg = "Sent to %s" % str(res[0].to)
+		refresh()
+		pop.rebuild(_inbox_views(), msg))
+	await pop.closed
+	pop.queue_free()
+	refresh()
+
+
 ## The crate corner: six crates, tap one. Good ones are yours at once; a bad one ends the game. The things that happen
 ## on the board (a hazard, a minion bite, a repair) play after the popup closes.
 func _play_crates(e: Dictionary) -> void:
@@ -1976,6 +2063,8 @@ func _show_panel(which: String) -> void:
 		if c is Panel:
 			c.visible = true
 	rolls_pill.visible = which == "board"
+	if gift_icon != null:
+		gift_icon.visible = which == "board"
 	if which == "map":
 		map_screen.on_show()
 	if which == "shop":
@@ -2302,6 +2391,8 @@ func refresh() -> void:
 	if map_screen != null:
 		map_screen.refresh()
 	_refresh_boost_strip()
+	if gift_icon != null:
+		gift_icon.set_count(Gifts.inbox_count(engine))
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	rolls_bar.max_value = s.round_limit
 	rolls_bar.value = maxi(0, s.round_limit - s.rolls_used)
@@ -3320,6 +3411,13 @@ func _play(events: Array) -> void:
 				await _play_boost_offer(e)
 			"crates_offer":
 				await _play_crates(e)
+			"gifts_offer":
+				await _play_gifts(e)
+			"gift_arrived":
+				gift_icon.wiggle()
+				vfx.float_text(hero.position + Vector3(0, 2.6, 0), "GIFT FROM " + str(e.from), Color("ff9acb"), 40)
+			"gift_expired":
+				vfx.float_text(hero.position + Vector3(0, 2.6, 0), "+%d GOLD" % int(e.gold), Color("ffd400"), 40)
 			"crate_hazard":
 				_add_hazard_node(int(e.tile), str(e.element), str(e.kind), true, int(e.tier))
 				_say("A hazard lands on the path ahead!")
@@ -5654,6 +5752,27 @@ func _shot_setup(name: String) -> void:
 			_in_playback = true
 			var crate_offer: Dictionary = crate_ev.filter(func(x): return x.type == "crates_offer")[0]
 			_play_crates(crate_offer)
+		"gifts":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			engine.state.hero.pos = int(data.gifts.corner) - 2
+			var gift_ev := engine.roll(2)
+			anim_speed = 1.0
+			_in_playback = true
+			_play_gifts(gift_ev.filter(func(x): return x.type == "gifts_offer")[0])
+		"gifticon", "inbox":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			var seed_ev := []
+			Gifts._add(engine, {"kind": "parcel", "from": "REX", "color": "8a4dff", "prize": 375, "passes": 1, "chain": ["REX"]}, seed_ev)
+			Gifts._add(engine, {"kind": "cut", "from": "JO", "color": "ff7a1a", "amount": 56, "prize": 560}, seed_ev)
+			Gifts._add(engine, {"kind": "cut", "from": "JO", "color": "ff7a1a", "amount": 30, "prize": 300}, seed_ev)
+			Gifts._add(engine, {"kind": "thanks", "from": "MIA", "color": "19d3c5", "amount": 20}, seed_ev)
+			refresh()
+			if name == "inbox":
+				_open_inbox()
 		"win", "win_cards", "region", "defeat":
 			_start_level("level_02", {})
 			_show_panel("board")

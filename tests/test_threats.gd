@@ -532,7 +532,7 @@ func test_hazard_variants() -> void:
 	var gold: int = e.state.gold
 	var next := e.roll(1)
 	check(not types(next, "gold_skipped").is_empty() and e.state.gold == gold, "the next step earns no gold")
-	var after := e.roll(1)
+	var after := e.roll(2)
 	check(types(after, "gold_skipped").is_empty() and e.state.gold > gold, "and then gold flows again")
 	# scorch: damage now, then burn for two rolls
 	var f := arena("east_2", {})

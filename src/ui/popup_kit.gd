@@ -280,6 +280,8 @@ static func style_button(b: Button, kind: String, font := 24) -> void:
 			col = GREY
 		"cyan":
 			col = Color("7fe3ff")
+		"pink":
+			col = Color("ff9acb")
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_stylebox_override("normal", box(col, 12, 4, 4))
 	b.add_theme_stylebox_override("hover", box(col.lightened(0.08), 12, 4, 4))

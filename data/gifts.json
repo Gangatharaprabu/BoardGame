@@ -1,0 +1,31 @@
+{
+ "_help": {
+  "how": "Pass the parcel (corner 5). A parcel with a prize lands on you. Keep it, or pass it to a friend: every pass is worth 'growth' more (plus 'levelBonus' per friendship level above 1). After 'maxPasses' it must be kept. When someone keeps a parcel you passed, you earn 'cutPct' of its final value.",
+  "bots": "There is no server yet, so friends are bots. A bot answers after 'replyRolls' of your rolls, keeps with the chance listed in 'keepChance' (index = passes so far minus 1), otherwise passes it on, sometimes straight back to you ('toYouChance'). Every roll there is also a 'spawnChance' that a friend sends you a parcel.",
+  "expiry": "'expireRolls': an unopened gift is collected for you after this many rolls, so nothing is lost."
+ },
+ "corner": 5,
+ "growth": 0.5,
+ "levelBonus": 0.05,
+ "levelEvery": 3,
+ "maxPasses": 3,
+ "cutPct": 0.1,
+ "thanksGold": 20,
+ "thanksChance": 0.5,
+ "inboxCap": 8,
+ "spawnChance": 0.12,
+ "toYouChance": 0.35,
+ "keepChance": [0.5, 0.75],
+ "replyRolls": [2, 4],
+ "expireRolls": {"parcel": 14, "cut": 30, "thanks": 30},
+ "prizes": [
+  {"gold": 150, "weight": 10},
+  {"gold": 250, "weight": 12},
+  {"gold": 400, "weight": 6}
+ ],
+ "friends": [
+  {"id": "mia", "name": "MIA", "color": "19d3c5", "level": 3},
+  {"id": "jo", "name": "JO", "color": "ff7a1a", "level": 1},
+  {"id": "rex", "name": "REX", "color": "8a4dff", "level": 1}
+ ]
+}
