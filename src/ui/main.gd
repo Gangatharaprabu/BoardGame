@@ -432,18 +432,6 @@ func _build_island() -> void:
 			col = Color("ff2d95")
 		var t := Models.tile_block(self, TILE * 0.975, col, tile_pos(i) + Vector3(0, -0.07, 0))
 		t.name = "tile%d" % i
-		if kind == "mini_game" and i == int(data.gifts.corner):
-			var gl := _flat_label("GIFT", 44, Color("ff9acb"))
-			gl.position = tile_pos(i) + Vector3(0, 0.12, 0)
-			add_child(gl)
-		if kind == "mini_game" and i == int(data.crates.corner):
-			var cl := _flat_label("CRATE", 44, Color("ffd400"))
-			cl.position = tile_pos(i) + Vector3(0, 0.12, 0)
-			add_child(cl)
-		if kind == "mini_game" and i == int(data.boosts.corner):
-			var bl := _flat_label("BOOST", 44, Color("ffd400"))
-			bl.position = tile_pos(i) + Vector3(0, 0.12, 0)
-			add_child(bl)
 		if kind == "step" and engine_multiplier_tiles.has(i):
 			var x2 := _flat_label("2X", 100, Color("0e0e12"))
 			x2.position = tile_pos(i) + Vector3(0, 0.12, 0)
@@ -459,12 +447,26 @@ func _build_island() -> void:
 			emblem.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(emblem)
 		else:
-			var l := _flat_label("START" if kind == "start" else "?", 44 if kind == "start" else 80, Color.WHITE)
-			l.position = tile_pos(i) + Vector3(0, 0.11, 0)
-			add_child(l)
+			if kind == "mini_game":
+				var corner := Models.corner_tile(_corner_kind(i), TILE * 0.975)
+				corner.position = tile_pos(i) + Vector3(0, 0.1, 0)
+				add_child(corner)
+			else:
+				var l := _flat_label("START", 44, Color.WHITE)
+				l.position = tile_pos(i) + Vector3(0, 0.11, 0)
+				add_child(l)
 
 
 var _emblem_mat: StandardMaterial3D
+
+
+## Which of the three mini games sits on corner tile `i`.
+func _corner_kind(i: int) -> String:
+	if i == int(data.gifts.corner):
+		return "gift"
+	if i == int(data.crates.corner):
+		return "crate"
+	return "boost"
 
 
 ## The speaker-cone emblem printed on every step tile: a dark rim, a light surround ring, a dust cap and four studs. Drawn once into a texture and shared by all tiles.
@@ -5761,6 +5763,13 @@ func _shot_setup(name: String) -> void:
 			anim_speed = 1.0
 			_in_playback = true
 			_play_gifts(gift_ev.filter(func(x): return x.type == "gifts_offer")[0])
+		"corner10":
+			_start_level("level_02", {})
+			_show_panel("board")
+			await get_tree().create_timer(1.0).timeout
+			cam.position = CAM_DIR.normalized() * 40.0 + tile_pos(int(data.boosts.corner))
+			cam.look_at_from_position(cam.position, tile_pos(int(data.boosts.corner)), Vector3.UP)
+			cam.size = 9.0
 		"gifticon", "inbox":
 			_start_level("level_02", {})
 			_show_panel("board")
