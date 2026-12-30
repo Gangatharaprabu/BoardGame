@@ -1455,7 +1455,7 @@ func _build_ui() -> void:
 	strip_row.add_theme_constant_override("separation", 0)
 	strip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var strip_gap := Control.new()
-	strip_gap.custom_minimum_size = Vector2(100, 0)
+	strip_gap.custom_minimum_size = Vector2(116, 0)
 	strip_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip_row.add_child(strip_gap)
 	strip_row.add_child(boost_strip)
@@ -1463,9 +1463,9 @@ func _build_ui() -> void:
 	gift_icon = GiftIcon.new()
 	gift_icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	gift_icon.offset_left = 13
-	gift_icon.offset_top = 166
-	gift_icon.offset_right = 93
-	gift_icon.offset_bottom = 246
+	gift_icon.offset_top = 180
+	gift_icon.offset_right = 109
+	gift_icon.offset_bottom = 276
 	gift_icon.pressed.connect(_open_inbox)
 	root.add_child(gift_icon)
 

@@ -10,7 +10,7 @@ var _badge: Label
 
 
 func _init() -> void:
-	custom_minimum_size = Vector2(80, 80)
+	custom_minimum_size = Vector2(96, 96)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_badge = Label.new()
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
