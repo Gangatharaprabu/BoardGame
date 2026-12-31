@@ -42,8 +42,7 @@ var hero_fire: CPUParticles3D
 var hero_ice: Node3D
 var twox_glow: Node3D
 var twox_chip: Control
-var boost_strip: HFlowContainer  # the boosts that are on, as small chips under the status pills
-var gift_icon: GiftIcon  # the gift button under the hero portrait, with a red count
+var minis: MiniGames  # the three corner mini games and their bits of HUD (src/ui/mini)
 var auto_boost := false  # tests and diagnostics: take the first card without showing the popup
 var charge_marks := {}  # tile -> Node3D, the warning ring of a boss's charged strike
 var scroll_node: Node3D
@@ -151,6 +150,7 @@ func _ready() -> void:
 	engine_multiplier_tiles = (data.board.multiplierTiles as Array).map(func(t): return int(t))
 	world = JSON.parse_string(FileAccess.open("res://data/world.json", FileAccess.READ).get_as_text())
 	profile = PlayerProfile.new(world)
+	minis = MiniGames.new(self)
 	vfx = Vfx.new(self)
 	wfx = WeaponFx.new(self, vfx)
 	hazard_fx = HazardFx.new(self, vfx)
@@ -448,7 +448,7 @@ func _build_island() -> void:
 			add_child(emblem)
 		else:
 			if kind == "mini_game":
-				var corner := Models.corner_tile(_corner_kind(i), TILE * 0.975)
+				var corner := Models.corner_tile(MiniGames.corner_kind(data, i), TILE * 0.975)
 				corner.position = tile_pos(i) + Vector3(0, 0.1, 0)
 				add_child(corner)
 			else:
@@ -458,15 +458,6 @@ func _build_island() -> void:
 
 
 var _emblem_mat: StandardMaterial3D
-
-
-## Which of the three mini games sits on corner tile `i`.
-func _corner_kind(i: int) -> String:
-	if i == int(data.gifts.corner):
-		return "gift"
-	if i == int(data.crates.corner):
-		return "crate"
-	return "boost"
 
 
 ## The speaker-cone emblem printed on every step tile: a dark rim, a light surround ring, a dust cap and four studs. Drawn once into a texture and shared by all tiles.
@@ -1447,29 +1438,7 @@ func _build_ui() -> void:
 	enemy_bar_label = eb.label
 	enemy_ghost = eb.ghost
 	enemy_status = eb.root
-	boost_strip = HFlowContainer.new()
-	boost_strip.add_theme_constant_override("h_separation", 6)
-	boost_strip.add_theme_constant_override("v_separation", 4)
-	boost_strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	boost_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# the chips start to the right of the gift button, which sits under the hero portrait
-	var strip_row := HBoxContainer.new()
-	strip_row.add_theme_constant_override("separation", 0)
-	strip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var strip_gap := Control.new()
-	strip_gap.custom_minimum_size = Vector2(116, 0)
-	strip_gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip_row.add_child(strip_gap)
-	strip_row.add_child(boost_strip)
-	top.add_child(strip_row)
-	gift_icon = GiftIcon.new()
-	gift_icon.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	gift_icon.offset_left = 13
-	gift_icon.offset_top = 180
-	gift_icon.offset_right = 109
-	gift_icon.offset_bottom = 276
-	gift_icon.pressed.connect(_open_inbox)
-	root.add_child(gift_icon)
+	minis.build_hud(top, root)
 
 	banner = Label.new()
 	banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -1813,176 +1782,6 @@ func toast(text: String) -> void:
 	toast_tween.tween_property(toast_label, "modulate:a", 0.0, 0.5)
 
 
-# ------------------------------------------------------------------ the pick-one boost corner
-
-## The little chips under the status pills: one per boost that is on, with the rolls or uses it has left.
-func _refresh_boost_strip() -> void:
-	if boost_strip == null:
-		return
-	for c in boost_strip.get_children():
-		c.queue_free()
-	for a in Boosts.active(engine):
-		var col := BoostPopup.color_of(str(a.category), str(a.get("element", "")))
-		var chip := PanelContainer.new()
-		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var sb := PopupKit.box(col, 9, 3, 2)
-		sb.content_margin_top = 1
-		sb.content_margin_bottom = 1
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
-		chip.add_theme_stylebox_override("panel", sb)
-		var l := PopupKit.label("%s  %s" % [str(a.name).to_upper(), Boosts.chip_text(a)], 17)
-		chip.add_child(l)
-		boost_strip.add_child(chip)
-
-
-## The gift corner: pass the parcel. A parcel lands on you; keep the prize, or pass it to a friend who answers a few rolls later.
-func _play_gifts(e: Dictionary) -> void:
-	if auto_boost or anim_speed >= 5.0:
-		Gifts.keep(engine)
-		refresh()
-		return
-	var offer := {"prize": int(e.prize), "ladder": e.ladder}
-	var pop := ParcelPopup.new().setup(offer, GiftKit.friend_views(engine, int(e.prize)))
-	ui_root.add_child(pop)
-	var kept := 0
-	var done := false
-	while not done:
-		var choice: String = await pop.decided
-		if choice == "keep":
-			var res := Gifts.keep(engine)
-			kept = int(res[0].gold)
-			pop.show_result("KEPT!", "It is yours.", "+%d gold" % kept, [])
-			done = true
-		else:
-			var res2 := Gifts.pass_to(engine, choice)
-			if res2[0].type == "error":
-				continue
-			var r: Dictionary = res2[0]
-			pop.show_result("ON ITS WAY", "%s answers in a few rolls. If they keep it you earn a cut." % str(r.to), "?", ["YOU", str(r.to), "?"])
-			done = true
-	refresh()
-	await pop.closed
-	pop.queue_free()
-	if kept > 0:
-		_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % kept, Color("ffd400"), 0.8)
-	await _wait(0.3)
-
-
-func _inbox_views() -> Array:
-	return (engine.state.gifts.inbox as Array).map(func(it): return GiftKit.item_view(engine, it))
-
-
-## The gift button: open the stack of everything friends sent. Only between rolls, on the board.
-func _open_inbox() -> void:
-	if _in_playback or panel != "board" or engine.state.status != "playing" or Gifts.active(engine):
-		return
-	var pop := InboxPopup.new().setup(_inbox_views(), func(prize): return GiftKit.friend_views(engine, int(prize)))
-	ui_root.add_child(pop)
-	pop.action.connect(func(kind: String, id: int, arg: String):
-		var res: Array = []
-		match kind:
-			"collect":
-				res = Gifts.collect(engine, id)
-			"keep":
-				res = Gifts.keep_item(engine, id)
-			"pass":
-				res = Gifts.pass_item(engine, id, arg)
-		var msg := ""
-		if not res.is_empty() and res[0].type == "gift_collected":
-			msg = "+%d gold" % int(res[0].gold)
-		elif not res.is_empty() and res[0].type == "parcel_sent":
-			msg = "Sent to %s" % str(res[0].to)
-		refresh()
-		pop.rebuild(_inbox_views(), msg))
-	await pop.closed
-	pop.queue_free()
-	refresh()
-
-
-## The crate corner: six crates, tap one. Good ones are yours at once; a bad one ends the game. The things that happen
-## on the board (a hazard, a minion bite, a repair) play after the popup closes.
-func _play_crates(e: Dictionary) -> void:
-	var world := []
-	var infos := []
-	var popup_types := ["crates_over", "crates_paid", "crate_opened"]
-	if auto_boost or anim_speed >= 5.0:
-		var evs := Crates.pick(engine, 0)
-		if evs[0].type != "error":
-			infos.append(evs[0])
-			world.append_array(evs.filter(func(x): return not popup_types.has(x.type)))
-		Crates.finish(engine)
-	else:
-		var pop := CratesPopup.new().setup(int(e.count), int(e.again_cost))
-		ui_root.add_child(pop)
-		var finished := false
-		while not finished:
-			var act: int = await pop.action
-			if act < 0:
-				pop.reveal_rest(Crates.finish(engine)[0].items)
-				break
-			var evs2 := Crates.pick(engine, act)
-			if evs2[0].type == "error":
-				pop.enable_taps()
-				continue
-			var info: Dictionary = evs2[0]
-			infos.append(info)
-			world.append_array(evs2.filter(func(x): return not popup_types.has(x.type)))
-			refresh()
-			await pop.open_crate(act, info)
-			var over := evs2.filter(func(x): return x.type == "crates_over")
-			if not over.is_empty():
-				pop.reveal_rest(over[0].items)
-				finished = true
-			else:
-				pop.ask_again(Crates.can_pick(engine))
-		await pop.closed
-		pop.queue_free()
-	for info in infos:
-		if str(info.kind) == "good":
-			if int(info.get("gold", 0)) > 0:
-				_gold_add(int(info.gold))
-				_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % int(info.gold), Color("ffd400"), 0.8)
-			else:
-				vfx.float_text(hero.position + Vector3(0, 2.4, 0), str(info.name).to_upper(), Color("b6ff2e"), 44)
-		else:
-			var word: String = {"freeze": "FROZEN", "burn": "BURNING", "weaken": "WEAKENED"}.get(str(info.id), "")
-			if word != "":
-				vfx.float_text(hero.position + Vector3(0, 2.4, 0), word, Color("ff6b6b"), 52)
-	refresh()
-	if not world.is_empty():
-		await _play(world)
-		_in_playback = true
-	await _wait(0.3)
-
-
-## The corner popup: three cards, tap one. The pick is applied and its effects shown.
-func _play_boost_offer(e: Dictionary) -> void:
-	var picked := 0
-	if not (auto_boost or anim_speed >= 5.0):
-		var pop := BoostPopup.new().setup(e.cards)
-		ui_root.add_child(pop)
-		picked = await pop.chosen
-		pop.queue_free()
-	var res := Boosts.pick(engine, picked)
-	if res[0].type == "error":
-		return
-	var info: Dictionary = res[0]
-	var col := BoostPopup.color_of(str(info.category), str(info.get("element", "")))
-	vfx.float_text(hero.position + Vector3(0, 2.4, 0), str(info.name).to_upper(), col, 52)
-	_say("Boost: %s. %s" % [info.name, info.text])
-	if int(info.get("gold", 0)) > 0:
-		_gold_add(int(info.gold))
-		_reward_popup(hero.position + Vector3(0, 1.6, 0), "res://assets/ui/icon_coin.png", "+%d" % int(info.gold), Color("ffd400"), 0.8)
-	for x in res.slice(1):
-		if x.type == "hazard_expired":
-			_remove_hazard(x.tile)
-		elif x.type == "scroll_spawned":
-			_sync_scroll(true)
-	refresh()
-	await _wait(0.5)
-
-
 func _refresh_shop() -> void:
 	if shop_screen != null and shop_screen.visible:
 		shop_screen.rebuild()
@@ -2065,8 +1864,7 @@ func _show_panel(which: String) -> void:
 		if c is Panel:
 			c.visible = true
 	rolls_pill.visible = which == "board"
-	if gift_icon != null:
-		gift_icon.visible = which == "board"
+	minis.set_board_only(which == "board")
 	if which == "map":
 		map_screen.on_show()
 	if which == "shop":
@@ -2392,9 +2190,7 @@ func refresh() -> void:
 		tb._update()
 	if map_screen != null:
 		map_screen.refresh()
-	_refresh_boost_strip()
-	if gift_icon != null:
-		gift_icon.set_count(Gifts.inbox_count(engine))
+	minis.refresh()
 	rolls_label.text = "%d / %d" % [maxi(0, s.round_limit - s.rolls_used), s.round_limit]
 	rolls_bar.max_value = s.round_limit
 	rolls_bar.value = maxi(0, s.round_limit - s.rolls_used)
@@ -3320,6 +3116,9 @@ func _play(events: Array) -> void:
 	for e in events:
 		dbg_event = str(e.type)
 		_dbg("event " + dbg_event)
+		if minis.plays(str(e.type)):
+			await minis.play(e)
+			continue
 		vfx.stain_mult = 1.25 if str(e.type) in ["weapon_fire", "enemy_hit", "enemy_defeated", "minion_hit", "minion_defeated"] else 1.0
 		match e.type:
 			"roll":
@@ -3409,17 +3208,6 @@ func _play(events: Array) -> void:
 					_gold_add(int(e.reward))
 					_say("Mini-game corner (placeholder): +%d picks." % e.reward)
 					await _wait(0.4)
-			"boost_offer":
-				await _play_boost_offer(e)
-			"crates_offer":
-				await _play_crates(e)
-			"gifts_offer":
-				await _play_gifts(e)
-			"gift_arrived":
-				gift_icon.wiggle()
-				vfx.float_text(hero.position + Vector3(0, 2.6, 0), "GIFT FROM " + str(e.from), Color("ff9acb"), 40)
-			"gift_expired":
-				vfx.float_text(hero.position + Vector3(0, 2.6, 0), "+%d GOLD" % int(e.gold), Color("ffd400"), 40)
 			"crate_hazard":
 				_add_hazard_node(int(e.tile), str(e.element), str(e.kind), true, int(e.tier))
 				_say("A hazard lands on the path ahead!")
@@ -3449,9 +3237,6 @@ func _play(events: Array) -> void:
 			"boost_gold":
 				_gold_add(int(e.amount))
 				vfx.float_text(tile_pos(e.tile) + Vector3(0, 2.0, 0), "+%d" % int(e.amount), Color("ffd400"), 44)
-			"boost_expired":
-				_say("Boost ended: %s." % e.name)
-				_refresh_boost_strip()
 			"pad_revived":
 				refresh()
 			"hazard_hit":
@@ -5743,7 +5528,7 @@ func _shot_setup(name: String) -> void:
 				var offer_ev := []
 				offer_ev.append({"type": "boost_offer", "cards": ["fire_surge", "shock_surge", "second_wind"].map(func(id): return Boosts.card(engine, Boosts.def_of(engine, id)))})
 				anim_speed = 1.0
-				_play_boost_offer(offer_ev[0])
+				minis.play(offer_ev[0])
 		"crates", "crates_end":
 			_start_level("level_02", {})
 			_show_panel("board")
@@ -5753,7 +5538,7 @@ func _shot_setup(name: String) -> void:
 			anim_speed = 1.0
 			_in_playback = true
 			var crate_offer: Dictionary = crate_ev.filter(func(x): return x.type == "crates_offer")[0]
-			_play_crates(crate_offer)
+			minis.play(crate_offer)
 		"gifts":
 			_start_level("level_02", {})
 			_show_panel("board")
@@ -5762,7 +5547,7 @@ func _shot_setup(name: String) -> void:
 			var gift_ev := engine.roll(2)
 			anim_speed = 1.0
 			_in_playback = true
-			_play_gifts(gift_ev.filter(func(x): return x.type == "gifts_offer")[0])
+			minis.play(gift_ev.filter(func(x): return x.type == "gifts_offer")[0])
 		"corner10":
 			_start_level("level_02", {})
 			_show_panel("board")
@@ -5781,7 +5566,7 @@ func _shot_setup(name: String) -> void:
 			Gifts._add(engine, {"kind": "thanks", "from": "MIA", "color": "19d3c5", "amount": 20}, seed_ev)
 			refresh()
 			if name == "inbox":
-				_open_inbox()
+				minis.gifts.open_inbox()
 		"win", "win_cards", "region", "defeat":
 			_start_level("level_02", {})
 			_show_panel("board")
