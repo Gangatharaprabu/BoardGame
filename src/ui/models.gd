@@ -1231,15 +1231,14 @@ static func reward(kind: String) -> Node3D:
 	return r
 
 
-## The corner tiles of the three mini games, all dressed alike: a light frame, four studs, a paint splat, something
-## standing on it that says which game it is, and a name plate along the front edge. Built to sit on a tile of `size`.
+## The corner tiles of the three mini games: a tilted sticker slab lying flat on the purple tile, with a picture and a
+## name strip on it. Everything is a thin layer, so nothing stands up and hides the hero. Built to sit on a tile of `size`.
 static func corner_tile(kind: String, size: float) -> Node3D:
-	var spec := {"boost": [Color("ffd400"), Color("ffd400"), "PICK 1"], "crate": [Color("ff9a3c"), Color("e3a862"), "CRATE"],
-		"gift": [Color("ff2e93"), Color("ff9acb"), "GIFT"]}
-	var s: Array = spec[kind]
+	var spec := {"boost": [Color("ffd400"), "PICK 1"], "crate": [Color("ff9a3c"), "CRATE"], "gift": [Color("ff2e93"), "GIFT"]}
+	var col: Color = spec[kind][0]
 	var ink := vivid(Color("0e0e12"), 0.0, 0.6)
 	var r := Node3D.new()
-	# the frame and the studs
+	# the light frame and the four studs, same as every corner
 	var half := size * 0.5 - 0.17
 	var frame := vivid(Color("9a78f0"), 0.0, 0.6)
 	for sx in [-1, 1]:
@@ -1248,111 +1247,19 @@ static func corner_tile(kind: String, size: float) -> Node3D:
 	for sx in [-1, 1]:
 		for sz in [-1, 1]:
 			add(r, cyl(0.06, 0.06, 0.06, 10), vivid(Color("f3ecd2"), 0.0, 0.5), Vector3(sx * (size * 0.5 - 0.1), 0.03, sz * (size * 0.5 - 0.1)))
-	# the paint splat under the prop
-	var splat := vivid(s[0], 0.3, 0.5)
-	var k := 0
-	for b in [[0.0, 0.0, 0.36], [0.2, 0.1, 0.2], [-0.22, 0.12, 0.19], [0.06, -0.24, 0.19], [-0.1, -0.1, 0.24]]:
-		add(r, cyl(b[2], b[2], 0.02, 18), splat, Vector3(b[0], 0.012 + 0.002 * k, b[1]))
-		k += 1
-	# what stands on it
-	var prop := Node3D.new()
-	prop.position = Vector3(-0.1, 0.03, -0.1)
-	prop.scale = Vector3.ONE * 1.2
-	r.add_child(prop)
-	match kind:
-		"crate":
-			_prop_crate(prop)
-		"gift":
-			_prop_gift(prop)
-		_:
-			_prop_tickets(prop)
-	loop_prop(prop, "position:y", 0.03, 0.1, 1.1)
-	# the name plate lies along the front-right edge, reading the same way as the other flat labels
-	var px := size * 0.5 - 0.22
-	add(r, box(Vector3(0.36, 0.035, 1.15), 0.3, 0.01), ink, Vector3(px, 0.04, 0))
-	add(r, box(Vector3(0.29, 0.045, 1.07), 0.3, 0.01), vivid(s[1], 0.0, 0.5), Vector3(px, 0.045, 0))
-	var l := Label3D.new()
-	l.text = s[2]
-	l.font_size = 40 if s[2].length() <= 5 else 31
-	l.pixel_size = 0.01
-	l.modulate = Color("0e0e12")
-	l.outline_size = 0
-	l.rotation_degrees = Vector3(-90, 90, 0)
-	l.position = Vector3(px, 0.075, 0)
-	r.add_child(l)
+	# the sticker is drawn once into a picture and laid flat; the page reads along -Z and runs down towards +X
+	var vp := SubViewport.new()
+	vp.size = Vector2i(256, 256)
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	vp.add_child(CornerArt.new(kind))
+	r.add_child(vp)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = vp.get_texture()
+	var q := PlaneMesh.new()
+	q.size = Vector2(1.46, 1.46)
+	var mi := add(r, q, m, Vector3(0, 0.07, 0), Vector3(0, 90, 0))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return r
-
-
-static func _prop_crate(p: Node3D) -> void:
-	var wood := vivid(Color("c98a4b"), 0.0, 0.7)
-	var light := vivid(Color("e3a862"), 0.0, 0.7)
-	var dark := vivid(Color("7a4a1c"), 0.0, 0.7)
-	var ink := vivid(Color("0e0e12"), 0.0, 0.6)
-	add(p, box(Vector3(0.66, 0.5, 0.66), 0.2, 0.05), wood, Vector3(0, 0.25, 0))
-	add(p, box(Vector3(0.72, 0.09, 0.72), 0.2, 0.04), light, Vector3(0, 0.52, 0))
-	# planks on the two sides the camera sees, and iron corners
-	for f in [0.17, 0.34]:
-		add(p, box(Vector3(0.675, 0.025, 0.675), 0.2, 0.01), dark, Vector3(0, f, 0))
-	for sx in [-1, 1]:
-		for sz in [-1, 1]:
-			add(p, box(Vector3(0.09, 0.54, 0.09), 0.3, 0.02), ink, Vector3(sx * 0.31, 0.26, sz * 0.31))
-	for deg in [0, 90]:
-		var q := Label3D.new()
-		q.text = "?"
-		q.font_size = 110
-		q.pixel_size = 0.0045
-		q.modulate = Color("fff6dc")
-		q.outline_size = 14
-		q.outline_modulate = Color("0e0e12")
-		q.shaded = false
-		q.double_sided = false
-		q.rotation_degrees = Vector3(0, deg, 0)
-		q.position = Vector3(0.34, 0.27, 0) if deg == 90 else Vector3(0, 0.27, 0.34)
-		p.add_child(q)
-
-
-static func _prop_gift(p: Node3D) -> void:
-	var wood := vivid(Color("c98a4b"), 0.0, 0.7)
-	var light := vivid(Color("e3a862"), 0.0, 0.7)
-	var pink := vivid(Color("ff2e93"), 0.25, 0.5)
-	var cream := vivid(Color("fff1c9"), 0.0, 0.6)
-	add(p, box(Vector3(0.6, 0.36, 0.6), 0.2, 0.05), wood, Vector3(0, 0.18, 0))
-	add(p, box(Vector3(0.68, 0.13, 0.68), 0.2, 0.04), light, Vector3(0, 0.42, 0))
-	# the ribbon crosses the lid and drops down both faces
-	add(p, box(Vector3(0.14, 0.15, 0.71), 0.2, 0.02), pink, Vector3(0, 0.425, 0))
-	add(p, box(Vector3(0.71, 0.15, 0.14), 0.2, 0.02), pink, Vector3(0, 0.425, 0))
-	add(p, box(Vector3(0.625, 0.36, 0.13), 0.2, 0.02), pink, Vector3(0, 0.18, 0))
-	add(p, box(Vector3(0.13, 0.36, 0.625), 0.2, 0.02), pink, Vector3(0, 0.18, 0))
-	# the bow
-	for sx in [-1, 1]:
-		var loop := add(p, sphere(0.15), pink, Vector3(sx * 0.15, 0.6, 0), Vector3(0, 0, sx * 28))
-		loop.scale = Vector3(1.0, 0.65, 0.55)
-	add(p, sphere(0.085), pink, Vector3(0, 0.56, 0))
-
-
-static func _prop_tickets(p: Node3D) -> void:
-	var cream := vivid(Color("f3ecd2"), 0.0, 0.7)
-	var ink := vivid(Color("0e0e12"), 0.0, 0.6)
-	var face := Node3D.new()
-	face.rotation_degrees = Vector3(0, 45, 0)   # square to the camera
-	face.scale = Vector3.ONE * 1.3
-	p.add_child(face)
-	# three cards, face down, fanned out: a "?" on each
-	for t in [[-0.3, 20.0, Color("19d3c5"), 0.0], [0.3, -20.0, Color("ff2e93"), 0.0], [0.0, 0.0, Color("ffd400"), 0.05]]:
-		var card := Node3D.new()
-		card.position = Vector3(t[0], 0.0, t[3])
-		card.rotation_degrees = Vector3(0, 0, t[1])
-		face.add_child(card)
-		add(card, box(Vector3(0.4, 0.56, 0.05), 0.2, 0.02), ink, Vector3(0, 0.3, -0.012))
-		add(card, box(Vector3(0.36, 0.52, 0.05), 0.2, 0.02), cream, Vector3(0, 0.3, 0))
-		add(card, box(Vector3(0.27, 0.42, 0.06), 0.2, 0.02), vivid(t[2], 0.15, 0.5), Vector3(0, 0.3, 0.004))
-		var q := Label3D.new()
-		q.text = "?"
-		q.font_size = 100
-		q.pixel_size = 0.0042
-		q.modulate = Color("0e0e12")
-		q.outline_size = 0
-		q.shaded = false
-		q.double_sided = false
-		q.position = Vector3(0, 0.3, 0.036)
-		card.add_child(q)

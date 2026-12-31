@@ -5769,7 +5769,7 @@ func _shot_setup(name: String) -> void:
 			await get_tree().create_timer(1.0).timeout
 			cam.position = CAM_DIR.normalized() * 40.0 + tile_pos(int(data.boosts.corner))
 			cam.look_at_from_position(cam.position, tile_pos(int(data.boosts.corner)), Vector3.UP)
-			cam.size = 9.0
+			cam.size = 4.5
 		"gifticon", "inbox":
 			_start_level("level_02", {})
 			_show_panel("board")
