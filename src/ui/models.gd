@@ -1234,7 +1234,7 @@ static func reward(kind: String) -> Node3D:
 ## The corner tiles of the three mini games, all dressed alike: a light frame, four studs, a paint splat, something
 ## standing on it that says which game it is, and a name plate along the front edge. Built to sit on a tile of `size`.
 static func corner_tile(kind: String, size: float) -> Node3D:
-	var spec := {"boost": [Color("ffd400"), Color("ffd400"), "BOOST"], "crate": [Color("ff9a3c"), Color("e3a862"), "CRATE"],
+	var spec := {"boost": [Color("ffd400"), Color("ffd400"), "PICK 1"], "crate": [Color("ff9a3c"), Color("e3a862"), "CRATE"],
 		"gift": [Color("ff2e93"), Color("ff9acb"), "GIFT"]}
 	var s: Array = spec[kind]
 	var ink := vivid(Color("0e0e12"), 0.0, 0.6)
@@ -1273,7 +1273,7 @@ static func corner_tile(kind: String, size: float) -> Node3D:
 	add(r, box(Vector3(0.29, 0.045, 1.07), 0.3, 0.01), vivid(s[1], 0.0, 0.5), Vector3(px, 0.045, 0))
 	var l := Label3D.new()
 	l.text = s[2]
-	l.font_size = 40
+	l.font_size = 40 if s[2].length() <= 5 else 31
 	l.pixel_size = 0.01
 	l.modulate = Color("0e0e12")
 	l.outline_size = 0
@@ -1337,15 +1337,22 @@ static func _prop_tickets(p: Node3D) -> void:
 	face.rotation_degrees = Vector3(0, 45, 0)   # square to the camera
 	face.scale = Vector3.ONE * 1.3
 	p.add_child(face)
-	var burst := vivid(Color("ffd400"), 0.5, 0.5)
-	for i in 2:
-		var star := add(face, cyl(0.46, 0.46, 0.04, 8), burst, Vector3(0, 0.42, -0.12), Vector3(90, i * 22.5, 0))
-		star.name = "star%d" % i
-	for t in [[-0.3, -20.0, Color("19d3c5")], [0.3, 20.0, Color("ff2e93")], [0.0, 0.0, Color("ffd400")]]:
-		var tk := Node3D.new()
-		tk.position = Vector3(t[0], 0.0, 0.0 if t[1] != 0.0 else 0.06)
-		tk.rotation_degrees = Vector3(0, 0, -t[1])
-		face.add_child(tk)
-		add(tk, box(Vector3(0.38, 0.54, 0.05), 0.2, 0.02), ink, Vector3(0, 0.29, -0.012))
-		add(tk, box(Vector3(0.34, 0.5, 0.05), 0.2, 0.02), cream, Vector3(0, 0.29, 0))
-		add(tk, box(Vector3(0.12, 0.5, 0.06), 0.2, 0.02), vivid(t[2], 0.2, 0.5), Vector3(-0.11, 0.29, 0.005))
+	# three cards, face down, fanned out: a "?" on each
+	for t in [[-0.3, 20.0, Color("19d3c5"), 0.0], [0.3, -20.0, Color("ff2e93"), 0.0], [0.0, 0.0, Color("ffd400"), 0.05]]:
+		var card := Node3D.new()
+		card.position = Vector3(t[0], 0.0, t[3])
+		card.rotation_degrees = Vector3(0, 0, t[1])
+		face.add_child(card)
+		add(card, box(Vector3(0.4, 0.56, 0.05), 0.2, 0.02), ink, Vector3(0, 0.3, -0.012))
+		add(card, box(Vector3(0.36, 0.52, 0.05), 0.2, 0.02), cream, Vector3(0, 0.3, 0))
+		add(card, box(Vector3(0.27, 0.42, 0.06), 0.2, 0.02), vivid(t[2], 0.15, 0.5), Vector3(0, 0.3, 0.004))
+		var q := Label3D.new()
+		q.text = "?"
+		q.font_size = 100
+		q.pixel_size = 0.0042
+		q.modulate = Color("0e0e12")
+		q.outline_size = 0
+		q.shaded = false
+		q.double_sided = false
+		q.position = Vector3(0, 0.3, 0.036)
+		card.add_child(q)
